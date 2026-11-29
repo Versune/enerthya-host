@@ -94,7 +94,7 @@ export default async function OverviewPage() {
           {deployments.length === 0 ? (
             <div className="overview__empty">
               <strong>No deployments yet</strong>
-              <p>Deploy an application to see its status and log here.</p>
+              <p>Deploy an application to see its status here; open it for the log.</p>
             </div>
           ) : (
             <ul className="overview__records" aria-label="Recent deployment attempts">

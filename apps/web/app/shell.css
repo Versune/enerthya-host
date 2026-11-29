@@ -457,7 +457,40 @@
 /* Container CPU history: same paper surface, no chrome around the chart. */
 .stats__chart {
   margin-top: var(--s-4);
-  height: 120px;
+  height: auto;
+}
+
+.stats__chart-label {
+  display: block;
+  margin-bottom: var(--s-2);
+  color: var(--ink-80);
+  font-size: var(--text-sm);
+  font-weight: 500;
+}
+
+/* Overview controls reused by shared components on other routes. */
+.overview__button {
+  min-height: 2.75rem;
+  border-radius: var(--r-1);
+}
+
+.overview__button[data-variant="default"] {
+  color: var(--primary-foreground);
+}
+
+.example-deployment__content {
+  flex: 1 1 20rem;
+  min-width: 0;
+}
+
+.example-deployment__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-2);
+}
+
+.project[id^="deployment-"] {
+  scroll-margin-top: calc(var(--header-h) + var(--s-3));
 }
 
 .terminal {

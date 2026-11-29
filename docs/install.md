@@ -141,8 +141,8 @@ This writes `COMPOSE_PROFILES=runtime` to `.env` and starts the worker and proxy
 - the **`proxy`** service (Caddy) takes `:80` and `:443` on the host, routes each domain the panel
   knows about to the port its deployment published, and obtains the certificate itself.
 
-To try a deployment, create the first account and choose **Overview → Start → Deploy example
-app** on a release that includes the guided example. Watch the worker start the NGINX container
+To try a deployment, create the first account and choose **Overview → Deploy example app** on a
+release that includes the guided example. Watch the worker start the NGINX container
 and check its HTTP response, then choose **Open example app**. The preview uses your panel
 session. For a domain, point DNS at the host and configure it on a running web application.
 
