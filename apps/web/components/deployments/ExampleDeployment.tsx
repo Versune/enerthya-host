@@ -165,7 +165,7 @@ export function ExampleDeployment({
           ) : null}
           {attempt ? (
             <Button asChild className="overview__button" variant="outline">
-              <Link href={`/deployments#deployment-${attempt.id}`}>View deployment log</Link>
+              <Link href={`/deployments/${attempt.id}`}>View deployment log</Link>
             </Button>
           ) : null}
         </div>

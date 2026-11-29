@@ -29,12 +29,18 @@ export function DeploymentLog({
     return () => source.close();
   }, [id, live]);
 
-  if (!log) return null;
+  if (!log) {
+    return (
+      <p className="deployment-history__empty-log" role={live ? "status" : undefined}>
+        {live ? "Waiting for log output…" : "No log was recorded for this attempt."}
+      </p>
+    );
+  }
 
   return (
-    <details className="deployment__log">
-      <summary>Log</summary>
+    // biome-ignore lint/a11y/noNoninteractiveTabindex: Long logs must be scrollable from the keyboard.
+    <section className="deployment-history__log" aria-label="Log output" tabIndex={0}>
       <pre>{log}</pre>
-    </details>
+    </section>
   );
 }

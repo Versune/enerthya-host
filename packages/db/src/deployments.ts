@@ -17,10 +17,34 @@ export type DeploymentSummary = {
   containerId: string | null;
   rollbackOfId: string | null;
   error: string | null;
-  log: string | null;
   startedAt: Date | null;
   finishedAt: Date | null;
   createdAt: Date;
+};
+
+export type DeploymentDetails = DeploymentSummary & { log: string | null };
+
+export type DeploymentFilters = {
+  applicationId?: string;
+  environment?: string;
+  status?: DeploymentStatus;
+};
+
+const deploymentColumns = {
+  id: deployments.id,
+  applicationId: deployments.applicationId,
+  applicationName: applications.name,
+  projectName: projects.name,
+  environmentSlug: environments.slug,
+  status: deployments.status,
+  commitSha: deployments.commitSha,
+  imageTag: deployments.imageTag,
+  containerId: deployments.containerId,
+  rollbackOfId: deployments.rollbackOfId,
+  error: deployments.error,
+  startedAt: deployments.startedAt,
+  finishedAt: deployments.finishedAt,
+  createdAt: deployments.createdAt,
 };
 
 export type DeploymentTarget = {
@@ -48,32 +72,41 @@ export async function selectDeployments(
   db: Database,
   organizationId: string,
   limit = 50,
+  { applicationId, environment, status, offset = 0 }: DeploymentFilters & { offset?: number } = {},
 ): Promise<DeploymentSummary[]> {
   return db
-    .select({
-      id: deployments.id,
-      applicationId: deployments.applicationId,
-      applicationName: applications.name,
-      projectName: projects.name,
-      environmentSlug: environments.slug,
-      status: deployments.status,
-      commitSha: deployments.commitSha,
-      imageTag: deployments.imageTag,
-      containerId: deployments.containerId,
-      rollbackOfId: deployments.rollbackOfId,
-      error: deployments.error,
-      log: deployments.log,
-      startedAt: deployments.startedAt,
-      finishedAt: deployments.finishedAt,
-      createdAt: deployments.createdAt,
-    })
+    .select(deploymentColumns)
     .from(deployments)
     .innerJoin(applications, eq(deployments.applicationId, applications.id))
     .innerJoin(environments, eq(applications.environmentId, environments.id))
     .innerJoin(projects, eq(environments.projectId, projects.id))
-    .where(eq(projects.organizationId, organizationId))
-    .orderBy(desc(deployments.createdAt))
-    .limit(limit);
+    .where(
+      and(
+        eq(projects.organizationId, organizationId),
+        applicationId ? eq(deployments.applicationId, applicationId) : undefined,
+        environment ? eq(environments.slug, environment) : undefined,
+        status ? eq(deployments.status, status) : undefined,
+      ),
+    )
+    .orderBy(desc(deployments.createdAt), desc(deployments.id))
+    .limit(limit)
+    .offset(offset);
+}
+
+export async function selectDeploymentDetails(
+  db: Database,
+  organizationId: string,
+  id: string,
+): Promise<DeploymentDetails | null> {
+  const [row] = await db
+    .select({ ...deploymentColumns, log: deployments.log })
+    .from(deployments)
+    .innerJoin(applications, eq(deployments.applicationId, applications.id))
+    .innerJoin(environments, eq(applications.environmentId, environments.id))
+    .innerJoin(projects, eq(environments.projectId, projects.id))
+    .where(and(eq(projects.organizationId, organizationId), eq(deployments.id, id)))
+    .limit(1);
+  return row ?? null;
 }
 
 /**

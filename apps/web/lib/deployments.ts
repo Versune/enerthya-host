@@ -3,10 +3,13 @@ import { enqueueDeployment } from "@enerthya/core/queue";
 import {
   applicationInOrganization,
   type Database,
+  type DeploymentDetails,
+  type DeploymentFilters,
   type DeploymentSummary,
   getDb,
   insertDeployment,
   type RollbackCandidate,
+  selectDeploymentDetails,
   selectDeployments,
   selectRollbackCandidate,
   selectRollbackCandidates,
@@ -21,8 +24,23 @@ export class QueueUnavailableError extends Error {}
 /** Nothing has run for this application, so there is nothing to go back to. */
 export class RollbackUnavailableError extends Error {}
 
-export function listDeployments(organizationId: string, limit?: number): Promise<DeploymentRow[]> {
-  return selectDeployments(getDb(), organizationId, limit);
+export function listDeployments(
+  organizationId: string,
+  limit?: number,
+  filters?: DeploymentFilters & { offset?: number },
+): Promise<DeploymentRow[]> {
+  return selectDeployments(getDb(), organizationId, limit, filters);
+}
+
+export function getDeploymentDetails(
+  organizationId: string,
+  id: string,
+): Promise<DeploymentDetails | null> {
+  return selectDeploymentDetails(getDb(), organizationId, id);
+}
+
+export function formatDeploymentTimestamp(date: Date): string {
+  return `${date.toISOString().slice(0, 16).replace("T", " ")} UTC`;
 }
 
 /** One entry per application that has a deployment worth returning to. */

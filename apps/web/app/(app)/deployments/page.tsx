@@ -1,10 +1,21 @@
+import { deploymentStatus } from "@enerthya/db";
+import { Button } from "@enerthya/ui/button";
+import { ArrowRight } from "lucide-react";
 import type { Metadata } from "next";
+import Link from "next/link";
 import { redirect } from "next/navigation";
-import { DeploymentLog } from "@/components/deployments/DeploymentLog";
 import { PageHeader } from "@/components/shell/PageHeader";
-import { StatusDot } from "@/components/shell/StatusDot";
+import { StatusDot, statusLabel } from "@/components/shell/StatusDot";
+import { listApplications } from "@/lib/applications";
 import { currentOrganization } from "@/lib/current-org";
-import { listDeployments } from "@/lib/deployments";
+import {
+  DEPLOYMENTS_PER_PAGE,
+  type DeploymentSearchParams,
+  deploymentHistoryQuery,
+  deploymentHistorySearch,
+} from "@/lib/deployment-history";
+import { formatDeploymentTimestamp, listDeployments } from "@/lib/deployments";
+import "./deployments.css";
 
 export const dynamic = "force-dynamic";
 
@@ -12,73 +23,178 @@ export const metadata: Metadata = {
   title: "Deployments — Enerthya Host",
 };
 
-/** One deterministic format: the panel is server-rendered and must not format
- * a date differently on two machines. */
-function timestamp(date: Date): string {
-  return `${date.toISOString().slice(0, 16).replace("T", " ")} UTC`;
-}
-
-export default async function DeploymentsPage() {
+export default async function DeploymentsPage({
+  searchParams,
+}: {
+  searchParams: Promise<DeploymentSearchParams>;
+}) {
   const context = await currentOrganization();
   if (!context) redirect("/sign-in");
 
-  const deployments = await listDeployments(context.organization.id);
+  const filters = deploymentHistorySearch.parse(await searchParams);
+  const { application, environment, status, page } = filters;
+  const hasFilters = Boolean(application || environment || status);
+  const [attempts, applications] = await Promise.all([
+    listDeployments(context.organization.id, DEPLOYMENTS_PER_PAGE + 1, {
+      applicationId: application || undefined,
+      environment: environment || undefined,
+      status: status || undefined,
+      offset: (page - 1) * DEPLOYMENTS_PER_PAGE,
+    }),
+    listApplications(context.organization.id),
+  ]);
+  const environments = [...new Set(applications.map((app) => app.environmentSlug))].sort();
+  const deployments = attempts.slice(0, DEPLOYMENTS_PER_PAGE);
+  const hasOlder = attempts.length > DEPLOYMENTS_PER_PAGE;
+  if (page > 1 && deployments.length === 0) {
+    redirect(`/deployments${deploymentHistoryQuery({ ...filters, page: 1 })}`);
+  }
+  const query = deploymentHistoryQuery(filters);
 
   return (
-    <>
+    <div className="deployment-history">
       <PageHeader
-        label="Deployments"
+        label="Deployment history"
         title={
-          deployments.length === 0
-            ? "Nothing has been deployed."
-            : deployments.length === 1
-              ? "1 deployment."
-              : `${deployments.length} deployments.`
+          deployments.length === 0 && !hasFilters ? "Nothing has been deployed." : "Deployments"
         }
       >
-        Every attempt, including the ones that fail. A deployment pulls or builds its image, starts
-        the container, waits for the health check, and only then stops the previous one.
+        Open an attempt to check its status, source, and log.
       </PageHeader>
 
+      {applications.length > 0 || hasFilters ? (
+        <form
+          key={query}
+          action="/deployments"
+          method="get"
+          className="deployment-history__filters"
+        >
+          <div className="deployment-history__filter">
+            <label htmlFor="deployment-application-filter">Application</label>
+            <select
+              id="deployment-application-filter"
+              name="application"
+              defaultValue={application}
+            >
+              <option value="">All applications</option>
+              {application && !applications.some((app) => app.id === application) ? (
+                <option value={application}>Unavailable application</option>
+              ) : null}
+              {applications.map((app) => (
+                <option key={app.id} value={app.id}>
+                  {app.name} · {app.projectName} · {app.environmentSlug}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="deployment-history__filter">
+            <label htmlFor="deployment-environment-filter">Environment</label>
+            <select
+              id="deployment-environment-filter"
+              name="environment"
+              defaultValue={environment}
+            >
+              <option value="">All environments</option>
+              {environment && !environments.includes(environment) ? (
+                <option value={environment}>Unavailable environment</option>
+              ) : null}
+              {environments.map((slug) => (
+                <option key={slug} value={slug}>
+                  {slug}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="deployment-history__filter">
+            <label htmlFor="deployment-status-filter">Status</label>
+            <select id="deployment-status-filter" name="status" defaultValue={status}>
+              <option value="">All statuses</option>
+              {deploymentStatus.enumValues.map((value) => (
+                <option key={value} value={value}>
+                  {statusLabel(value)}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="deployment-history__filter-actions">
+            <Button type="submit" className="deployment-history__button">
+              Apply filters
+            </Button>
+            {hasFilters ? (
+              <Button asChild variant="ghost" className="deployment-history__button">
+                <Link href="/deployments">Clear</Link>
+              </Button>
+            ) : null}
+          </div>
+        </form>
+      ) : null}
+
       {deployments.length === 0 ? (
-        <div className="empty">
-          <strong className="label">What will live here</strong>
+        <div className="deployment-history__empty">
+          <h2>{hasFilters ? "No matching deployments" : "No deployment attempts yet"}</h2>
           <p>
-            Press Deploy on an application and its attempt appears here with the state it actually
-            reached, the image or commit it used, and the reason it stopped if it did.
+            {hasFilters
+              ? "Try a different application, environment, or status."
+              : "Deploy an application to see its result here."}
           </p>
+          {!hasFilters ? (
+            <Button asChild variant="outline" className="deployment-history__button">
+              <Link href="/applications">Open applications</Link>
+            </Button>
+          ) : null}
         </div>
       ) : (
-        <ul className="projects">
-          {deployments.map((deployment) => (
-            <li className="project" id={`deployment-${deployment.id}`} key={deployment.id}>
-              <div className="project__id">
-                <span className="project__name">{deployment.applicationName}</span>
-                <span className="project__description">
-                  {deployment.projectName} · {deployment.environmentSlug}
-                </span>
-                <span className="deployment__meta">
-                  {timestamp(deployment.startedAt ?? deployment.createdAt)}
-                  {deployment.commitSha ? ` · ${deployment.commitSha.slice(0, 7)}` : ""}
-                  {deployment.imageTag ? ` · ${deployment.imageTag}` : ""}
-                  {deployment.rollbackOfId
-                    ? ` · rollback of ${deployment.rollbackOfId.slice(0, 7)}`
-                    : ""}
-                </span>
-                {deployment.error ? (
-                  <span className="deployment__error">{deployment.error}</span>
-                ) : null}
-                <DeploymentLog
-                  id={deployment.id}
-                  initial={deployment.log}
-                  status={deployment.status}
-                />
-              </div>
-              <StatusDot status={deployment.status} />
-            </li>
-          ))}
+        <ul className="deployment-history__records" aria-label="Deployment attempts">
+          {deployments.map((deployment) => {
+            const date = deployment.startedAt ?? deployment.createdAt;
+            return (
+              <li id={`deployment-${deployment.id}`} key={deployment.id}>
+                <Link
+                  className="deployment-history__record"
+                  href={`/deployments/${deployment.id}${query}`}
+                  prefetch={false}
+                >
+                  <span className="deployment-history__name">
+                    <strong>{deployment.applicationName}</strong>
+                    <span className="deployment__meta">
+                      {deployment.projectName} · {deployment.environmentSlug}
+                    </span>
+                  </span>
+                  <time
+                    className="deployment__meta deployment-history__time"
+                    dateTime={date.toISOString()}
+                  >
+                    {formatDeploymentTimestamp(date)}
+                  </time>
+                  <span className="deployment-history__status">
+                    <StatusDot status={deployment.status} />
+                    <ArrowRight size={16} aria-hidden="true" />
+                  </span>
+                </Link>
+              </li>
+            );
+          })}
         </ul>
       )}
-    </>
+
+      {page > 1 || hasOlder ? (
+        <nav className="deployment-history__pagination" aria-label="Deployment history pages">
+          {page > 1 ? (
+            <Button asChild variant="outline" className="deployment-history__button">
+              <Link href={`/deployments${deploymentHistoryQuery({ ...filters, page: page - 1 })}`}>
+                Newer attempts
+              </Link>
+            </Button>
+          ) : null}
+          {hasOlder ? (
+            <Button asChild variant="outline" className="deployment-history__button">
+              <Link href={`/deployments${deploymentHistoryQuery({ ...filters, page: page + 1 })}`}>
+                Older attempts
+              </Link>
+            </Button>
+          ) : null}
+        </nav>
+      ) : null}
+    </div>
   );
 }

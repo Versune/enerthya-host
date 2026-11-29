@@ -15,6 +15,10 @@ const LABELS: Record<string, string> = {
   rolled_back: "Rolled back",
 };
 
+export function statusLabel(status: string): string {
+  return LABELS[status.toLowerCase()] ?? status;
+}
+
 /**
  * A state indicator that is legible without colour: the dot encodes waiting
  * (hollow), working (filled, muted) and finished (filled, ink), and the label
@@ -23,7 +27,7 @@ const LABELS: Record<string, string> = {
  */
 export function StatusDot({ status }: { status: string }) {
   const key = status.toLowerCase();
-  const label = LABELS[key] ?? status;
+  const label = statusLabel(status);
 
   return (
     <span className="status-dot" data-state={key}>

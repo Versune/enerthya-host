@@ -9,7 +9,7 @@ import { ExampleDeployment } from "@/components/deployments/ExampleDeployment";
 import { HostStats } from "@/components/shell/HostStats";
 import { StatusDot } from "@/components/shell/StatusDot";
 import { getAuth } from "@/lib/auth";
-import { listDeployments } from "@/lib/deployments";
+import { formatDeploymentTimestamp, listDeployments } from "@/lib/deployments";
 import { readExampleDeployment } from "@/lib/example-deployment";
 import { requireSession } from "@/lib/require-session";
 import "./overview.css";
@@ -19,10 +19,6 @@ const workspaceActions = [
   { href: "/projects", label: "New project", Icon: FolderPlus },
   { href: "/servers", label: "Add a server", Icon: Server },
 ] as const;
-
-function timestamp(date: Date): string {
-  return `${date.toISOString().slice(0, 16).replace("T", " ")} UTC`;
-}
 
 export const dynamic = "force-dynamic";
 
@@ -102,17 +98,14 @@ export default async function OverviewPage() {
                 const date = deployment.startedAt ?? deployment.createdAt;
                 return (
                   <li key={deployment.id}>
-                    <Link
-                      className="overview__record"
-                      href={`/deployments#deployment-${deployment.id}`}
-                    >
+                    <Link className="overview__record" href={`/deployments/${deployment.id}`}>
                       <span className="overview__record-info">
                         <strong>{deployment.applicationName}</strong>
                         <span className="deployment__meta">
                           {deployment.projectName} · {deployment.environmentSlug}
                         </span>
                         <time className="deployment__meta" dateTime={date.toISOString()}>
-                          {timestamp(date)}
+                          {formatDeploymentTimestamp(date)}
                         </time>
                       </span>
                       <span className="overview__record-state">
