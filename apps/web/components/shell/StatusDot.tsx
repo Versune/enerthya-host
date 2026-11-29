@@ -2,8 +2,9 @@ const LABELS: Record<string, string> = {
   queued: "Queued",
   pending: "Queued",
   building: "Building",
-  running: "Building",
-  deploying: "Building",
+  running: "Running",
+  deploying: "Deploying",
+  healthcheck: "Health check",
   ready: "Ready",
   success: "Ready",
   healthy: "Ready",
@@ -11,6 +12,7 @@ const LABELS: Record<string, string> = {
   error: "Failed",
   canceled: "Canceled",
   cancelled: "Canceled",
+  rolled_back: "Rolled back",
 };
 
 /**

@@ -57,8 +57,19 @@ export function redisConnection(redisUrl: string): RedisConnection {
   return connection;
 }
 
-export function deployQueue(redisUrl: string): Queue<DeployJob> {
-  return new Queue<DeployJob>(DEPLOY_QUEUE, { connection: redisConnection(redisUrl) });
+export function deployQueue(redisUrl: string, failFast = false): Queue<DeployJob> {
+  const connection = redisConnection(redisUrl);
+  return new Queue<DeployJob>(DEPLOY_QUEUE, {
+    connection: failFast
+      ? {
+          ...connection,
+          connectTimeout: 2_500,
+          commandTimeout: 2_500,
+          maxRetriesPerRequest: 0,
+          retryStrategy: () => null,
+        }
+      : connection,
+  });
 }
 
 /**
@@ -68,9 +79,9 @@ export function deployQueue(redisUrl: string): Queue<DeployJob> {
 export async function enqueueDeployment(
   redisUrl: string,
   deploymentId: string,
-  options: { resume?: boolean } = {},
+  options: { resume?: boolean; failFast?: boolean } = {},
 ): Promise<void> {
-  const queue = deployQueue(redisUrl);
+  const queue = deployQueue(redisUrl, options.failFast);
   // A resume is a second job for the same deployment, so it cannot reuse the
   // id: the original job is still in Redis, completed or not.
   const jobId = options.resume ? `${deploymentId}:resume:${Date.now()}` : deploymentId;

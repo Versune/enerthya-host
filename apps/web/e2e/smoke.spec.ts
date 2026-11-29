@@ -92,6 +92,24 @@ test.describe
       await expect(page.getByRole("heading", { name: "Nothing has been deployed." })).toBeVisible();
     });
 
+    test("an unavailable deploy worker leaves the first-deploy example untouched", async ({
+      page,
+    }) => {
+      await signIn(page);
+
+      await page.getByRole("button", { name: "Deploy example app" }).click();
+      await expect(
+        page
+          .getByRole("alert")
+          .filter({ hasText: /Set REDIS_URL|The deploy worker did not answer/ }),
+      ).toBeVisible({ timeout: 10_000 });
+      await expect(page.getByRole("link", { name: "Open example app" })).toHaveCount(0);
+      await expect(page.getByRole("button", { name: "Deploy example app" })).toBeEnabled();
+
+      await page.goto("/projects");
+      await expect(page.getByRole("heading", { name: "0 projects." })).toBeVisible();
+    });
+
     test("a server can be added and removed", async ({ page }) => {
       await signIn(page);
       await page.goto("/servers");
