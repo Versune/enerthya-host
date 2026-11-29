@@ -8,10 +8,9 @@ web
 
 ## Stack
 
-Next.js 16 + TypeScript as a standalone Node server: pages and API routes in one application,
-installed by `install.sh`, with no separate command line interface and no Python runtime. The panel
-is the product. Container work goes through Podman or Docker directly from the server, so the
-repository's only languages are TypeScript and the host's own tooling.
+Next.js 16 and TypeScript provide the web panel and API. Postgres holds application state, Redis
+transports jobs, and a separate worker operates the local Docker-compatible runtime. The Linux
+installer packages the services with Docker Compose.
 
 ## Users
 
@@ -31,53 +30,37 @@ and adding people later does not require reinstalling or reconfiguring anything.
 
 ## Product Purpose
 
-Enerthya Host deploys one application with PostgreSQL on rootless Podman and verifies an isolated
-restore before you need one. The panel is the only interface. Success is a
-person who can answer, without a terminal, the three questions that matter: what is running, is
-the last backup restorable, and what changed.
+Enerthya Host runs applications and managed PostgreSQL on a single host. An operator should be
+able to see which deployment is serving, what the last backup verified, and what failed. A new
+operator can use the guided NGINX deployment to check the worker and the HTTP path.
 
 ## Positioning
 
-The panel is built around verification, not around status badges. Where a comparable panel shows
-"healthy", this one shows what was checked and what failed: the backup run, the isolated restore,
-the snapshot comparison and the cleanup, each with its own result. The claim a neighbouring panel
-could not copy truthfully is that a deployment is only as good as its last verified restore — and
-that the panel can prove it.
+A managed Postgres backup earns its successful status after the worker restores the dump into an
+isolated instance and compares the count of tables in the public schema. The worker records the
+dump checksum and the result. The recovery history and a workflow to restore into a separate
+database are next.
 
 ## Operating Context
 
-- Installed on a VPS or home server, reached at `http://127.0.0.1:<port>` by default; exposing it
-  to a LAN or the internet is an explicit decision the operator makes.
-- Fully offline: no cloud account, no remote identity provider, no telemetry, no third-party
-  request. The panel talks to the host it runs on.
-- The engine is the authority for anything destructive. Every action returns a report the panel
-  displays as-is rather than re-interpreting it.
-- Competitors set the expected coverage: Coolify, Dokploy and Easypanel. Feature parity across
-  deployment, databases and backups is the target; the panel must not feel like a thin viewer.
+- The panel binds to loopback by default. Use an SSH tunnel for remote access or terminate TLS
+  at a reverse proxy before serving a public hostname.
+- Accounts, state and logs belong to the install. The worker contacts Git hosts, image
+  registries and configured storage or notification endpoints as required by a job.
+- The runtime profile enables the worker and Caddy. Its Docker socket access is a host-level
+  trust boundary. The SSH server registry supports connectivity and runtime probes.
 
 ## Capabilities and Constraints
 
-**Staged delivery, full ambition.** Coverage grows in three stages, and each stage ships behind a
-working interface rather than a disabled button:
+Deploy images or Git repositories with a Dockerfile. The worker checks a web application's HTTP
+response before it moves traffic. Rollback deploys an image that previously reached running.
 
-1. Read-only: deployment status, backups list, backup verify, log tail, last restore report.
-2. Backups: create a backup, verify, prune old bundles.
-3. Lifecycle: deploy, restart, roll back, scale-adjacent operations — the Coolify-class surface.
+The first signup creates the administrator and the initial organization. Owners and admins can
+invite members with scoped roles. When the operator configures SMTP, invitations can be sent by
+email.
 
-**Accounts.** The first run creates the administrator on the host; there is no email, no
-self-service signup and no remote recovery. A lost password is reset by removing the account record
-on the server; there is no web reset.
-Multiple users with roles (read vs operate) are required, and are added after the first account
-exists.
-
-**Hard constraints.** One Node 24 runtime, installed by `install.sh`; no Python, no separate
-command line tool, no external service. Container work goes through Podman or Docker on the host.
-State stays in the private state directory, and every destructive action is confirmed and
-attributed.
-
-**Terminology that must not drift.** "Deployment" (the app plus its PostgreSQL), "bundle" (a
-backup directory), "verify" (the isolated restore and comparison), "report" (the structured answer
-the engine returns). Never "project" for a deployment, never "snapshot" for a bundle.
+Use the project and environment to group apps or databases, the deployment to describe one app
+attempt, and the backup record to describe the dump and its verification.
 
 ## Brand Commitments
 
@@ -92,10 +75,9 @@ the engine returns). Never "project" for a deployment, never "snapshot" for a bu
 
 ## Evidence on Hand
 
-- The panel's own working surface: first-run setup, sign-in, session and runtime detection.
-- No deployment, backup or restore report exists in this codebase yet. Any panel imagery or copy
-  about recovery must come from a real run once the engine exists, never from a mock-up presented
-  as product.
+The repository includes the guided deploy, deployment history and logs, and the latest backup
+result for each managed database. The [roadmap](ROADMAP.md) tracks the missing end-to-end
+installation, upgrade and recovery coverage.
 
 ## Product Principles
 

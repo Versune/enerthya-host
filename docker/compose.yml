@@ -46,6 +46,7 @@ services:
       BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:?set BETTER_AUTH_SECRET in .env}
       ENCRYPTION_KEY: ${ENCRYPTION_KEY:?set ENCRYPTION_KEY in .env}
       BETTER_AUTH_URL: ${BETTER_AUTH_URL:-http://127.0.0.1:8420}
+      BETTER_AUTH_TRUSTED_ORIGINS: ${BETTER_AUTH_TRUSTED_ORIGINS:-}
       PORT: "8420"
       HOSTNAME: 0.0.0.0
     ports:
@@ -67,6 +68,9 @@ services:
     # The socket is already equivalent to root on the host.
     user: "0:0"
     command: ["node", "apps/worker/dist/index.cjs"]
+    # The shared image's HTTP healthcheck belongs to the panel.
+    healthcheck:
+      disable: true
     depends_on:
       postgres:
         condition: service_healthy

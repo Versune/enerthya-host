@@ -13,8 +13,9 @@ What changes for someone using the panel? If nothing changes visibly, say so.
 
 ## Tests
 
-- [ ] `npm ci && npm run typecheck`
-- [ ] `npm run build`
+- [ ] `pnpm install --frozen-lockfile`, `pnpm lint`, and `pnpm typecheck`
+- [ ] `pnpm test` and `pnpm --filter @enerthya/web test:e2e`
+- [ ] `pnpm build` and `pnpm build:worker`
 - [ ] Manual check of the affected screen at 375 and 1440 (attach a screenshot for UI changes)
 - [ ] For anything touching accounts or sessions: verified setup, sign-in, wrong password and
       cross-origin refusal still behave as before

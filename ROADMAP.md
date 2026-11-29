@@ -4,7 +4,7 @@ Enerthya Host is an open-source, self-hosted PaaS built around one claim: a depl
 good as its last verified restore. This roadmap is directional, not a promise of dates; each stage
 ships working instead of appearing as a disabled button.
 
-Current release: **0.5.0**.
+See the [latest published release](https://github.com/Versune/enerthya-host/releases/latest) for the downloadable version and notes.
 
 ## Shipped
 
@@ -14,6 +14,7 @@ Current release: **0.5.0**.
 | Install | container-first installer: Docker, Postgres, Redis, panel, migrations, healthcheck; `--with-runtime` adds the deploy worker |
 | Auth | better-auth email/password, organizations, sessions, 2FA-capable schema |
 | Dashboard | shell with sidebar, ⌘K palette, dark by default |
+| First deploy | guided NGINX example on the Overview, worker preflight, live progress and an authenticated preview |
 | Servers | local-first registry, AES-256-GCM SSH keys, runtime probe, host-key pinning |
 | Projects | projects with production/staging environments; writes gated by owner/admin |
 | Applications | repository or image attached to an environment, with build type, port and healthcheck path; unique slug per environment |
@@ -22,32 +23,33 @@ Current release: **0.5.0**.
 | Metrics | CPU and memory per running container, sampled on demand by the worker |
 | Notifications | Discord webhook or generic endpoint on `deployment.failed`, URL encrypted at rest |
 | Container log | the running container's output, requested over a Postgres channel and tailed by the worker |
-| Deploy log |Each  deployment records every step, from the claim to the swap or the failure |
+| Deploy log | Each deployment records every step, from the claim to the swap or the failure |
 | Domains | per application, published to a generated Caddy config; TLS is Caddy's job |
 | Private repos | per-application ed25519 deploy key, encrypted at rest, used for the clone |
 | Auto-deploy | GitHub webhook per application, HMAC-verified against the application's own secret, branch-filtered |
 | Env vars | per application, encrypted at rest, runtime and optional build-time, injected by the worker |
-| Deployments | queue, pipeline and history: pull or clone → build the Dockerfile → start → health check → stop the previous container; a failed run removes its own container and records why; rollback re-runs the previous image that reached running |
+| Deployments | queue, pipeline and history: pull or clone → build the Dockerfile → start → health check → stop the previous container; the worker checkpoints interrupted steps; a failed run records why, and rollback re-runs the previous image that reached running |
 | Web terminal | a shell inside the running container, opened from the panel, run as a TTY exec in the worker and carried over Postgres channels |
 | Scheduled backups | an interval and a retention window per database, with the upload to S3/R2/MinIO and the restore check done by a sweep in the worker |
 | Host metrics | CPU, memory, disk and uptime from the machine, polled by the panel over a channel |
 | Email | deployment failures rendered with react-email and sent through SMTP by the worker |
 | Team | members and invitations with owner/admin/member roles, the invitation link accepted by the invitee |
 
-## Next — the deploy path
+## Next
 
-1. **Zero-downtime and resumable deploys** — keep the old container serving through the handover
-   and let an interrupted deployment continue instead of restarting from the clone.
-2. **Nixpacks and compose** — the two build types the schema already offers and the worker refuses
-   with an explicit message.
+1. Add real Docker installer coverage to CI. Exercise dependency readiness, upgrade, rollback,
+   and the first-deploy preview with Postgres and Redis running in Compose.
+2. Recover queued deploys and interrupted backups safely. Each attempt needs a recorded outcome
+   after the worker or queue restarts.
+3. Show a recovery history for managed Postgres, including destination, timestamp, restore result
+   and checksum. Add restoration into a separate destination with a verified result.
+4. Support Docker Compose workloads after the single-app deploy and recovery flows are covered.
 
 ## Later
 
-- Network metrics, and per-server numbers for remote hosts (host metrics read the local machine;
-  per-container CPU and memory already exist).
-- Service templates.
-- Docker socket mount (or agent) so the panel container can manage the host runtime directly.
-- Published container images, so installing pulls instead of building locally.
+- Remote-host execution and metrics, with an explicit runtime boundary for every host.
+- Historical metrics and service templates.
+- Published container images, so installing pulls an image that CI has tested.
 
 ## Not planned
 

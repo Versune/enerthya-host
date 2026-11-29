@@ -19,12 +19,17 @@ DATA_DIR="${ENERTHYA_HOME:-/data/enerthya}"
 ENV_FILE="$DATA_DIR/.env"
 VERSION=""
 CHECK_ONLY=0
-BIND="${ENERTHYA_BIND:-127.0.0.1}"
-PORT="${ENERTHYA_PORT:-8420}"
-PUBLIC_URL=""
+BIND="${ENERTHYA_BIND:-}"
+PORT="${ENERTHYA_PORT:-}"
+PUBLIC_URL="${BETTER_AUTH_URL:-}"
+unset ORIGINS_OVERRIDE
+if [ "${BETTER_AUTH_TRUSTED_ORIGINS+x}" ]; then
+  ORIGINS_OVERRIDE="$BETTER_AUTH_TRUSTED_ORIGINS"
+fi
 WITH_RUNTIME=0
 DATE="$(date +%Y%m%d-%H%M%S)"
 LOG_FILE="$DATA_DIR/install-$DATE.log"
+ORIGINAL_ARGS=("$@")
 
 # The script is often piped into bash, where $0 is "bash": reading the header
 # from the file would print nothing. The usage is carried here instead.
@@ -66,11 +71,25 @@ say() { printf '%s\n' "$*" | tee -a "$LOG_FILE"; }
 step() { printf '\n== %s\n' "$*" | tee -a "$LOG_FILE"; }
 fail() { printf 'ERROR: %s\n' "$*" | tee -a "$LOG_FILE" >&2; exit 2; }
 have() { command -v "$1" >/dev/null 2>&1; }
+docker_ready() { have docker && docker info >/dev/null 2>&1 && docker compose version >/dev/null 2>&1; }
+
+if [ "$CHECK_ONLY" = "1" ]; then
+  if [ -r /etc/os-release ]; then
+    # shellcheck disable=SC1091
+    ( . /etc/os-release; printf 'OS:       %s\n' "${PRETTY_NAME:-${ID:-unknown}}" )
+  fi
+  printf 'Docker:   %s\n' "$(docker --version 2>/dev/null || echo 'not installed')"
+  printf 'Compose:  %s\n' "$(docker compose version 2>/dev/null || echo 'not installed')"
+  printf 'Data dir: %s\n' "$DATA_DIR"
+  if docker_ready; then exit 0; fi
+  printf '%s\n' "Docker with Compose is unavailable to the current user." >&2
+  exit 1
+fi
 
 [ "$(id -u)" = "0" ] || {
   have sudo || die "Run as root (sudo) — Docker and /data need it."
   if [ -f "$0" ]; then
-    exec sudo -E bash "$0" "$@"
+    exec sudo -E bash "$0" "${ORIGINAL_ARGS[@]}"
   fi
   die "Run it as root: curl -fsSL .../install.sh | sudo bash"
 }
@@ -124,16 +143,6 @@ have curl || fail "curl is required."
 have jq || fail "jq is required."
 
 # ---- docker -----------------------------------------------------------------
-docker_ready() { have docker && docker info >/dev/null 2>&1 && docker compose version >/dev/null 2>&1; }
-
-if [ "$CHECK_ONLY" = "1" ]; then
-  say ""
-  say "Docker:   $(have docker && docker --version || echo 'not installed')"
-  say "Compose:  $(have docker && docker compose version 2>/dev/null || echo 'not installed')"
-  say "Data dir: $DATA_DIR"
-  docker_ready && exit 0 || exit 1
-fi
-
 install_docker() {
   step "Installing Docker"
   curl -fsSL https://get.docker.com | sh
@@ -194,7 +203,6 @@ if [ ! -f "$SOURCE/.verified" ]; then
   rm -rf "$TMP"
   trap - EXIT
 fi
-ln -sfn "$SOURCE" "$DATA_DIR/current"
 
 # ---- secrets ----------------------------------------------------------------
 step "Writing environment"
@@ -205,21 +213,54 @@ gen_secret() { openssl rand -base64 32 | tr -d '\n'; }
 # back to local-only storage.
 PRESERVED_ENV=""
 if [ -f "$ENV_FILE" ]; then
-  PRESERVED_ENV="$(grep -E '^ENERTHYA_[A-Z0-9_]+=' "$ENV_FILE" 2>/dev/null |
+  PRESERVED_ENV="$(grep -E '^(ENERTHYA_[A-Z0-9_]+|POSTGRES_PORT|REDIS_PORT)=' "$ENV_FILE" 2>/dev/null |
     grep -vE '^ENERTHYA_(VERSION|BIND|PORT|HOME)=' || true)"
   cp -p "$ENV_FILE" "$ENV_FILE.bak-$DATE"
   # shellcheck disable=SC1090
   . "$ENV_FILE"
 fi
+# Flags and process environment were captured before reading the previous
+# install. Fill in only the settings the operator did not override.
+PREVIOUS_BIND="${ENERTHYA_BIND:-127.0.0.1}"
+PREVIOUS_PORT="${ENERTHYA_PORT:-8420}"
+PREVIOUS_URL="${BETTER_AUTH_URL:-}"
+PREVIOUS_PROFILES="${COMPOSE_PROFILES:-}"
+BIND="${BIND:-$PREVIOUS_BIND}"
+PORT="${PORT:-$PREVIOUS_PORT}"
 [ -n "${POSTGRES_PASSWORD:-}" ] || POSTGRES_PASSWORD="$(openssl rand -hex 24)"
 [ -n "${BETTER_AUTH_SECRET:-}" ] || BETTER_AUTH_SECRET="$(gen_secret)"
 [ -n "${ENCRYPTION_KEY:-}" ] || ENCRYPTION_KEY="$(gen_secret)"
 
 PRIMARY_IP="$(hostname -I 2>/dev/null | awk '{print $1}')"
+# The generated local URL follows the panel port. A custom origin for a
+# reverse proxy is preserved unless the operator sets a replacement.
+previous_default_url="http://${PREVIOUS_BIND/0.0.0.0/$PRIMARY_IP}:$PREVIOUS_PORT"
+if [ -z "$PUBLIC_URL" ] && [ "$PREVIOUS_URL" != "$previous_default_url" ]; then
+  PUBLIC_URL="$PREVIOUS_URL"
+fi
 [ -n "$PUBLIC_URL" ] || PUBLIC_URL="http://${BIND/0.0.0.0/$PRIMARY_IP}:$PORT"
 TRUSTED="http://127.0.0.1:$PORT,http://localhost:$PORT"
 [ -n "$PRIMARY_IP" ] && TRUSTED="$TRUSTED,http://$PRIMARY_IP:$PORT"
-[ -n "$PUBLIC_URL" ] && TRUSTED="$TRUSTED,$PUBLIC_URL"
+IFS=, read -r -a origins <<< "$PUBLIC_URL,${ORIGINS_OVERRIDE-${BETTER_AUTH_TRUSTED_ORIGINS:-}}"
+for origin in "${origins[@]}"; do
+  origin="${origin#"${origin%%[![:space:]]*}"}"
+  origin="${origin%"${origin##*[![:space:]]}"}"
+  [ -n "$origin" ] || continue
+  if [ -z "${ORIGINS_OVERRIDE+x}" ] && [ "$origin" != "$PUBLIC_URL" ]; then
+    # Replace generated origins when their settings change. The operator can
+    # explicitly list any old origin they still trust.
+    [ "$origin" != "$PREVIOUS_URL" ] || continue
+    if [ "$PORT" != "$PREVIOUS_PORT" ]; then
+      case "$origin" in
+        "http://127.0.0.1:$PREVIOUS_PORT"|"http://localhost:$PREVIOUS_PORT"|"http://$PRIMARY_IP:$PREVIOUS_PORT") continue ;;
+      esac
+    fi
+  fi
+  case ",$TRUSTED," in
+    *",$origin,"*) ;;
+    *) TRUSTED="$TRUSTED,$origin" ;;
+  esac
+done
 
 # An upgrade without --with-runtime must not switch deploys off: the profile is
 # carried over from the existing .env. Turning it off stays a deliberate edit of
@@ -236,6 +277,10 @@ case ",$PROFILES," in
   *,runtime,*) RUNTIME_ENABLED=1 ;;
   *) RUNTIME_ENABLED=0 ;;
 esac
+
+# Compose gives exported values precedence over --env-file. That would
+# bypass explicit flags and could leak the new settings into a rollback.
+unset ENERTHYA_VERSION ENERTHYA_BIND ENERTHYA_PORT BETTER_AUTH_URL BETTER_AUTH_TRUSTED_ORIGINS COMPOSE_PROFILES
 
 # Written beside the live one and moved into place only after the new image has
 # answered; until then the running install keeps its own environment.
@@ -259,7 +304,6 @@ COMPOSE=(docker compose --env-file "$NEW_ENV" -f "$SOURCE/compose.yml")
 # ---- image ------------------------------------------------------------------
 step "Building the panel image"
 docker build -t "enerthya-host:$VERSION" -f "$SOURCE/Dockerfile" "$SOURCE" >/dev/null
-docker tag "enerthya-host:$VERSION" enerthya-host:latest
 say "  enerthya-host:$VERSION"
 
 # ---- database and migrations ------------------------------------------------
@@ -289,10 +333,41 @@ for file in "$SOURCE"/drizzle/*.sql; do
   } | "${COMPOSE[@]}" exec -T postgres psql -U enerthya -d enerthya -v ON_ERROR_STOP=1 >/dev/null
 done
 
+# Liveness stays available in older artifacts. For those releases, also check
+# the migrated Postgres schema and Redis through their Compose services.
+panel_ready() {
+  local url="$1" code
+  code="$(curl -sS --noproxy '*' --max-time 5 -o /dev/null -w '%{http_code}' "$url/api/ready" 2>/dev/null || true)"
+  case "$code" in
+    200) return 0 ;;
+    404)
+      curl -fsS --noproxy '*' --max-time 5 -o /dev/null "$url/api/health" 2>/dev/null &&
+        "${COMPOSE[@]}" exec -T postgres psql -U enerthya -d enerthya -v ON_ERROR_STOP=1 \
+          -tAc 'select 1 from "user" limit 1' </dev/null >/dev/null 2>&1 &&
+        [ "$("${COMPOSE[@]}" exec -T redis redis-cli --raw ping </dev/null 2>/dev/null)" = "PONG" ]
+      ;;
+    *) return 1 ;;
+  esac
+}
+
+wait_for_panel() {
+  local host="$1" port="$2" attempts="$3" attempt
+  case "$host" in
+    0.0.0.0) host=127.0.0.1 ;;
+    ::|'[::]') host='[::1]' ;;
+    '['*']') ;;
+    *:*) host="[$host]" ;;
+  esac
+  for attempt in $(seq 1 "$attempts"); do
+    panel_ready "http://$host:$port" && return 0
+    sleep 2
+  done
+  return 1
+}
+
 # ---- preflight ---------------------------------------------------------------
-# The image is proven before the switch: started on a spare loopback port, with
-# the same environment and the migrated database. A version that cannot boot
-# never replaces one that is serving.
+# Start the new server on a spare port and check that it can use the migrated
+# database and the queue before publishing the new panel.
 step "Checking the new image before switching"
 PROBE_PORT=""
 for candidate in $(seq 18420 18520); do
@@ -306,57 +381,69 @@ PROBE_ID="$(docker run -d --rm --name "enerthya-probe-$DATE" --network host \
   --env-file "$NEW_ENV" \
   -e PORT="$PROBE_PORT" -e HOSTNAME=127.0.0.1 \
   -e "DATABASE_URL=postgres://enerthya:$POSTGRES_PASSWORD@127.0.0.1:${POSTGRES_PORT:-5432}/enerthya" \
+  -e "REDIS_URL=redis://127.0.0.1:${REDIS_PORT:-6379}" \
   "enerthya-host:$VERSION")"
 PROBE_OK=0
-for _ in $(seq 1 30); do
-  probe_code="$(curl -fsS -o /dev/null -w '%{http_code}' "http://127.0.0.1:$PROBE_PORT/api/health" 2>/dev/null || true)"
-  [ "$probe_code" = "200" ] && { PROBE_OK=1; break; }
-  sleep 2
-done
+wait_for_panel 127.0.0.1 "$PROBE_PORT" 30 && PROBE_OK=1
 docker rm -f "$PROBE_ID" >/dev/null 2>&1 || true
 [ "$PROBE_OK" = "1" ] ||
-  fail "the new image did not answer /api/health; the running install was left untouched"
-say "  $VERSION answers /api/health"
+  fail "the new panel did not become ready (check Postgres and Redis); the running panel was left in place"
+say "  $VERSION passed pre-flight"
 
 # ---- switch -----------------------------------------------------------------
 step "Starting the panel"
+LIVE_COMPOSE="$DATA_DIR/compose.yml"
+PREVIOUS_COMPOSE="$LIVE_COMPOSE.bak-$DATE"
 PREVIOUS=""
-if [ -f "$ENV_FILE.bak-$DATE" ]; then
+if [ -f "$ENV_FILE.bak-$DATE" ] && [ -f "$LIVE_COMPOSE" ]; then
   PREVIOUS="$(grep -E '^ENERTHYA_VERSION=' "$ENV_FILE.bak-$DATE" | cut -d= -f2- || true)"
+  cp -p "$LIVE_COMPOSE" "$PREVIOUS_COMPOSE"
 fi
-mv "$NEW_ENV" "$ENV_FILE"
-chmod 600 "$ENV_FILE"
-cp "$SOURCE/compose.yml" "$DATA_DIR/compose.yml"
-COMPOSE=(docker compose --env-file "$ENV_FILE" -f "$DATA_DIR/compose.yml")
-"${COMPOSE[@]}" up -d panel
 
-if [ "$RUNTIME_ENABLED" = "1" ]; then
+start_runtime() {
   step "Starting the deploy runtime"
   say "  The worker mounts /var/run/docker.sock: anyone who controls it controls this host."
-  "${COMPOSE[@]}" up -d worker
-  # The proxy serves domains. It needs :80 and :443; if something else owns
-  # them, the panel and the worker are still worth starting.
+  "${COMPOSE[@]}" up -d worker || return 1
   "${COMPOSE[@]}" up -d proxy ||
     say "  The proxy did not start — is 80 or 443 in use? Domains will not be served until it does."
-fi
-HEALTHY=0
-for _ in $(seq 1 45); do
-  code="$(curl -fsS -o /dev/null -w '%{http_code}' "http://127.0.0.1:$PORT/api/health" 2>/dev/null || true)"
-  [ "$code" = "200" ] && { HEALTHY=1; break; }
-  sleep 2
-done
-if [ "$HEALTHY" != "1" ]; then
-  if [ -n "$PREVIOUS" ]; then
-    cp -p "$ENV_FILE.bak-$DATE" "$ENV_FILE"
-    "${COMPOSE[@]}" up -d panel >/dev/null 2>&1 || true
-    if [ "$RUNTIME_ENABLED" = "1" ]; then
-      "${COMPOSE[@]}" up -d worker >/dev/null 2>&1 || true
-      "${COMPOSE[@]}" up -d proxy >/dev/null 2>&1 || true
-    fi
-    fail "$VERSION did not become healthy; rolled back to $PREVIOUS"
+}
+
+activate_version() {
+  mv "$NEW_ENV" "$ENV_FILE" || return 1
+  cp "$SOURCE/compose.yml" "$LIVE_COMPOSE" || return 1
+  COMPOSE=(docker compose --env-file "$ENV_FILE" -f "$LIVE_COMPOSE")
+  "${COMPOSE[@]}" up -d panel || return 1
+  wait_for_panel "$BIND" "$PORT" 45 || return 1
+  if [ "$RUNTIME_ENABLED" = "1" ]; then
+    start_runtime || return 1
   fi
-  fail "The panel did not become healthy. Check: ${COMPOSE[*]} logs panel"
+  ln -sfn "$SOURCE" "$DATA_DIR/current"
+}
+
+if ! activate_version; then
+  [ -n "$PREVIOUS" ] || fail "The panel did not become ready. Check the installer log and Compose logs."
+  step "Restoring $PREVIOUS"
+  case ",$PREVIOUS_PROFILES," in
+    *,runtime,*) PREVIOUS_RUNTIME=1 ;;
+    *) PREVIOUS_RUNTIME=0 ;;
+  esac
+  if [ "$RUNTIME_ENABLED" = "1" ] && [ "$PREVIOUS_RUNTIME" = "0" ]; then
+    docker compose --env-file "$ENV_FILE" -f "$SOURCE/compose.yml" stop worker proxy \
+      >/dev/null 2>&1 || true
+  fi
+  cp -p "$ENV_FILE.bak-$DATE" "$ENV_FILE" && cp -p "$PREVIOUS_COMPOSE" "$LIVE_COMPOSE" ||
+    fail "could not restore the environment and Compose files for $PREVIOUS"
+  COMPOSE=(docker compose --env-file "$ENV_FILE" -f "$LIVE_COMPOSE")
+  "${COMPOSE[@]}" up -d postgres redis panel &&
+    wait_for_panel "$PREVIOUS_BIND" "$PREVIOUS_PORT" 45 ||
+    fail "restored the configuration for $PREVIOUS, but its panel did not become ready"
+  if [ "$PREVIOUS_RUNTIME" = "1" ]; then
+    start_runtime || fail "restored the $PREVIOUS panel, but its worker did not restart"
+  fi
+  fail "$VERSION did not start; rolled back to $PREVIOUS and verified its panel"
 fi
+docker tag "enerthya-host:$VERSION" enerthya-host:latest ||
+  say "  $VERSION is running. The latest image tag could not be updated."
 
 PUBLIC_IP="$(curl -4fsS --max-time 5 https://ifconfig.io 2>/dev/null || true)"
 

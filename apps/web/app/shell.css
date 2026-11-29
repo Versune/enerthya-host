@@ -274,9 +274,7 @@
   .sidebar {
     position: static;
     min-width: 0;
-    flex-direction: row;
-    align-items: center;
-    gap: var(--s-4);
+    gap: var(--s-2);
     height: auto;
     padding: var(--s-3) var(--gutter);
     border-right: 0;
@@ -288,12 +286,6 @@
     border: 0;
   }
 
-  .sidebar__nav {
-    min-width: 0;
-    margin-left: auto;
-    overflow: hidden;
-  }
-
   .sidebar__nav .label,
   .sidebar__foot,
   .topbar__hint {
@@ -301,19 +293,15 @@
   }
 
   .sidebar__nav ul {
-    flex-direction: row;
-    gap: var(--s-2);
+    flex-flow: row wrap;
+    gap: var(--s-1) var(--s-2);
     margin: 0;
-    max-width: 100%;
-    overflow-x: auto;
-    scrollbar-width: none;
-  }
-
-  .sidebar__nav ul::-webkit-scrollbar {
-    display: none;
   }
 
   .nav-item {
+    min-height: 2.75rem;
+    padding-inline: var(--s-2);
+    font-size: 0.875rem;
     white-space: nowrap;
   }
 }
@@ -366,18 +354,18 @@
   font-size: var(--text-xs);
 }
 
-.status-dot {
+.server__meta .status-dot {
   width: 0.5rem;
   height: 0.5rem;
   border-radius: 50%;
   background: var(--ink-45);
 }
 
-.status-dot--ready {
+.server__meta .status-dot--ready {
   background: var(--verified-text);
 }
 
-.status-dot--unreachable {
+.server__meta .status-dot--unreachable {
   background: var(--ink);
 }
 
