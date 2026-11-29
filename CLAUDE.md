@@ -11,8 +11,9 @@ accounts, sessions and organizations are better-auth rows in this install's Post
 paper-and-ink styling in `panel.css` is still what the auth screens wear; the dashboard shell
 replaces it in Stage 5.
 
-Early build. The monorepo, shared packages and the worker boundary exist. Nothing deploys yet:
-never write copy or UI that implies a deployment, backup or restore works.
+Status and scope are documented in `README.md` and `ROADMAP.md`. The local worker runs image and
+Dockerfile deployments and verifies managed Postgres backups in isolated restore instances.
+Use evidence from a real run in user-facing claims.
 
 ## Architecture — the boundary is not negotiable
 

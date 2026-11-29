@@ -27,3 +27,23 @@ export function getDb(): Database {
   cached ??= createDb();
   return cached;
 }
+
+/** Check that the panel can reach the database and its authentication schema. */
+export async function checkDatabaseReady(url: string | undefined): Promise<boolean> {
+  if (!url) return false;
+  try {
+    const client = postgres(url, {
+      max: 1,
+      connect_timeout: 2,
+      connection: { statement_timeout: 1500 },
+    });
+    try {
+      await client`select 1 from "user" limit 1`;
+      return true;
+    } finally {
+      await client.end({ timeout: 1 });
+    }
+  } catch {
+    return false;
+  }
+}

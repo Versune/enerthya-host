@@ -2,23 +2,34 @@
 
 ![Your servers. Your deploys. — an open-source, self-hosted PaaS](docs/hero.png)
 
-An open-source, self-hosted PaaS. Connect your servers, point at a Git repository or a Docker
-image, and Enerthya Host handles the build, the deploy, the domain, the TLS certificate, the
-logs, the backups and the monitoring — on hardware you control.
+An open-source, self-hosted panel for deploying applications and running PostgreSQL on a host you
+control. Deploy a Docker image or build a Git repository's Dockerfile. The worker checks that a
+web application is healthy before moving domain traffic, and verifies each managed Postgres
+backup by restoring it in an isolated database.
 
-Early build, but the loop is real. The monorepo, shared packages, authentication, servers,
-projects, applications and the deployment pipeline work: a build, a health check, and only then
-the swap. Domains and TLS, encrypted environment variables, real-time logs and a web terminal,
-managed databases with scheduled backups verified by a restore, host and container metrics,
-email notifications and team invitations are in place too. What is missing is listed under
-Status, and a deployment that cannot finish says why instead of reporting success.
+## Quick start
+
+For the first deploy, use a Linux host you control with ports 80 and 443 available. The runtime
+profile starts the worker and Caddy and gives the worker access to the host's Docker socket.
+Review the [runtime requirements](docs/install.md#running-deploys) before enabling it.
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/Versune/enerthya-host/main/install.sh | sudo bash
+curl -fsSL https://raw.githubusercontent.com/Versune/enerthya-host/main/install.sh -o install.sh
+sudo bash install.sh --with-runtime
 ```
 
-Docker on a Debian or Ubuntu box; [what the installer does](#install) and [what is still
-missing](#status).
+1. Open [the panel](http://127.0.0.1:8420) on the host and create its first account. For a VPS,
+   [forward the panel port over SSH](docs/install.md#opening-the-panel-from-another-machine).
+2. In releases with the guided example, go to **Overview → Start → Deploy example app**.
+3. When the HTTP check passes, choose **Open example app** to see the NGINX response. The deployment
+   log shows the reason if a step fails.
+
+For an earlier release, [create the example app manually](docs/install.md#create-an-app-manually).
+
+See the [installation guide](docs/install.md) for panel-only setup and upgrades, and the
+[releases page](https://github.com/Versune/enerthya-host/releases) for available versions. If your
+first install stalls, [open an issue](https://github.com/Versune/enerthya-host/issues/new) with the
+version, platform, step and a relevant log excerpt with credentials removed.
 
 ## Architecture
 
@@ -47,7 +58,7 @@ pnpm build           # standalone server under apps/web/.next/standalone
 pnpm start
 ```
 
-Database and queue commands (available once the schema lands):
+Database commands:
 
 ```sh
 pnpm db:generate
@@ -82,32 +93,17 @@ Nothing is published by hand, and `./install.sh --version vX.Y.Z` pins an older 
 
 ![Projects: one project, with production and staging environments](docs/projects.png)
 
-## Install
+## Install options
 
-One script per platform, Docker-only — no Node install on the host. The installer installs Docker
-when missing, downloads and verifies the release, builds the panel image locally, starts Postgres,
-Redis and the panel with Compose, applies migrations and waits for the healthcheck.
+The installer downloads and verifies the published release, builds the panel image, starts the
+Compose stack and applies the database migrations. Running the installer without
+`--with-runtime` on a fresh host starts the panel, Postgres and Redis. Use the runtime profile
+for deploys and managed databases.
 
-**Linux** (as root)
-
-```sh
-curl -fsSL https://raw.githubusercontent.com/Versune/enerthya-host/main/install.sh | sudo bash
-```
-
-**Windows:** use WSL2 with Docker Desktop and run the same command inside the WSL2 distro. **macOS:**
-the same script works inside Docker Desktop or colima, since the stack is Docker-only.
-
-Options: `--check` reports the host and installs nothing; `--version v0.3.0` pins a release;
-`--bind` and `--port` choose where the panel listens (default `127.0.0.1:8420`). State lives in
-`/data/enerthya`; rerunning the installer upgrades in place. See `docs/install.md` before exposing
-it on a VPS.
-
-Verify before installing, if you prefer:
-
-```sh
-curl -fsSL https://raw.githubusercontent.com/Versune/enerthya-host/main/install.sh -o install.sh
-less install.sh && bash install.sh --check
-```
+`--check` reports host prerequisites. `--version vX.Y.Z` pins a release. `--bind` and `--port`
+control the panel listener, which defaults to `127.0.0.1:8420`. State lives in `/data/enerthya`.
+See the [installation guide](docs/install.md) for supported environments, TLS and the upgrade
+procedure.
 
 ## Status
 
@@ -123,8 +119,9 @@ less install.sh && bash install.sh --check
   pulls an image (or clones a repository and builds its Dockerfile), starts the container on a
   published port, waits for its health check, and only then stops the previous container for that
   application. A deployment that fails removes its own container and leaves the old one running.
-- Also works: the installer ships that worker as an opt-in Compose profile (`--with-runtime`),
-  because it mounts the host's container socket.
+- Also works: guided first deploy on the Overview, with worker readiness, deployment progress
+  and an authenticated preview. The installer starts the worker through the opt-in
+  `--with-runtime` profile because it mounts the host's container socket.
 - Also works: domains with a generated Caddy config, the certificate issued and renewed by the
   proxy (the hop is proven on the host topology, not yet against a live DNS record), and
   environment variables encrypted at rest with a build-time/runtime split.
@@ -137,9 +134,10 @@ less install.sh && bash install.sh --check
   from the live window; failure notifications over Discord, a generic webhook and email, the last
   rendered and sent by the worker so the relay credentials never reach the panel; members, roles
   and invitations.
-- Not yet: Nixpacks and compose builds (refused with an explicit message), zero-downtime handover
-  and resumable deployments, per-server metrics for remote hosts, service templates, and stored
-  metrics history — the charts read the live window, not a series.
+- Deploys run on the install's runtime. SSH server entries support connectivity and runtime probes.
+  The worker resumes interrupted steps from database checkpoints.
+- Next capabilities are tracked in the roadmap, including Compose workloads, recovery from the
+  panel, remote execution, and historical metrics.
 
 See `ROADMAP.md` for what ships next, `CLAUDE.md` for the architecture rules and the stage order,
 and `PRODUCT.md` for product truth.

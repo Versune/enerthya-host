@@ -29,11 +29,6 @@ import { logger } from "./log";
 
 const SWEEP_INTERVAL_MS = 5 * 60_000;
 
-/** Turns a stored `s3://bucket/key` path back into the key the bucket knows. */
-export function keyFromStoragePath(storagePath: string): string {
-  return storagePath.replace(/^s3:\/\/[^/]+\//, "");
-}
-
 /**
  * Enqueues one backup for every scheduled database whose interval has elapsed.
  * Returns the ids created, so the caller can log them.
@@ -80,10 +75,20 @@ export async function applyRetention(now = new Date()): Promise<number> {
     const candidates = await selectBackupsCreatedBefore(db, row.id, cutoff);
     for (const backup of selectExpiredBackups(candidates, cutoff, newest)) {
       try {
-        if (backup.destination === "s3" && backup.storagePath && s3) {
-          await deleteObject(s3, keyFromStoragePath(backup.storagePath));
-        } else if (backup.storagePath) {
+        if (!backup.storagePath) throw new Error("The backup has no recorded storage path.");
+        if (backup.destination === "local") {
+          if (backup.storagePath.startsWith("s3://")) {
+            throw new Error("The backup is marked local but has a remote storage path.");
+          }
           await rm(backup.storagePath, { force: true });
+        } else {
+          if (!s3) throw new Error("The remote backup bucket is not configured.");
+          const prefix = `s3://${s3.bucket}/`;
+          const key = backup.storagePath.startsWith(prefix)
+            ? backup.storagePath.slice(prefix.length)
+            : "";
+          if (!key) throw new Error("The backup path does not match the configured bucket.");
+          await deleteObject(s3, key);
         }
         await deleteBackupRecord(db, backup.id);
         removed += 1;

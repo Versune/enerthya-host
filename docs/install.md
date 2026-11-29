@@ -1,8 +1,8 @@
 # Installing Enerthya Host
 
-The panel runs as two containers, the panel itself and Postgres 17 and Redis 7 alongside it.
-Nothing else is installed on the host except Docker. A fourth container, the deploy worker, is
-optional and described under [Running deploys](#running-deploys).
+The Compose stack starts the panel, Postgres 17 and Redis 7. The optional runtime profile adds
+the deploy worker and Caddy. Follow [Running deploys](#running-deploys) for the worker and proxy
+requirements.
 
 ## Requirements
 
@@ -106,19 +106,33 @@ ENERTHYA_SMTP_FROM=Enerthya Host <panel@example.com>
 Back up `.env` with the data volumes: without `ENCRYPTION_KEY`, secrets stored in the database
 cannot be decrypted.
 
+## Opening the panel from another machine
+
+The installer binds the panel to loopback by default. From your workstation, open a tunnel to the
+server and keep it running while you use the panel.
+
+```sh
+ssh -L 8420:127.0.0.1:8420 USER@HOST
+```
+
+Then open [the panel](http://127.0.0.1:8420) in your local browser. For a public panel hostname,
+follow [Exposing it on a VPS](#exposing-it-on-a-vps).
+
 ## Running deploys
 
 By default the panel installs **without** the worker: applications can be created and deployments
 are recorded, but nothing builds or starts a container. That is deliberate — the worker needs
 `/var/run/docker.sock`, and a mounted socket is equivalent to root on the host.
 
-To enable deploys:
+To enable deploys on a Linux host you control, reserve ports 80 and 443 for Caddy. Download the
+installer if needed and run it with the runtime profile.
 
 ```sh
+curl -fsSL https://raw.githubusercontent.com/Versune/enerthya-host/main/install.sh -o install.sh
 sudo bash install.sh --with-runtime
 ```
 
-This writes `COMPOSE_PROFILES=runtime` to `.env` and starts two services:
+This writes `COMPOSE_PROFILES=runtime` to `.env` and starts the worker and proxy services:
 
 - it runs the same image with `command: ["node", "apps/worker/dist/index.cjs"]`;
 - it mounts `/var/run/docker.sock` and uses host networking, because the containers it starts
@@ -127,9 +141,10 @@ This writes `COMPOSE_PROFILES=runtime` to `.env` and starts two services:
 - the **`proxy`** service (Caddy) takes `:80` and `:443` on the host, routes each domain the panel
   knows about to the port its deployment published, and obtains the certificate itself.
 
-Both bind ports on the host, so stop anything already listening on 80 or 443 before enabling the
-profile. A domain only works after its DNS record points at this machine and a deployment has
-reached `running`.
+To try a deployment, create the first account and choose **Overview → Start → Deploy example
+app** on a release that includes the guided example. Watch the worker start the NGINX container
+and check its HTTP response, then choose **Open example app**. The preview uses your panel
+session. For a domain, point DNS at the host and configure it on a running web application.
 
 Anyone able to execute a container through that socket can mount the host's filesystem and read
 every secret on the machine, including `/data/enerthya/.env`. Run the worker only on a host you
@@ -137,6 +152,13 @@ control, and treat the panel as having that privilege too.
 
 Turn it off again by removing `COMPOSE_PROFILES` from `.env` and running
 `docker compose ... up -d --remove-orphans` — deployments then queue until a worker exists.
+
+### Create an app manually
+
+In **Projects**, create a project. In **Applications**, choose **Create an application** and
+select its production environment. Set **Source** to **Docker image**, use `nginx:1.28-alpine`,
+set the application port to `80`, and use `/` for the health check. Create the application, choose
+**Deploy**, then open **Deployments** to check the result and read the worker log.
 
 ## Exposing it on a VPS
 
@@ -147,12 +169,13 @@ test but sends credentials over plain HTTP.
 
 ## Upgrade and uninstall
 
-- Upgrade: rerun the installer (add `--version` to pin). The installer takes a lock so two runs
-  cannot overlap, verifies the release checksum on every run, applies migrations, and then
-  **starts the new image on a spare loopback port** to see it answer `/api/health` before
-  touching the running panel. `.env` is switched last. If the new version does not come up, the
-  previous `.env` is restored and the previous containers are started again — a failed upgrade
-  leaves the version that was working running, and the error says which one it rolled back to.
+- Upgrade: back up the data volumes and keep a copy of `.env` and `compose.yml`. Rerun the
+  installer, with `--version` to pin a release. The saved bind, port, public URL and extra trusted
+  origins carry over. Pass a flag to change a setting explicitly. The installer verifies the
+  release checksum, applies migrations and checks Postgres and Redis from the new panel on a
+  spare loopback port. The installer restores the previous environment and Compose files if
+  starting the new version or checking its readiness fails. It checks the previous panel after
+  restarting it. Rollback keeps the database schema at the latest applied migration.
 - Uninstall: `docker compose --env-file /data/enerthya/.env -f /data/enerthya/compose.yml down`
   removes the containers but keeps the volumes; add `-v` to delete the data. Remove
   `/data/enerthya` for a full reset.
