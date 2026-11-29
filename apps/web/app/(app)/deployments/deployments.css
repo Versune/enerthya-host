@@ -1,0 +1,208 @@
+.deployment-history {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--s-6);
+}
+
+.deployment-history__filters {
+  display: grid;
+  grid-template-columns: minmax(0, 1.3fr) repeat(2, minmax(0, 1fr)) auto;
+  align-items: end;
+  gap: var(--s-3);
+}
+
+.deployment-history__filter {
+  display: grid;
+  gap: var(--s-1);
+  min-width: 0;
+  color: var(--ink-80);
+  font-size: var(--text-sm);
+}
+
+.deployment-history__filters select {
+  width: 100%;
+  min-height: 2.75rem;
+  padding-inline: var(--s-2);
+  border: 1px solid var(--rule-strong);
+  border-radius: var(--r-1);
+  background: var(--paper-2);
+  color: var(--ink);
+  text-overflow: ellipsis;
+}
+
+.deployment-history__filters select:hover {
+  border-color: var(--ink);
+}
+
+.deployment-history__filter-actions,
+.deployment-history__pagination {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-2);
+}
+
+.deployment-history .deployment-history__button {
+  min-height: 2.75rem;
+  border-radius: var(--r-1);
+}
+
+.deployment-history__records {
+  margin: 0;
+  padding: 0;
+  border-top: 1px solid var(--rule-strong);
+  list-style: none;
+}
+
+.deployment-history__records li {
+  scroll-margin-top: 5rem;
+}
+
+.deployment-history__record {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, auto) auto;
+  align-items: center;
+  gap: var(--s-1) var(--s-5);
+  min-height: 4rem;
+  padding: var(--s-2) var(--s-3);
+  border-bottom: 1px solid var(--rule);
+  color: var(--ink);
+}
+
+.deployment-history__record:hover,
+.deployment-history__records li:target .deployment-history__record {
+  background: var(--paper-2);
+}
+
+.deployment-history__record:focus-visible {
+  outline-offset: -2px;
+}
+
+.deployment-history__name {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.deployment-history__name strong {
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+
+.deployment-history__status {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-2);
+  min-width: 6rem;
+}
+
+.deployment-history__status svg {
+  flex: none;
+  color: var(--ink-60);
+}
+
+.deployment-history__status [data-state="failed"] {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.deployment-history__empty,
+.deployment-history__failure {
+  padding: var(--s-4);
+  border: 1px solid var(--rule);
+  border-radius: var(--r-1);
+  background: var(--paper-2);
+}
+
+.deployment-history h2 {
+  margin: 0;
+  font-size: var(--text-md);
+  font-weight: 600;
+}
+
+.deployment-history__empty p,
+.deployment-history__failure p,
+.deployment-history__empty-log {
+  margin: var(--s-2) 0 0;
+  color: var(--ink-80);
+  font-size: var(--text-sm);
+  overflow-wrap: anywhere;
+}
+
+.deployment-history__empty .deployment-history__button {
+  margin-top: var(--s-3);
+}
+
+.deployment-history__back {
+  margin-bottom: calc(-1 * var(--s-3));
+}
+
+.deployment-history__facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+  gap: var(--s-3) var(--s-5);
+  margin: 0;
+  padding: var(--s-3) 0;
+  border-block: 1px solid var(--rule);
+}
+
+.deployment-history__facts dt {
+  color: var(--ink-60);
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+}
+
+.deployment-history__facts dd {
+  margin: var(--s-1) 0 0;
+  font-size: var(--text-sm);
+  overflow-wrap: anywhere;
+}
+
+.deployment-history__log {
+  max-height: min(60vh, 32rem);
+  margin: var(--s-2) 0 0;
+  overflow: auto;
+  padding: var(--s-4);
+  border: 1px solid var(--rule);
+  border-radius: var(--r-1);
+  background: var(--paper-2);
+  color: var(--ink-80);
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  line-height: 1.65;
+}
+
+.deployment-history__log pre {
+  margin: 0;
+  font: inherit;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+@media (max-width: 760px) {
+  .deployment-history__filters {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 520px) {
+  .deployment-history__filters {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .deployment-history__record {
+    grid-template-columns: minmax(0, 1fr) auto;
+    column-gap: var(--s-2);
+  }
+
+  .deployment-history__time {
+    grid-column: 1;
+  }
+
+  .deployment-history__status {
+    grid-column: 2;
+    grid-row: 1 / 3;
+    min-width: 0;
+  }
+}

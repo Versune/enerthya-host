@@ -223,7 +223,33 @@ test.describe
       expect(statusFits).toBe(true);
       await recentDeployment.focus();
       await page.keyboard.press("Enter");
-      await expect(page).toHaveURL(/\/deployments#deployment-/);
+      await expect(page).toHaveURL(/\/deployments\/[^/?#]+$/);
+      await expect(page.getByRole("heading", { name: "E2E App" })).toBeVisible();
+      await expect(page.getByRole("heading", { name: "Deployment log" })).toBeVisible();
+      await page.getByRole("link", { name: "Deployment history" }).click();
+      await page
+        .getByLabel("Application")
+        .selectOption({ label: "E2E App · App Project · production" });
+      await page.getByLabel("Environment").selectOption("production");
+      await page
+        .getByLabel("Status")
+        .selectOption(deployment.status() === 503 ? "failed" : "queued");
+      await page.getByRole("button", { name: "Apply filters" }).click();
+      const filtered = page.getByRole("list", { name: "Deployment attempts" });
+      await expect(filtered.getByRole("link")).toHaveCount(1);
+      await filtered.getByRole("link", { name: /E2E App/ }).click();
+      if (deployment.status() === 503) {
+        await expect(page.getByRole("heading", { name: "Failure reason" })).toBeVisible();
+        await expect(page.getByText(/could not be queued/)).toBeVisible();
+      }
+      await page.getByRole("link", { name: "Deployment history" }).click();
+      await expect(page.getByLabel("Environment")).toHaveValue("production");
+      await page.getByLabel("Environment").selectOption("");
+      await page.getByLabel("Status").selectOption("running");
+      await page.getByRole("button", { name: "Apply filters" }).click();
+      await expect(page.getByRole("heading", { name: "No matching deployments" })).toBeVisible();
+      await page.getByRole("link", { name: "Clear" }).click();
+      await expect(filtered.getByRole("link", { name: /E2E App/ })).toBeVisible();
       if (desktop) await page.setViewportSize(desktop);
       await page.goto("/applications");
 
