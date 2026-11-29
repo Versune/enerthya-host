@@ -205,22 +205,25 @@ test.describe
       await expect(row).toBeVisible();
       await expect(row).toContainText("example/app");
 
-      // A queue failure also records a deployment and must fit in Recent activity.
+      // A queue failure also records a deployment and must fit on the Overview.
       const application = await row.getByRole("link", { name: "E2E App" }).getAttribute("href");
       const deployment = await page.request.post(`/api${application}/deploy`);
       expect([202, 503]).toContain(deployment.status());
       const desktop = page.viewportSize();
       await page.setViewportSize({ width: 390, height: 844 });
       await page.goto("/");
-      const recentDeployment = page.locator(".recent__row", { hasText: "E2E App" });
+      const recentDeployment = page.getByRole("link", { name: /E2E App/ });
       await expect(recentDeployment).toBeVisible();
       const statusFits = await recentDeployment.locator(".status-dot__label").evaluate((label) => {
-        const row = label.closest(".recent__row");
+        const row = label.closest("a");
         return (
           row !== null && label.getBoundingClientRect().right <= row.getBoundingClientRect().right
         );
       });
       expect(statusFits).toBe(true);
+      await recentDeployment.focus();
+      await page.keyboard.press("Enter");
+      await expect(page).toHaveURL(/\/deployments#deployment-/);
       if (desktop) await page.setViewportSize(desktop);
       await page.goto("/applications");
 

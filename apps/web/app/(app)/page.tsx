@@ -1,15 +1,24 @@
 import { roleAtLeast } from "@enerthya/core/roles";
 import { getDb, getMemberRole } from "@enerthya/db";
+import { Button } from "@enerthya/ui/button";
+import { Separator } from "@enerthya/ui/separator";
+import { ArrowRight, Boxes, FolderPlus, Server } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ExampleDeployment } from "@/components/deployments/ExampleDeployment";
 import { HostStats } from "@/components/shell/HostStats";
-import { PageHeader } from "@/components/shell/PageHeader";
 import { StatusDot } from "@/components/shell/StatusDot";
 import { getAuth } from "@/lib/auth";
 import { listDeployments } from "@/lib/deployments";
 import { readExampleDeployment } from "@/lib/example-deployment";
 import { requireSession } from "@/lib/require-session";
+import "./overview.css";
+
+const workspaceActions = [
+  { href: "/applications", label: "New application", Icon: Boxes },
+  { href: "/projects", label: "New project", Icon: FolderPlus },
+  { href: "/servers", label: "Add a server", Icon: Server },
+] as const;
 
 function timestamp(date: Date): string {
   return `${date.toISOString().slice(0, 16).replace("T", " ")} UTC`;
@@ -36,101 +45,112 @@ export default async function OverviewPage() {
       ])
     : ([[], null, null] as const);
   const canDeployExample = role !== null && roleAtLeast(role, "admin");
+  const showExample = active && (example || (canDeployExample && deployments.length === 0));
 
   return (
-    <>
-      <PageHeader label="Overview" title={active?.name ?? "No organization yet."}>
-        Signed in as {session.user.name} ({session.user.email}). A deploy builds, passes its health
-        check and only then replaces the old container; domains, encrypted environment variables,
-        logs, metrics, managed databases and verified backups are here too.
-      </PageHeader>
+    <div className="overview">
+      <header className="overview__header">
+        <div className="overview__identity">
+          <h1>{active?.name ?? "No organization yet."}</h1>
+          <p>Signed in as {session.user.name}</p>
+        </div>
+        <nav className="overview__actions" aria-label="Workspace actions">
+          {workspaceActions.map(({ href, label, Icon }) => (
+            <Button
+              key={href}
+              asChild
+              className="overview__button"
+              variant={href === "/applications" && !showExample ? "default" : "outline"}
+            >
+              <Link href={href}>
+                <Icon aria-hidden="true" />
+                {label}
+              </Link>
+            </Button>
+          ))}
+        </nav>
+      </header>
+      <Separator className="overview__rule" />
 
-      <section className="page__section">
-        <div className="section-head">
-          <h2 className="section-head__title">Start</h2>
-          <span className="section-head__meta">application · project · server</span>
-        </div>
-        <div className="quick-actions">
-          <Link className="btn" href="/applications">
-            New application
-          </Link>
-          <Link className="btn btn--quiet" href="/projects">
-            New project
-          </Link>
-          <Link className="btn btn--quiet" href="/servers">
-            Add a server
-          </Link>
-        </div>
-        {active && (example || (canDeployExample && deployments.length === 0)) ? (
-          <ExampleDeployment
-            key={active.id}
-            organizationId={active.id}
-            initial={example ? { ...example, createdAt: example.createdAt.toISOString() } : null}
-            canDeploy={canDeployExample}
-          />
-        ) : null}
-      </section>
+      {showExample ? (
+        <ExampleDeployment
+          key={active.id}
+          organizationId={active.id}
+          initial={example ? { ...example, createdAt: example.createdAt.toISOString() } : null}
+          canDeploy={canDeployExample}
+        />
+      ) : null}
 
-      <section className="page__section">
-        <div className="section-head">
-          <h2 className="section-head__title">Recent activity</h2>
-          <Link className="recent__more" href="/deployments">
-            all deployments →
-          </Link>
-        </div>
-        {deployments.length === 0 ? (
-          <div className="empty">
-            <strong className="label">Nothing deployed yet</strong>
-            <p>
-              Press Deploy on an application and its attempt appears here with the state it actually
-              reported.
-            </p>
-            <Link className="btn" href="/applications">
-              Open applications
-            </Link>
+      <div className="overview__grid">
+        <section className="overview__panel" aria-labelledby="recent-deployments">
+          <div className="overview__section-head">
+            <h2 id="recent-deployments">Recent deployments</h2>
+            <Button asChild className="overview__button" variant="ghost">
+              <Link href="/deployments">
+                All deployments <ArrowRight aria-hidden="true" />
+              </Link>
+            </Button>
           </div>
-        ) : (
-          <ul className="recent">
-            {deployments.map((deployment) => (
-              <li className="recent__row" key={deployment.id}>
-                <span className="recent__main">
-                  <span className="recent__name">{deployment.applicationName}</span>
-                  <span className="deployment__meta">
-                    {deployment.projectName} · {deployment.environmentSlug} ·{" "}
-                    {timestamp(deployment.startedAt ?? deployment.createdAt)}
-                  </span>
-                </span>
-                <StatusDot status={deployment.status} />
-              </li>
+          {deployments.length === 0 ? (
+            <div className="overview__empty">
+              <strong>No deployments yet</strong>
+              <p>Deploy an application to see its status and log here.</p>
+            </div>
+          ) : (
+            <ul className="overview__records" aria-label="Recent deployment attempts">
+              {deployments.map((deployment) => {
+                const date = deployment.startedAt ?? deployment.createdAt;
+                return (
+                  <li key={deployment.id}>
+                    <Link
+                      className="overview__record"
+                      href={`/deployments#deployment-${deployment.id}`}
+                    >
+                      <span className="overview__record-info">
+                        <strong>{deployment.applicationName}</strong>
+                        <span className="deployment__meta">
+                          {deployment.projectName} · {deployment.environmentSlug}
+                        </span>
+                        <time className="deployment__meta" dateTime={date.toISOString()}>
+                          {timestamp(date)}
+                        </time>
+                      </span>
+                      <span className="overview__record-state">
+                        <StatusDot status={deployment.status} />
+                        <ArrowRight size={14} aria-hidden="true" />
+                      </span>
+                    </Link>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </section>
+
+        <section className="overview__panel overview__host" aria-labelledby="host-resources">
+          <div className="overview__section-head">
+            <h2 id="host-resources">Host resources</h2>
+            <span className="deployment__meta">Every 10s</span>
+          </div>
+          <HostStats />
+        </section>
+      </div>
+
+      {organizations.length > 1 ? (
+        <section className="overview__panel" aria-labelledby="overview-organizations">
+          <div className="overview__section-head">
+            <h2 id="overview-organizations">Organizations</h2>
+          </div>
+          <dl className="ledger">
+            {organizations.map((org) => (
+              <div className="ledger__row" key={org.id}>
+                <dt>{org.name}</dt>
+                <dd>{org.slug}</dd>
+              </div>
             ))}
-          </ul>
-        )}
-      </section>
-
-      <section className="page__section">
-        <div className="section-head">
-          <h2 className="section-head__title">Host</h2>
-          <span className="section-head__meta">refreshes every 10s</span>
-        </div>
-        <p className="page__lede">
-          The host the worker runs on. Container numbers answer whether an application is healthy;
-          these answer whether the machine is.
-        </p>
-        <HostStats />
-      </section>
-
-      <dl className="ledger">
-        {organizations.map((org) => (
-          <div className="ledger__row" key={org.id}>
-            <dt>{org.name}</dt>
-            <dd>{org.slug}</dd>
-          </div>
-        ))}
-      </dl>
-      <p className="ledger__foot">
-        {organizations.length === 1 ? "1 team" : `${organizations.length} teams`} · roles are owner,
-        admin and member
-      </p>
-    </>
+          </dl>
+        </section>
+      ) : null}
+    </div>
   );
 }

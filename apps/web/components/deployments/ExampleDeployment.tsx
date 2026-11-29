@@ -1,6 +1,7 @@
 "use client";
 
 import type { DeploymentStatus } from "@enerthya/db";
+import { Button } from "@enerthya/ui/button";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -103,46 +104,47 @@ export function ExampleDeployment({
 
   return (
     <section className="empty example-deployment" aria-labelledby="example-deployment-title">
-      <h3 id="example-deployment-title" className="example-deployment__title">
-        Deploy an example app
-      </h3>
-      {!status ? (
-        <p>
-          Try your first deploy with NGINX. The worker pulls the image and checks that the app
-          answers.
-        </p>
-      ) : null}
-      {activeStep >= 0 ? (
-        <ol className="example-deployment__steps" aria-label="Deployment progress">
-          {STEPS.map(({ status: step, label }, index) => (
-            <li
-              key={step}
-              aria-current={index === activeStep ? "step" : undefined}
-              data-reached={index <= activeStep}
-            >
-              {label}
-            </li>
-          ))}
-        </ol>
-      ) : null}
-      <div role="status">
-        {deploy.isPending ? (
-          <p>Checking the worker and container runtime…</p>
-        ) : status ? (
-          <p>{STATUS[status]}</p>
+      <div className="example-deployment__content">
+        <h2 id="example-deployment-title" className="example-deployment__title">
+          Deploy an example app
+        </h2>
+        {!status ? (
+          <p>Try your first deploy with an NGINX image and an HTTP health check.</p>
+        ) : null}
+        {activeStep >= 0 ? (
+          <ol className="example-deployment__steps" aria-label="Deployment progress">
+            {STEPS.map(({ status: step, label }, index) => (
+              <li
+                key={step}
+                aria-current={index === activeStep ? "step" : undefined}
+                data-reached={index <= activeStep}
+              >
+                {label}
+              </li>
+            ))}
+          </ol>
+        ) : null}
+        <div role="status">
+          {deploy.isPending ? (
+            <p>Checking the worker and container runtime…</p>
+          ) : status ? (
+            <p>{STATUS[status]}</p>
+          ) : null}
+        </div>
+        {attempt?.error ? (
+          <p className="deployment__error">
+            {attempt.error} See the deployment log before retrying.
+          </p>
+        ) : null}
+        {deploy.error || statusError ? (
+          <p role="alert">{(deploy.error ?? statusError)?.message}</p>
         ) : null}
       </div>
-      {attempt?.error ? (
-        <p className="deployment__error">{attempt.error} See the deployment log before retrying.</p>
-      ) : null}
-      {deploy.error || statusError ? (
-        <p role="alert">{(deploy.error ?? statusError)?.message}</p>
-      ) : null}
       {canStart || attempt ? (
-        <div className="quick-actions">
+        <div className="example-deployment__actions">
           {canStart ? (
-            <button
-              className="btn"
+            <Button
+              className="overview__button"
               type="button"
               disabled={deploy.isPending}
               onClick={() => deploy.mutate()}
@@ -154,17 +156,17 @@ export function ExampleDeployment({
                   : status
                     ? "Retry deploy"
                     : "Deploy example app"}
-            </button>
+            </Button>
           ) : null}
           {status === "running" ? (
-            <a className="btn" href={`/api/deployments/example/preview${search}`}>
-              Open example app
-            </a>
+            <Button asChild className="overview__button">
+              <a href={`/api/deployments/example/preview${search}`}>Open example app</a>
+            </Button>
           ) : null}
           {attempt ? (
-            <Link className="btn btn--quiet" href={`/deployments#deployment-${attempt.id}`}>
-              View deployment log
-            </Link>
+            <Button asChild className="overview__button" variant="outline">
+              <Link href={`/deployments#deployment-${attempt.id}`}>View deployment log</Link>
+            </Button>
           ) : null}
         </div>
       ) : null}
