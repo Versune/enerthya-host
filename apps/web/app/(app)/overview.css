@@ -1,0 +1,228 @@
+.overview {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--s-6);
+  min-width: 0;
+}
+
+.overview__header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  justify-content: space-between;
+  gap: var(--s-5);
+}
+
+.overview__identity {
+  min-width: 0;
+}
+
+.overview__identity h1 {
+  margin: 0;
+  font-size: 2.5rem;
+  font-weight: 550;
+  letter-spacing: -0.035em;
+  line-height: 1.08;
+  overflow-wrap: anywhere;
+}
+
+.overview__identity p {
+  margin: var(--s-2) 0 0;
+  color: var(--ink-60);
+  font-size: var(--text-sm);
+  overflow-wrap: anywhere;
+}
+
+.overview__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-2);
+}
+
+.overview .overview__button {
+  min-height: 2.75rem;
+  border-radius: var(--r-1);
+}
+
+.overview .overview__button[data-variant="default"] {
+  color: var(--primary-foreground);
+}
+
+.overview__rule {
+  background: var(--rule-strong);
+}
+
+.overview__grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--s-6);
+}
+
+.overview__panel {
+  min-width: 0;
+}
+
+.overview__section-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-1) var(--s-3);
+  min-height: 3.375rem;
+  padding-bottom: var(--s-2);
+  border-bottom: 1px solid var(--rule-strong);
+}
+
+.overview__section-head h2 {
+  margin: 0;
+  font-size: var(--text-md);
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+
+.overview__empty {
+  padding-block: var(--s-5);
+  border-bottom: 1px solid var(--rule);
+}
+
+.overview__empty strong {
+  font-size: var(--text-sm);
+  font-weight: 550;
+}
+
+.overview__empty p {
+  margin: var(--s-1) 0 0;
+  color: var(--ink-60);
+  font-size: var(--text-sm);
+}
+
+.overview__records {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.overview__record {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--s-2) var(--s-4);
+  padding: var(--s-3) var(--s-2);
+  border-bottom: 1px solid var(--rule);
+  color: var(--ink);
+}
+
+.overview__record:hover {
+  background: var(--paper-2);
+}
+
+.overview__record:focus-visible {
+  outline-offset: -2px;
+}
+
+.overview__record-info {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.overview__record-info strong {
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+
+.overview__record-state {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+}
+
+.overview__record-state > svg {
+  flex: none;
+  color: var(--ink-60);
+}
+
+.overview__record-state [data-state="failed"] {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.overview__host .stats-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--s-2);
+  margin-top: var(--s-3);
+}
+
+.overview__host .stat-card {
+  padding: var(--s-3);
+}
+
+.overview__host .stat-card__value {
+  font-size: var(--text-md);
+  overflow-wrap: anywhere;
+}
+
+.overview__host > .deployment__meta {
+  margin: var(--s-3) 0 0;
+}
+
+.overview__host .stats__chart-label {
+  display: block;
+  margin-bottom: var(--s-2);
+  color: var(--ink-80);
+  font-size: var(--text-sm);
+  font-weight: 500;
+}
+
+.overview > .example-deployment {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-4);
+  max-width: none;
+  margin: 0;
+  padding: var(--s-4) var(--s-5);
+}
+
+.overview .example-deployment__content {
+  flex: 1 1 20rem;
+  min-width: 0;
+}
+
+.overview .example-deployment__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-2);
+}
+
+.overview .example-deployment p {
+  margin-top: var(--s-1);
+}
+
+.overview > .overview__panel .ledger {
+  margin-top: 0;
+}
+
+@media (min-width: 1200px) {
+  .overview__grid {
+    grid-template-columns: minmax(0, 1.65fr) minmax(0, 1fr);
+    gap: var(--s-8);
+  }
+}
+
+@media (max-width: 520px) {
+  .overview__identity h1 {
+    font-size: var(--text-xl);
+  }
+
+  .overview__actions {
+    gap: var(--s-1);
+  }
+
+  .overview__record-state > svg {
+    display: none;
+  }
+}

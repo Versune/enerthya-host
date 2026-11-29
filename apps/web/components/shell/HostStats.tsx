@@ -2,7 +2,7 @@
 
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
-import { Line, LineChart, ResponsiveContainer, Tooltip, YAxis } from "recharts";
+import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, YAxis } from "recharts";
 
 type Sample = {
   cpuPercent: number;
@@ -123,10 +123,22 @@ export function HostStats() {
       </div>
 
       {history.length > 1 ? (
-        <div className="stats__chart" role="img" aria-label="Host CPU over the last five minutes">
-          <ResponsiveContainer width="100%" height={120}>
-            <LineChart data={history} margin={{ top: 8, right: 8, bottom: 0, left: 0 }}>
-              <YAxis hide domain={[0, 100]} />
+        <div className="stats__chart" role="img" aria-label="CPU history from this viewing session">
+          <span className="stats__chart-label" aria-hidden="true">
+            CPU history
+          </span>
+          <ResponsiveContainer width="100%" height={104} minWidth={0}>
+            <LineChart data={history} margin={{ top: 8, right: 8, bottom: 8, left: 0 }}>
+              <CartesianGrid vertical={false} stroke="var(--rule)" />
+              <YAxis
+                axisLine={false}
+                tickLine={false}
+                domain={[0, 100]}
+                ticks={[0, 50, 100]}
+                width={40}
+                tick={{ fill: "var(--ink-60)", fontFamily: "var(--font-mono)", fontSize: 11 }}
+                tickFormatter={(value) => `${value}%`}
+              />
               <Tooltip
                 contentStyle={{
                   background: "var(--paper)",
