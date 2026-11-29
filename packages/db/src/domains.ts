@@ -34,6 +34,14 @@ export async function insertDomain(
   input: { id: string; applicationId: string; hostname: string },
 ): Promise<boolean> {
   if (!(await applicationInOrganization(db, organizationId, input.applicationId))) return false;
+  const [application] = await db
+    .select({ kind: applications.kind })
+    .from(applications)
+    .where(eq(applications.id, input.applicationId))
+    .limit(1);
+  // Domains route HTTP traffic; a service application has no published port and
+  // a stored route for it would poison the install-wide proxy document.
+  if (!application || application.kind !== "web") return false;
   await db.insert(domains).values({
     id: input.id,
     applicationId: input.applicationId,
@@ -87,13 +95,20 @@ export async function selectDomainRoutes(db: Database): Promise<DomainRoute[]> {
     .from(domains)
     .innerJoin(applications, eq(domains.applicationId, applications.id))
     .innerJoin(deployments, eq(deployments.applicationId, applications.id))
-    .where(and(eq(deployments.status, "running")))
+    .where(and(eq(deployments.status, "running"), eq(applications.kind, "web")))
     .orderBy(desc(deployments.finishedAt));
 
   const newestPort = new Map<string, number>();
   for (const row of rows) {
-    if (row.port !== null && !newestPort.has(row.applicationId)) {
-      newestPort.set(row.applicationId, row.port);
+    const port = row.port;
+    if (
+      port !== null &&
+      Number.isInteger(port) &&
+      port >= 1 &&
+      port <= 65535 &&
+      !newestPort.has(row.applicationId)
+    ) {
+      newestPort.set(row.applicationId, port);
     }
   }
 

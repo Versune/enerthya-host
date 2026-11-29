@@ -286,6 +286,53 @@ export function containerName(slug: string, deploymentId: string): string {
  * returned function stops the stream. Logs arrive multiplexed (stdout/stderr),
  * so demuxStream is what turns them into text.
  */
+export const MAX_PARTIAL_LINE_BYTES = 16 * 1024;
+
+/**
+ * Turns a byte stream into complete lines while bounding the unterminated tail.
+ *
+ * Docker delivers log output as written and does not insert a newline, so a
+ * container can emit one enormous line. Keeping that tail in a plain string
+ * without a cap lets a tenant image exhaust the shared worker's heap. Once the
+ * tail reaches the cap the rest of that line is dropped until the next newline
+ * and a truncation marker is emitted.
+ */
+export function createLineWriter(
+  onLine: (line: string) => void,
+  maxPartialBytes = MAX_PARTIAL_LINE_BYTES,
+): (chunk: Buffer) => void {
+  let pending = "";
+  let discarding = false;
+
+  return (chunk: Buffer) => {
+    let text = chunk.toString("utf8");
+    for (;;) {
+      const newline = text.indexOf("\n");
+      if (newline === -1) {
+        if (!discarding) {
+          const room = maxPartialBytes - pending.length;
+          if (room > 0) pending += text.slice(0, room);
+          if (text.length > room) discarding = true;
+        }
+        return;
+      }
+
+      const head = text.slice(0, newline);
+      if (!discarding) {
+        const room = maxPartialBytes - pending.length;
+        const line = room > 0 ? pending + head.slice(0, room) : pending;
+        if (line.trim()) onLine(line.slice(0, 4000));
+        if (head.length > room) {
+          onLine("[enerthya] log line truncated: exceeds 16 KiB without a newline");
+        }
+      }
+      pending = "";
+      discarding = false;
+      text = text.slice(newline + 1);
+    }
+  };
+}
+
 export function streamContainerLogs(
   client: Docker,
   containerId: string,
@@ -293,18 +340,15 @@ export function streamContainerLogs(
   { tail = 200 }: { tail?: number } = {},
 ): () => void {
   const container = client.getContainer(containerId);
-  let pending = "";
   let opened: { destroy?: () => void } | null = null;
   let stopped = false;
+  const writeLines = createLineWriter((line) => {
+    if (!stopped) onLine(line);
+  });
 
   const sink = new Writable({
     write(chunk: Buffer, _encoding, callback) {
-      pending += chunk.toString("utf8");
-      const lines = pending.split("\n");
-      pending = lines.pop() ?? "";
-      for (const line of lines) {
-        if (!stopped && line.trim()) onLine(line.slice(0, 4000));
-      }
+      writeLines(chunk);
       callback();
     },
   });
