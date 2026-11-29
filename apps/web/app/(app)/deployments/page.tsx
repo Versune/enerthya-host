@@ -51,7 +51,7 @@ export default async function DeploymentsPage() {
       ) : (
         <ul className="projects">
           {deployments.map((deployment) => (
-            <li className="project" key={deployment.id}>
+            <li className="project" id={`deployment-${deployment.id}`} key={deployment.id}>
               <div className="project__id">
                 <span className="project__name">{deployment.applicationName}</span>
                 <span className="project__description">

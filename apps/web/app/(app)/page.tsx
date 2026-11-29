@@ -1,10 +1,14 @@
+import { roleAtLeast } from "@enerthya/core/roles";
+import { getDb, getMemberRole } from "@enerthya/db";
 import type { Metadata } from "next";
 import Link from "next/link";
+import { ExampleDeployment } from "@/components/deployments/ExampleDeployment";
 import { HostStats } from "@/components/shell/HostStats";
 import { PageHeader } from "@/components/shell/PageHeader";
 import { StatusDot } from "@/components/shell/StatusDot";
 import { getAuth } from "@/lib/auth";
 import { listDeployments } from "@/lib/deployments";
+import { readExampleDeployment } from "@/lib/example-deployment";
 import { requireSession } from "@/lib/require-session";
 
 function timestamp(date: Date): string {
@@ -22,9 +26,16 @@ export default async function OverviewPage() {
   const organizations = await getAuth().api.listOrganizations({ headers: requestHeaders });
   const active =
     organizations.find((org) => org.id === session.session.activeOrganizationId) ??
-    organizations[0];
+    organizations.at(0);
 
-  const deployments = active ? (await listDeployments(active.id)).slice(0, 5) : [];
+  const [deployments, example, role] = active
+    ? await Promise.all([
+        listDeployments(active.id, 5),
+        readExampleDeployment(active.id),
+        getMemberRole(getDb(), active.id, session.user.id),
+      ])
+    : ([[], null, null] as const);
+  const canDeployExample = role !== null && roleAtLeast(role, "admin");
 
   return (
     <>
@@ -50,6 +61,14 @@ export default async function OverviewPage() {
             Add a server
           </Link>
         </div>
+        {active && (example || (canDeployExample && deployments.length === 0)) ? (
+          <ExampleDeployment
+            key={active.id}
+            organizationId={active.id}
+            initial={example ? { ...example, createdAt: example.createdAt.toISOString() } : null}
+            canDeploy={canDeployExample}
+          />
+        ) : null}
       </section>
 
       <section className="page__section">

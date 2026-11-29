@@ -967,6 +967,7 @@
   background: var(--ink-45);
 }
 
+.status-dot[data-state="running"] .status-dot__dot,
 .status-dot[data-state="ready"] .status-dot__dot,
 .status-dot[data-state="success"] .status-dot__dot,
 .status-dot[data-state="healthy"] .status-dot__dot,
@@ -1023,4 +1024,40 @@
 
 .recent__more:hover {
   color: var(--ink);
+}
+
+/* ---- guided first deploy -------------------------------------------------- */
+
+.example-deployment {
+  margin-top: var(--s-6);
+}
+
+.example-deployment__title {
+  margin: 0;
+  font-size: var(--text-md);
+}
+
+.example-deployment__steps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-3);
+  padding: 0;
+  margin: var(--s-4) 0 0;
+  list-style: none;
+}
+
+.example-deployment__steps li {
+  padding: var(--s-2) 0;
+  border-top: 2px solid var(--rule);
+  color: var(--ink-80);
+  font-size: 0.8125rem;
+}
+
+.example-deployment__steps li[data-reached="true"] {
+  border-color: var(--ink);
+  color: var(--ink);
+}
+
+.example-deployment__steps li[aria-current="step"] {
+  font-weight: 700;
 }

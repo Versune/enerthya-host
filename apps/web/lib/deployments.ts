@@ -21,8 +21,8 @@ export class QueueUnavailableError extends Error {}
 /** Nothing has run for this application, so there is nothing to go back to. */
 export class RollbackUnavailableError extends Error {}
 
-export function listDeployments(organizationId: string): Promise<DeploymentRow[]> {
-  return selectDeployments(getDb(), organizationId);
+export function listDeployments(organizationId: string, limit?: number): Promise<DeploymentRow[]> {
+  return selectDeployments(getDb(), organizationId, limit);
 }
 
 /** One entry per application that has a deployment worth returning to. */

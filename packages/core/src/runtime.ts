@@ -87,6 +87,7 @@ async function defaultCandidates(env: NodeJS.ProcessEnv): Promise<Docker.DockerO
 
 export async function connectRuntime(
   env: NodeJS.ProcessEnv = process.env,
+  options: { timeoutMs?: number } = {},
 ): Promise<RuntimeConnection | null> {
   let candidates: Docker.DockerOptions[];
   if (env.DOCKER_HOST) {
@@ -99,11 +100,11 @@ export async function connectRuntime(
     candidates = await defaultCandidates(env);
   }
 
-  for (const options of candidates) {
-    const client = new Docker(options);
+  for (const candidate of candidates) {
+    const client = new Docker({ ...candidate, timeout: options.timeoutMs });
     try {
       await client.ping();
-      return { client, ...describeRuntime(options) };
+      return { client, ...describeRuntime(candidate) };
     } catch {
       // Try the next socket. A dead one is not an error until none answer.
     }

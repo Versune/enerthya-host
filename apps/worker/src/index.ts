@@ -21,6 +21,7 @@ import { startBackupScheduler } from "./backup-scheduler";
 import { startDatabaseWorker } from "./database-worker";
 import { runDeployment } from "./deploy";
 import { startEmailServer } from "./email-server";
+import { startExampleServer } from "./example-server";
 import { startHostStatsServer } from "./host-stats-server";
 import { logger } from "./log";
 import { startLogServer } from "./log-server";
@@ -95,6 +96,10 @@ if (redisUrl) {
     logger.info({ intervalMs: 300_000 }, "backup scheduler running");
     startEmailServer(databaseUrl);
     startHostStatsServer(databaseUrl);
+    startExampleServer(databaseUrl, async () => {
+      await worker.waitUntilReady();
+      return worker.isRunning();
+    });
     startTerminalServer(databaseUrl);
     startProxyServer(databaseUrl);
     logger.info("terminal server listening on terminal_start");
