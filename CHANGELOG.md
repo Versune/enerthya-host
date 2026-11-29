@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.12.27](https://github.com/Versune/enerthya-host/compare/v0.12.26...v0.12.27) (2026-11-29)
+
+
+### Features
+
+* guide the first deployment with an example app ([#141](https://github.com/Versune/enerthya-host/issues/141)) ([80e2c57](https://github.com/Versune/enerthya-host/commit/80e2c57d3249d437dc707fd502ff007fb56a0bef))
+
+
+### Bug Fixes
+
+* **release:** stage standalone static assets as real files ([#139](https://github.com/Versune/enerthya-host/issues/139)) ([482cfeb](https://github.com/Versune/enerthya-host/commit/482cfeb389195654d940df3f6136e53fd0d2fe3e))
+* stabilize installation, rollback, and backups ([#142](https://github.com/Versune/enerthya-host/issues/142)) ([cbcf66d](https://github.com/Versune/enerthya-host/commit/cbcf66d7fe98d1a82e80044d815745bb95afc7af))
+
 ## [0.12.26](https://github.com/Versune/enerthya-host/compare/v0.12.25...v0.12.26) (2026-11-28)
 
 
