@@ -23,30 +23,49 @@ export type BackupJobRow = {
   credentialsEncrypted: string;
 };
 
-/** The newest backups for every database of one organization. */
-export async function selectBackups(
+const backupSummary = {
+  id: backups.id,
+  databaseId: backups.databaseId,
+  status: backups.status,
+  destination: backups.destination,
+  sizeBytes: backups.sizeBytes,
+  verifiedAt: backups.verifiedAt,
+  error: backups.error,
+  createdAt: backups.createdAt,
+};
+
+/** The newest backup for each database of one organization. */
+export async function selectLatestBackups(
   db: Database,
   organizationId: string,
-  limit = 20,
 ): Promise<BackupSummary[]> {
   return db
-    .select({
-      id: backups.id,
-      databaseId: backups.databaseId,
-      status: backups.status,
-      destination: backups.destination,
-      sizeBytes: backups.sizeBytes,
-      verifiedAt: backups.verifiedAt,
-      error: backups.error,
-      createdAt: backups.createdAt,
-    })
+    .selectDistinctOn([backups.databaseId], backupSummary)
     .from(backups)
     .innerJoin(databases, eq(backups.databaseId, databases.id))
     .innerJoin(environments, eq(databases.environmentId, environments.id))
     .innerJoin(projects, eq(environments.projectId, projects.id))
     .where(eq(projects.organizationId, organizationId))
-    .orderBy(desc(backups.createdAt))
-    .limit(limit);
+    .orderBy(backups.databaseId, desc(backups.createdAt), desc(backups.id));
+}
+
+export function selectDatabaseBackups(
+  db: Database,
+  organizationId: string,
+  databaseId: string,
+  limit: number,
+  offset: number,
+): Promise<BackupSummary[]> {
+  return db
+    .select(backupSummary)
+    .from(backups)
+    .innerJoin(databases, eq(backups.databaseId, databases.id))
+    .innerJoin(environments, eq(databases.environmentId, environments.id))
+    .innerJoin(projects, eq(environments.projectId, projects.id))
+    .where(and(eq(projects.organizationId, organizationId), eq(backups.databaseId, databaseId)))
+    .orderBy(desc(backups.createdAt), desc(backups.id))
+    .limit(limit)
+    .offset(offset);
 }
 
 export async function insertBackup(db: Database, databaseId: string, id: string): Promise<void> {
@@ -91,20 +110,20 @@ export async function selectBackupJob(
   return row ?? null;
 }
 
-/** True when the database belongs to an organization (for the panel). */
-export async function managedDatabaseInOrganization(
+/** Return the database identity only within the current organization. */
+export async function findManagedDatabase(
   db: Database,
   organizationId: string,
   databaseId: string,
-): Promise<boolean> {
+): Promise<{ name: string } | null> {
   const [row] = await db
-    .select({ id: databases.id })
+    .select({ name: databases.name })
     .from(databases)
     .innerJoin(environments, eq(databases.environmentId, environments.id))
     .innerJoin(projects, eq(environments.projectId, projects.id))
     .where(and(eq(databases.id, databaseId), eq(projects.organizationId, organizationId)))
     .limit(1);
-  return Boolean(row);
+  return row ?? null;
 }
 
 export type ScheduledDatabase = {

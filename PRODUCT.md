@@ -38,8 +38,8 @@ operator can use the guided NGINX deployment to check the worker and the HTTP pa
 
 A managed Postgres backup earns its successful status after the worker restores the dump into an
 isolated instance and compares the count of tables in the public schema. The worker records the
-dump checksum and the result. The recovery history and a workflow to restore into a separate
-database are next.
+dump checksum and the result. Each managed database shows its backup history in the panel. A
+workflow to restore into a separate database is next.
 
 ## Operating Context
 
@@ -75,9 +75,9 @@ attempt, and the backup record to describe the dump and its verification.
 
 ## Evidence on Hand
 
-The repository includes the guided deploy, deployment history and logs, and the latest backup
-result for each managed database. The [roadmap](ROADMAP.md) tracks the missing end-to-end
-installation, upgrade and recovery coverage.
+The repository includes the guided deploy, deployment history and logs, and per-database backup
+history. The [roadmap](ROADMAP.md) tracks the missing end-to-end installation, upgrade and recovery
+coverage.
 
 ## Product Principles
 

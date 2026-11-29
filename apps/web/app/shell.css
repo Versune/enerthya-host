@@ -492,6 +492,21 @@
   grid-column: 1 / -1;
 }
 
+.backup-history__note {
+  overflow-wrap: anywhere;
+}
+
+.backup-history__status {
+  justify-self: start;
+}
+
+.backup-history__nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-2);
+  margin-top: var(--s-4);
+}
+
 .field__input--area {
   padding: var(--s-3);
   border: 1px solid var(--rule-strong);
