@@ -31,6 +31,7 @@ See the [latest published release](https://github.com/Versune/enerthya-host/rele
 | Deployments | queue, pipeline and history: pull or clone → build the Dockerfile → start → health check → stop the previous container; the worker checkpoints interrupted steps; a failed run records why, and rollback re-runs the previous image that reached running |
 | Web terminal | a shell inside the running container, opened from the panel, run as a TTY exec in the worker and carried over Postgres channels |
 | Scheduled backups | an interval and a retention window per database, with the upload to S3/R2/MinIO and the restore check done by a sweep in the worker |
+| Backup history | per-database records with timestamps, destination, restore verification and recorded checksums |
 | Host metrics | CPU, memory, disk and uptime from the machine, polled by the panel over a channel |
 | Email | deployment failures rendered with react-email and sent through SMTP by the worker |
 | Team | members and invitations with owner/admin/member roles, the invitation link accepted by the invitee |
@@ -41,8 +42,7 @@ See the [latest published release](https://github.com/Versune/enerthya-host/rele
    and the first-deploy preview with Postgres and Redis running in Compose.
 2. Recover queued deploys and interrupted backups safely. Each attempt needs a recorded outcome
    after the worker or queue restarts.
-3. Show a recovery history for managed Postgres, including destination, timestamp, restore result
-   and checksum. Add restoration into a separate destination with a verified result.
+3. Restore a managed Postgres backup into a separate database with a verified result.
 4. Support Docker Compose workloads after the single-app deploy and recovery flows are covered.
 
 ## Later

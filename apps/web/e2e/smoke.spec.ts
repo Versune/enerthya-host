@@ -1,3 +1,5 @@
+import { randomUUID } from "node:crypto";
+import { backups, createDb, databases, environments, organizations, projects } from "@enerthya/db";
 import { expect, type Page, test } from "@playwright/test";
 
 const STAMP = Date.now().toString(36);
@@ -279,6 +281,165 @@ test.describe
 
       await expect(page).toHaveURL(/\/projects$/);
       await expect(page.getByRole("heading", { name: "0 projects." })).toBeVisible();
+    });
+
+    test("backup history is paginated per database and scoped to its organization", async ({
+      page,
+    }) => {
+      const db = createDb(
+        process.env.E2E_DATABASE_URL ?? "postgres://enerthya:enerthya@127.0.0.1:5432/enerthya_e2e",
+      );
+      const newestDatabaseId = randomUUID();
+      const otherDatabaseId = randomUUID();
+      const emptyDatabaseId = randomUUID();
+      const privateDatabaseId = randomUUID();
+      const checksum = `sha256 ${"a".repeat(64)}; 2 tables restored`;
+      try {
+        const owner = await db.query.organizations.findFirst({
+          where: (table, { eq }) => eq(table.name, ORGANIZATION),
+        });
+        if (!owner) throw new Error("The test organization was not created");
+
+        const privateOrganizationId = randomUUID();
+        await db.insert(organizations).values({
+          id: privateOrganizationId,
+          name: "Private recovery workspace",
+          slug: privateOrganizationId,
+        });
+        const environmentIds = [];
+        for (const organizationId of [owner.id, privateOrganizationId]) {
+          const projectId = randomUUID();
+          const environmentId = randomUUID();
+          await db.insert(projects).values({
+            id: projectId,
+            organizationId,
+            name: "Recovery test project",
+            slug: projectId,
+          });
+          await db.insert(environments).values({
+            id: environmentId,
+            projectId,
+            name: "Production",
+            slug: "production",
+          });
+          environmentIds.push(environmentId);
+        }
+
+        await db.insert(databases).values(
+          [
+            {
+              id: newestDatabaseId,
+              name: "Backup history database",
+              environmentId: environmentIds[0],
+            },
+            {
+              id: otherDatabaseId,
+              name: "Older backup database",
+              environmentId: environmentIds[0],
+            },
+            {
+              id: emptyDatabaseId,
+              name: "Empty backup database",
+              environmentId: environmentIds[0],
+            },
+            {
+              id: privateDatabaseId,
+              name: "Private backup database",
+              environmentId: environmentIds[1],
+            },
+          ].map((row) => ({
+            ...row,
+            engine: "postgres" as const,
+            version: "17",
+            port: 0,
+            volumeName: row.id,
+            credentialsEncrypted: "unused-test-value",
+          })),
+        );
+        const oldDate = new Date("2026-01-01T10:00:00Z");
+        await db.insert(backups).values([
+          ...Array.from({ length: 21 }, (_, index) => ({
+            id: randomUUID(),
+            databaseId: newestDatabaseId,
+            status: "succeeded" as const,
+            destination: "r2" as const,
+            createdAt: new Date(Date.UTC(2026, 0, index + 2, 10)),
+            verifiedAt: new Date(Date.UTC(2026, 0, index + 2, 11)),
+            error: checksum,
+          })),
+          {
+            id: randomUUID(),
+            databaseId: newestDatabaseId,
+            status: "failed",
+            createdAt: new Date("2026-01-31T10:00:00Z"),
+            error: "The verification container failed.",
+          },
+          {
+            id: randomUUID(),
+            databaseId: otherDatabaseId,
+            status: "succeeded",
+            destination: "local",
+            createdAt: oldDate,
+            verifiedAt: oldDate,
+          },
+          {
+            id: randomUUID(),
+            databaseId: privateDatabaseId,
+            createdAt: oldDate,
+            error: "Private backup diagnostic",
+          },
+        ]);
+      } finally {
+        await db.$client.end();
+      }
+
+      await signIn(page);
+      await page.goto("/databases");
+      const olderDatabase = page.getByRole("listitem").filter({ hasText: "Older backup database" });
+      await expect(olderDatabase).toContainText("last backup: succeeded · verified");
+      await olderDatabase
+        .getByRole("link", { name: "Backup history for Older backup database" })
+        .click();
+      await expect(page.getByRole("list", { name: "Backup records" })).toContainText(
+        "Local storage",
+      );
+      await page.getByRole("link", { name: "All databases" }).click();
+      await page.getByRole("link", { name: "Backup history for Empty backup database" }).click();
+      await expect(page.getByText("No backups yet")).toBeVisible();
+      await page.getByRole("link", { name: "All databases" }).click();
+      const historyLink = page.getByRole("link", {
+        name: "Backup history for Backup history database",
+      });
+      await historyLink.focus();
+      await page.keyboard.press("Enter");
+
+      const records = page.getByRole("list", { name: "Backup records" }).getByRole("listitem");
+      await expect(records).toHaveCount(20);
+      await expect(records.first()).toContainText("The verification container failed.");
+      await expect(records.nth(1)).toContainText("Restore verified");
+      await expect(records.nth(1)).toContainText("R2");
+      await expect(records.nth(1)).toContainText(checksum);
+      await expect(records.nth(1).locator("time").first()).toHaveAttribute(
+        "datetime",
+        "2026-01-22T10:00:00.000Z",
+      );
+
+      for (const width of [375, 1440]) {
+        await page.setViewportSize({ width, height: 844 });
+        const fits = await page.evaluate(
+          () => document.documentElement.scrollWidth <= document.documentElement.clientWidth,
+        );
+        expect(fits, `Backup records fit at ${width}px`).toBe(true);
+      }
+      await page.getByRole("link", { name: "Older backups" }).click();
+      await expect(records).toHaveCount(2);
+      await expect(page.getByRole("link", { name: "Older backups" })).toHaveCount(0);
+      await page.getByRole("link", { name: "Newer backups" }).click();
+      await expect(records).toHaveCount(20);
+
+      await page.goto(`/databases/${privateDatabaseId}/backups`);
+      await expect(page.getByRole("heading", { name: "404" })).toBeVisible();
+      await expect(page.getByText("Private backup diagnostic")).toHaveCount(0);
     });
   });
 

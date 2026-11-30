@@ -4,12 +4,13 @@ import { enqueueBackupJob, enqueueDatabaseJob } from "@enerthya/core/queue";
 import {
   type BackupSummary,
   environmentInOrganization,
+  findManagedDatabase,
   getDb,
   insertBackup,
   insertManagedDatabase,
   type ManagedDatabaseSummary,
-  managedDatabaseInOrganization,
-  selectBackups,
+  selectDatabaseBackups,
+  selectLatestBackups,
   selectManagedDatabaseCredentials,
   selectManagedDatabases,
   setBackupSchedule,
@@ -47,7 +48,7 @@ export async function setDatabaseSchedule(
   input: { intervalHours: number | null; retentionDays: number | null },
 ): Promise<void> {
   const db = getDb();
-  if (!(await managedDatabaseInOrganization(db, organizationId, databaseId))) {
+  if (!(await findManagedDatabase(db, organizationId, databaseId))) {
     throw new Error("Database not found");
   }
   await setBackupSchedule(db, databaseId, {
@@ -117,16 +118,28 @@ export async function removeManagedDatabase(organizationId: string, id: string):
   return true;
 }
 
-export type BackupRow = BackupSummary;
+export function listLatestBackups(organizationId: string): Promise<BackupSummary[]> {
+  return selectLatestBackups(getDb(), organizationId);
+}
 
-export function listBackups(organizationId: string): Promise<BackupRow[]> {
-  return selectBackups(getDb(), organizationId);
+export async function getDatabaseBackupHistory(
+  organizationId: string,
+  databaseId: string,
+  limit: number,
+  offset: number,
+) {
+  const db = getDb();
+  const database = await findManagedDatabase(db, organizationId, databaseId);
+  if (!database) return null;
+
+  const backups = await selectDatabaseBackups(db, organizationId, databaseId, limit + 1, offset);
+  return { database, backups: backups.slice(0, limit), hasOlder: backups.length > limit };
 }
 
 /** Queues a dump; the worker verifies it by restoring it before it counts. */
 export async function createBackup(organizationId: string, databaseId: string): Promise<string> {
   const db = getDb();
-  if (!(await managedDatabaseInOrganization(db, organizationId, databaseId))) {
+  if (!(await findManagedDatabase(db, organizationId, databaseId))) {
     throw new Error("Database not found");
   }
 
