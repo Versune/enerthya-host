@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.12.39](https://github.com/Versune/enerthya-host/compare/v0.12.38...v0.12.39) (2026-11-30)
+
+
+### Bug Fixes
+
+* **design:** give the sign-in screen a product mosaic ([#183](https://github.com/Versune/enerthya-host/issues/183)) ([0c362d3](https://github.com/Versune/enerthya-host/commit/0c362d335eddf6ea14ff5edbefdad4ab13b1ef74))
+
 ## [0.12.38](https://github.com/Versune/enerthya-host/compare/v0.12.37...v0.12.38) (2026-11-30)
 
 
