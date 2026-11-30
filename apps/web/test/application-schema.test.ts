@@ -50,4 +50,22 @@ describe("applicationSchema — a background service", () => {
     });
     expect(parsed.success).toBe(false);
   });
+
+  for (const source of [
+    "/data/enerthya",
+    "/data/enerthya/.env",
+    "/data/enerthya/backups/app.dump",
+    "/.",
+    "//etc",
+    "//var/run/docker.sock",
+    "/var/run/docker.sock",
+  ]) {
+    it(`refuses ${source}`, () => {
+      const parsed = applicationSchema.safeParse({
+        ...base,
+        volumes: [{ source, target: "/app/x" }],
+      });
+      expect(parsed.success).toBe(false);
+    });
+  }
 });

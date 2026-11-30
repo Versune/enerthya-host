@@ -1,33 +1,6 @@
 import { isAcceptableRepositoryUrl } from "@enerthya/core/git-url";
+import { isPermittedMountSource } from "@enerthya/core/mounts";
 import { z } from "zod";
-
-/**
- * Host paths that must never be bind-mounted into a tenant container. The
- * worker runs as root, so a mount is exactly as powerful as root on the host:
- * `/` alone is the whole machine, and `/var/run` carries the container socket.
- * Refused at validation, not merely discouraged in the UI.
- */
-const FORBIDDEN_MOUNT_ROOTS = [
-  "/proc",
-  "/sys",
-  "/dev",
-  "/etc",
-  "/root",
-  "/boot",
-  "/run",
-  "/var/run",
-  "/var/lib/docker",
-  "/var/lib/containers",
-  "/home",
-] as const;
-
-function isForbiddenMount(source: string): boolean {
-  const normalized = source.replace(/\/+$/, "") || "/";
-  if (normalized === "/") return true;
-  return FORBIDDEN_MOUNT_ROOTS.some(
-    (root) => normalized === root || normalized.startsWith(`${root}/`),
-  );
-}
 
 export const applicationSchema = z
   .object({
@@ -54,7 +27,7 @@ export const applicationSchema = z
             .startsWith("/", "Use an absolute host path.")
             .refine((value) => !value.includes(".."), "A mount path cannot contain ..")
             .refine(
-              (value) => !isForbiddenMount(value),
+              (value) => isPermittedMountSource(value),
               "That host path cannot be mounted into an application.",
             ),
           target: z
