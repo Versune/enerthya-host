@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.12.40](https://github.com/Versune/enerthya-host/compare/v0.12.39...v0.12.40) (2026-11-30)
+
+
+### Bug Fixes
+
+* **design:** give every surface its Lucide icon ([#186](https://github.com/Versune/enerthya-host/issues/186)) ([6c9cf7a](https://github.com/Versune/enerthya-host/commit/6c9cf7a42498402bb1a4465f251dc5f04083988b))
+
 ## [0.12.39](https://github.com/Versune/enerthya-host/compare/v0.12.38...v0.12.39) (2026-11-30)
 
 
