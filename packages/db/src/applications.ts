@@ -1,4 +1,4 @@
-import { and, asc, eq, inArray } from "drizzle-orm";
+import { and, asc, count, eq, inArray } from "drizzle-orm";
 import type { Database } from "./client";
 import { applications, environments, projects } from "./schema";
 
@@ -117,6 +117,17 @@ export async function insertApplication(
   const [row] = await db.insert(applications).values(values).returning({ id: applications.id });
   if (!row) throw new Error("The application could not be stored");
   return row.id;
+}
+
+/** How many applications the organization owns. */
+export async function countApplications(db: Database, organizationId: string): Promise<number> {
+  const [row] = await db
+    .select({ value: count() })
+    .from(applications)
+    .innerJoin(environments, eq(applications.environmentId, environments.id))
+    .innerJoin(projects, eq(environments.projectId, projects.id))
+    .where(eq(projects.organizationId, organizationId));
+  return Number(row?.value ?? 0);
 }
 
 /** Which of these application ids still have a row. */

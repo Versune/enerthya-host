@@ -1,6 +1,7 @@
 import { roleAtLeast } from "@enerthya/core/roles";
 import { createApplication, listApplications } from "@/lib/applications";
 import { currentOrganization } from "@/lib/current-org";
+import { QuotaExceededError } from "@/lib/quota";
 import { applicationSchema } from "@/lib/validation/application";
 
 export const dynamic = "force-dynamic";
@@ -31,6 +32,9 @@ export async function POST(request: Request) {
     const id = await createApplication(context.organization.id, parsed.data);
     return Response.json({ id }, { status: 201 });
   } catch (error) {
+    if (error instanceof QuotaExceededError) {
+      return Response.json({ error: error.message }, { status: 409 });
+    }
     return Response.json(
       { error: error instanceof Error ? error.message : "The application could not be stored" },
       { status: 503 },

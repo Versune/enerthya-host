@@ -1,6 +1,7 @@
 import { roleAtLeast } from "@enerthya/core/roles";
 import { currentOrganization } from "@/lib/current-org";
 import { createManagedDatabase, QueueUnavailableError } from "@/lib/databases";
+import { QuotaExceededError } from "@/lib/quota";
 import { firstIssue } from "@/lib/validation/auth";
 import { managedDatabaseSchema } from "@/lib/validation/database";
 
@@ -20,6 +21,9 @@ export async function POST(request: Request) {
     const id = await createManagedDatabase(context.organization.id, parsed.data);
     return Response.json({ id, status: "provisioning" }, { status: 202 });
   } catch (error) {
+    if (error instanceof QuotaExceededError) {
+      return Response.json({ error: error.message }, { status: 409 });
+    }
     if (error instanceof QueueUnavailableError) {
       return Response.json(
         { error: `The queue is unreachable. ${error.message}` },

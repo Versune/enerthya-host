@@ -1,4 +1,4 @@
-import { and, desc, eq, inArray } from "drizzle-orm";
+import { and, count, desc, eq, inArray } from "drizzle-orm";
 import type { Database } from "./client";
 import { databases, environments, projects } from "./schema";
 
@@ -100,6 +100,17 @@ export type ManagedDatabaseJobRow = {
   volumeName: string;
   credentialsEncrypted: string;
 };
+
+/** How many managed databases the organization owns. */
+export async function countDatabases(db: Database, organizationId: string): Promise<number> {
+  const [row] = await db
+    .select({ value: count() })
+    .from(databases)
+    .innerJoin(environments, eq(databases.environmentId, environments.id))
+    .innerJoin(projects, eq(environments.projectId, projects.id))
+    .where(eq(projects.organizationId, organizationId));
+  return Number(row?.value ?? 0);
+}
 
 /** Which of these managed-database ids still have a row. */
 export async function selectExistingDatabaseIds(db: Database, ids: string[]): Promise<Set<string>> {
