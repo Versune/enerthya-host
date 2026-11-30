@@ -79,3 +79,76 @@ jobs:
         run: pnpm --filter @enerthya/web test:e2e
         env:
           E2E_DATABASE_URL: ${{ env.DATABASE_URL }}
+
+  installer:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1, GitHub API verified
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          version: 12.21.0
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0, GitHub API verified
+        with:
+          node-version: "24"
+          cache: pnpm
+      - name: Install
+        run: pnpm install --frozen-lockfile
+      - name: Stage the release fixture
+        run: |
+          set -euo pipefail
+          bash scripts/package-release.sh
+          stage() {
+            sudo mkdir -p "/data/enerthya/source/$1"
+            sudo cp -a dist/stage/. "/data/enerthya/source/$1/"
+            sudo touch "/data/enerthya/source/$1/.verified"
+          }
+          stage v0.0.0-ci-a
+      - name: Install and wait for ready
+        run: |
+          set -euo pipefail
+          sudo bash install.sh --version v0.0.0-ci-a --bind 127.0.0.1 --port 8420 --url http://127.0.0.1:8420 --with-runtime
+          curl -fsS --noproxy '*' http://127.0.0.1:8420/api/ready
+      - name: First deploy through the real worker
+        run: |
+          set -euo pipefail
+          pnpm --filter @enerthya/web exec playwright install --with-deps chromium
+          INSTALLER_URL=http://127.0.0.1:8420 pnpm --filter @enerthya/web exec playwright test --config=playwright.installer.config.ts
+      - name: Upgrade keeps the install state
+        run: |
+          set -euo pipefail
+          stage() {
+            sudo mkdir -p "/data/enerthya/source/$1"
+            sudo cp -a dist/stage/. "/data/enerthya/source/$1/"
+            sudo touch "/data/enerthya/source/$1/.verified"
+          }
+          stage v0.0.0-ci-b
+          sudo bash install.sh --version v0.0.0-ci-b --bind 127.0.0.1 --port 8420 --url http://127.0.0.1:8420 --with-runtime
+          curl -fsS --noproxy '*' http://127.0.0.1:8420/api/ready
+          sudo grep -q '^ENERTHYA_VERSION=v0.0.0-ci-b$' /data/enerthya/.env
+          test -f "$(sudo ls -t /data/enerthya/.env.bak-* | head -1)"
+      - name: Failed upgrade rolls back to the running version
+        run: |
+          set -euo pipefail
+          stage() {
+            sudo mkdir -p "/data/enerthya/source/$1"
+            sudo cp -a dist/stage/. "/data/enerthya/source/$1/"
+            sudo touch "/data/enerthya/source/$1/.verified"
+          }
+          stage v0.0.0-ci-c
+          python3 -m http.server 18421 --bind 127.0.0.1 &
+          blocker=$!
+          set +e
+          sudo bash install.sh --version v0.0.0-ci-c --bind 127.0.0.1 --port 18421 --url http://127.0.0.1:18421 --with-runtime
+          status=$?
+          set -e
+          kill "$blocker" 2>/dev/null || true
+          test "$status" -eq 2
+          sudo grep -h 'rolled back to' /data/enerthya/install-*.log
+          sudo grep -q '^ENERTHYA_VERSION=v0.0.0-ci-b$' /data/enerthya/.env
+          curl -fsS --noproxy '*' http://127.0.0.1:8420/api/ready
+      - name: Installer log
+        if: failure()
+        run: sudo tail -n 200 /data/enerthya/install-*.log || true
