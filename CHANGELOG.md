@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.12.33](https://github.com/Versune/enerthya-host/compare/v0.12.32...v0.12.33) (2026-11-30)
+
+
+### Bug Fixes
+
+* **worker:** bound container log lines before pg_notify ([#166](https://github.com/Versune/enerthya-host/issues/166)) ([6c82e0b](https://github.com/Versune/enerthya-host/commit/6c82e0b0fb527c1b84865e52a7a4dc6124f17e54))
+
 ## [0.12.32](https://github.com/Versune/enerthya-host/compare/v0.12.31...v0.12.32) (2026-11-30)
 
 
