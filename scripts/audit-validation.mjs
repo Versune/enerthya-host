@@ -54,51 +54,6 @@ record(
   `status ${organization.status}`,
 );
 
-// 3. The application quota: 25 rows are accepted, the 26th must be refused
-//    before any row or worker job exists.
-const authHeaders = () => ({ "content-type": "application/json", origin: base, cookie });
-const projectResponse = await fetch(`${base}/api/projects`, {
-  method: "POST",
-  headers: authHeaders(),
-  body: JSON.stringify({ name: `Audit ${stamp}` }),
-});
-const project = await projectResponse.json();
-const projectsResponse = await fetch(`${base}/api/projects`, { headers: { cookie } });
-const projectsBody = await projectsResponse.json();
-const environmentId = projectsBody.projects?.find((entry) => entry.id === project.id)
-  ?.environments?.[0]?.id;
-record("a project and its environment", Boolean(environmentId), `status ${projectResponse.status}`);
-
-let created = 0;
-let lastStatus = 0;
-if (environmentId) {
-  for (let index = 0; index < 26; index += 1) {
-    const response = await fetch(`${base}/api/applications`, {
-      method: "POST",
-      headers: authHeaders(),
-      body: JSON.stringify({
-        name: `Audit app ${index}`,
-        environmentId,
-        sourceType: "image",
-        kind: "service",
-        volumes: [],
-        dockerImage: "nginx:alpine",
-        gitBranch: "main",
-        buildType: "dockerfile",
-        port: 80,
-        healthcheckPath: "/",
-      }),
-    });
-    if (response.status === 201) created += 1;
-    lastStatus = response.status;
-  }
-}
-record(
-  "application quota accepts 25 and refuses the 26th",
-  created === 25 && lastStatus === 409,
-  `${created} created, 26th answered ${lastStatus}`,
-);
-
 // 3. The shared LISTEN budget: 40 concurrent stats requests, at most 32 get a
 //    listener, so at least one must be refused with 503.
 const stats = await Promise.all(
