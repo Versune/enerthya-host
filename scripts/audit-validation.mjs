@@ -48,7 +48,11 @@ const organization = await fetch(`${base}/api/auth/organization/create`, {
   headers: { "content-type": "application/json", origin: base, cookie },
   body: JSON.stringify({ name: "Audit Validation", slug: `audit-${stamp}` }),
 });
-record("the claimed account creates its organization", organization.ok, `status ${organization.status}`);
+record(
+  "the claimed account creates its organization",
+  organization.ok,
+  `status ${organization.status}`,
+);
 
 // 3. The shared LISTEN budget: 40 concurrent stats requests, at most 32 get a
 //    listener, so at least one must be refused with 503.
