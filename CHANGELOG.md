@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.12.30](https://github.com/Versune/enerthya-host/compare/v0.12.29...v0.12.30) (2026-11-30)
+
+
+### Bug Fixes
+
+* **lifecycle:** tear down organization resources on delete ([#158](https://github.com/Versune/enerthya-host/issues/158)) ([90b9686](https://github.com/Versune/enerthya-host/commit/90b9686b4795c36f0e185f2651e657af4389ee05))
+* **quota:** cap applications and managed databases per organization ([#160](https://github.com/Versune/enerthya-host/issues/160)) ([681d321](https://github.com/Versune/enerthya-host/commit/681d321fb1a342c59e3d469048ed5c139e18f0ad))
+
 ## [0.12.29](https://github.com/Versune/enerthya-host/compare/v0.12.28...v0.12.29) (2026-11-30)
 
 
