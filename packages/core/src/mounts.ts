@@ -49,9 +49,7 @@ export function isPermittedMountSource(source: string, applicationId?: string): 
   if (!normalized) return false;
 
   if (
-    FORBIDDEN_MOUNT_ROOTS.some(
-      (root) => normalized === root || normalized.startsWith(`${root}/`),
-    )
+    FORBIDDEN_MOUNT_ROOTS.some((root) => normalized === root || normalized.startsWith(`${root}/`))
   ) {
     return false;
   }

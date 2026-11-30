@@ -262,10 +262,7 @@ async function executeDeployment(
       // the shape, but the worker knows the application id and can resolve
       // symlinks, so a stored row cannot reach the install .env or the host.
       for (const volume of target.volumes ?? []) {
-        const resolved = await resolvePermittedMountSource(
-          volume.source,
-          target.applicationId,
-        );
+        const resolved = await resolvePermittedMountSource(volume.source, target.applicationId);
         if (!resolved) {
           throw new Error(
             `Refusing to mount ${volume.source}: it is outside this application's permitted host paths.`,
