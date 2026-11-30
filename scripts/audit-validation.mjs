@@ -99,6 +99,65 @@ record(
   `${created} created, 26th answered ${lastStatus}`,
 );
 
+// 4. Deploy the guided example through the real worker, then use its
+//    application for the terminal stream cap.
+const organizationsResponse = await fetch(`${base}/api/auth/organization/list`, {
+  headers: { cookie },
+});
+const organizationsBody = await organizationsResponse.json();
+const organizationId = Array.isArray(organizationsBody)
+  ? organizationsBody[0]?.id
+  : organizationsBody.organizations?.[0]?.id;
+let exampleStatus = "not started";
+let exampleApplicationId;
+if (organizationId) {
+  const exampleUrl = `${base}/api/deployments/example?organization=${organizationId}`;
+  await fetch(exampleUrl, {
+    method: "POST",
+    headers: authHeaders(),
+    body: JSON.stringify({ previousId: null }),
+  });
+  const deadline = Date.now() + 5 * 60_000;
+  while (Date.now() < deadline) {
+    const response = await fetch(exampleUrl, { headers: { cookie } });
+    const body = await response.json();
+    exampleStatus = body.deployment?.status ?? "missing";
+    exampleApplicationId = body.deployment?.applicationId ?? exampleApplicationId;
+    if (exampleStatus === "running" || exampleStatus === "failed") break;
+    await new Promise((resolve) => setTimeout(resolve, 5_000));
+  }
+}
+record("the guided example deploys", exampleStatus === "running", `status ${exampleStatus}`);
+
+if (!exampleApplicationId) {
+  const applicationsResponse = await fetch(`${base}/api/applications`, { headers: { cookie } });
+  const applicationsBody = await applicationsResponse.json();
+  exampleApplicationId = applicationsBody.applications?.find(
+    (application) => application.name === "Example app",
+  )?.id;
+}
+
+let refusedStreams = 0;
+if (exampleApplicationId) {
+  const streams = await Promise.all(
+    Array.from({ length: 40 }, (_, index) =>
+      fetch(
+        `${base}/api/applications/${exampleApplicationId}/terminal/stream?session=audit-${index}`,
+        {
+          headers: { cookie },
+          signal: AbortSignal.timeout(8_000),
+        },
+      ).catch(() => ({ status: 0 })),
+    ),
+  );
+  refusedStreams = streams.filter((response) => response.status === 503).length;
+}
+record(
+  "terminal SSE cap refuses excess streams",
+  refusedStreams >= 1,
+  `${refusedStreams} of 40 answered 503`,
+);
+
 // 3. The shared LISTEN budget: 40 concurrent stats requests, at most 32 get a
 //    listener, so at least one must be refused with 503.
 const stats = await Promise.all(
