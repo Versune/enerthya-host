@@ -30,7 +30,29 @@ export type CreateContainerSpec = {
   env?: string[];
   /** Host paths or named volumes mounted into the container. */
   volumes?: { source: string; target: string }[];
+  /** Hard memory ceiling in MiB; swap is disabled at the same value. */
+  memoryMb?: number;
+  /** CPU limit in nano-CPUs (1e9 = one core). */
+  nanoCpus?: number;
+  /** Maximum number of processes inside the container. */
+  pidsLimit?: number;
 };
+
+/** Docker's default json-file driver grows forever; rotate it per container. */
+export function logConfig() {
+  return { Type: "json-file", Config: { "max-size": "10m", "max-file": "3" } };
+}
+
+export function resourceHostConfig(
+  spec: Pick<CreateContainerSpec, "memoryMb" | "nanoCpus" | "pidsLimit">,
+) {
+  const bytes = spec.memoryMb ? spec.memoryMb * 1024 * 1024 : undefined;
+  return {
+    ...(bytes ? { Memory: bytes, MemorySwap: bytes } : {}),
+    ...(spec.nanoCpus ? { NanoCpus: spec.nanoCpus } : {}),
+    ...(spec.pidsLimit ? { PidsLimit: spec.pidsLimit } : {}),
+  };
+}
 
 function parseDockerHost(value: string): Docker.DockerOptions | null {
   if (value.startsWith("unix://")) {
@@ -187,6 +209,8 @@ export async function createAndStart(
       ...(publish ? { PortBindings: portBindings(spec.containerPort) } : {}),
       RestartPolicy: { Name: spec.restartPolicy ?? "unless-stopped" },
       Binds: spec.volumes?.map((volume) => `${volume.source}:${volume.target}`),
+      LogConfig: logConfig(),
+      ...resourceHostConfig(spec),
     },
   });
 
