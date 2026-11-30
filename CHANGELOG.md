@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.12.29](https://github.com/Versune/enerthya-host/compare/v0.12.28...v0.12.29) (2026-11-30)
+
+
+### Bug Fixes
+
+* **admission:** cap in-flight deployments per organization ([#154](https://github.com/Versune/enerthya-host/issues/154)) ([2130bf3](https://github.com/Versune/enerthya-host/commit/2130bf3c6d816513db5a8b9db109aaa933226788))
+* **lifecycle:** tear down project resources on delete ([#151](https://github.com/Versune/enerthya-host/issues/151)) ([290683d](https://github.com/Versune/enerthya-host/commit/290683dc2cc254b0f7375d9ce0542100a36707ac))
+* **security:** only the install owner can create an organization ([#153](https://github.com/Versune/enerthya-host/issues/153)) ([9da3aa4](https://github.com/Versune/enerthya-host/commit/9da3aa4c09c461f4eccad79f9ed4fc4829b04315))
+* **worker:** bound tenant container resources and logs ([#156](https://github.com/Versune/enerthya-host/issues/156)) ([128363c](https://github.com/Versune/enerthya-host/commit/128363c8ef9130abe7434eac33f69e7a3ab150d1))
+* **worker:** sweep orphaned containers and database volumes ([#155](https://github.com/Versune/enerthya-host/issues/155)) ([4555d9f](https://github.com/Versune/enerthya-host/commit/4555d9fe0af9d8458a9e16717ad5e65179929cc5))
+
 ## [0.12.28](https://github.com/Versune/enerthya-host/compare/v0.12.27...v0.12.28) (2026-11-30)
 
 
