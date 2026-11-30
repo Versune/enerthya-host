@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.12.34](https://github.com/Versune/enerthya-host/compare/v0.12.33...v0.12.34) (2026-11-30)
+
+
+### Bug Fixes
+
+* **lifecycle:** delete dumps when a managed database is removed ([#168](https://github.com/Versune/enerthya-host/issues/168)) ([f12f662](https://github.com/Versune/enerthya-host/commit/f12f662014c8e4aac08ec76524504f6ec18cd9d1))
+
 ## [0.12.33](https://github.com/Versune/enerthya-host/compare/v0.12.32...v0.12.33) (2026-11-30)
 
 
