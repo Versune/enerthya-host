@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.12.31](https://github.com/Versune/enerthya-host/compare/v0.12.30...v0.12.31) (2026-11-30)
+
+
+### Bug Fixes
+
+* **backup:** recover backups left behind by a dying worker ([#162](https://github.com/Versune/enerthya-host/issues/162)) ([b47e149](https://github.com/Versune/enerthya-host/commit/b47e149da7db5d41b09f58405a0ac06f488cbff4))
+
 ## [0.12.30](https://github.com/Versune/enerthya-host/compare/v0.12.29...v0.12.30) (2026-11-30)
 
 
