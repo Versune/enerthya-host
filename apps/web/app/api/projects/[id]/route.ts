@@ -1,5 +1,6 @@
 import { roleAtLeast } from "@enerthya/core/roles";
 import { currentOrganization } from "@/lib/current-org";
+import { QueueUnavailableError } from "@/lib/databases";
 import { deleteProject } from "@/lib/projects";
 
 export const dynamic = "force-dynamic";
@@ -12,8 +13,14 @@ export async function DELETE(_request: Request, { params }: { params: Promise<{ 
   }
 
   const { id } = await params;
-  const deleted = await deleteProject(context.organization.id, id);
-  if (!deleted) return Response.json({ error: "Project not found" }, { status: 404 });
-
-  return new Response(null, { status: 204 });
+  try {
+    const queued = await deleteProject(context.organization.id, id);
+    if (!queued) return Response.json({ error: "Project not found" }, { status: 404 });
+    return Response.json({ queued: true }, { status: 202 });
+  } catch (error) {
+    if (error instanceof QueueUnavailableError) {
+      return Response.json({ error: error.message }, { status: 503 });
+    }
+    throw error;
+  }
 }

@@ -1,6 +1,6 @@
 import { and, asc, eq } from "drizzle-orm";
 import type { Database } from "./client";
-import { environments, projects } from "./schema";
+import { applications, backups, databases, environments, projects } from "./schema";
 
 export type EnvironmentSummary = {
   id: string;
@@ -88,6 +88,67 @@ export async function insertProjectWithEnvironments(
     await tx.insert(environments).values(environmentRows);
     return row.id;
   });
+}
+
+export async function projectInOrganization(
+  db: Database,
+  organizationId: string,
+  id: string,
+): Promise<boolean> {
+  const rows = await db
+    .select({ id: projects.id })
+    .from(projects)
+    .where(and(eq(projects.id, id), eq(projects.organizationId, organizationId)))
+    .limit(1);
+  return rows.length > 0;
+}
+
+export type ProjectTeardown = {
+  applicationIds: string[];
+  databases: { id: string; volumeName: string }[];
+  backups: { id: string; destination: "local" | "s3"; storagePath: string | null }[];
+};
+
+/**
+ * Everything the worker must destroy before the project row cascades away.
+ * Enumerating here, while the rows still exist, is what lets a retried job
+ * find the containers, volumes and dumps again.
+ */
+export async function selectProjectTeardown(
+  db: Database,
+  organizationId: string,
+  projectId: string,
+): Promise<ProjectTeardown | null> {
+  if (!(await projectInOrganization(db, organizationId, projectId))) return null;
+
+  const applicationRows = await db
+    .select({ id: applications.id })
+    .from(applications)
+    .innerJoin(environments, eq(applications.environmentId, environments.id))
+    .where(eq(environments.projectId, projectId));
+
+  const databaseRows = await db
+    .select({ id: databases.id, volumeName: databases.volumeName })
+    .from(databases)
+    .innerJoin(environments, eq(databases.environmentId, environments.id))
+    .where(eq(environments.projectId, projectId));
+
+  const backupRows = await db
+    .select({
+      id: backups.id,
+      destination: backups.destination,
+      storagePath: backups.storagePath,
+    })
+    .from(backups)
+    .innerJoin(databases, eq(backups.databaseId, databases.id))
+    .innerJoin(environments, eq(databases.environmentId, environments.id))
+    .where(eq(environments.projectId, projectId));
+
+  return {
+    applicationIds: applicationRows.map((row) => row.id),
+    databases: databaseRows,
+    backups: backupRows,
+  };
 }
 
 export async function removeProject(

@@ -8,6 +8,7 @@ import { Queue } from "bullmq";
 export const DEPLOY_QUEUE = "deployments";
 export const DATABASE_QUEUE = "databases";
 export const APPLICATION_QUEUE = "applications";
+export const PROJECT_QUEUE = "projects";
 
 export type DeployJob = { deploymentId: string; resume?: boolean };
 export type DatabaseJob =
@@ -16,6 +17,11 @@ export type DatabaseJob =
   | { backupId: string; action: "backup"; databaseId?: never; organizationId?: never };
 export type ApplicationJob = {
   applicationId: string;
+  organizationId: string;
+  action: "remove";
+};
+export type ProjectJob = {
+  projectId: string;
   organizationId: string;
   action: "remove";
 };
@@ -151,6 +157,33 @@ async function addDatabaseJob(redisUrl: string, jobId: string, data: DatabaseJob
       removeOnComplete: 50,
       removeOnFail: 50,
     });
+  } finally {
+    await queue.close();
+  }
+}
+
+/**
+ * Queues the removal of a project. The worker enumerates the children before
+ * the cascade, so it needs the project row to still exist when it starts.
+ */
+export async function enqueueProjectRemoval(
+  redisUrl: string,
+  projectId: string,
+  organizationId: string,
+): Promise<void> {
+  const queue = new Queue<ProjectJob>(PROJECT_QUEUE, { connection: redisConnection(redisUrl) });
+  try {
+    await queue.add(
+      "remove",
+      { projectId, organizationId, action: "remove" },
+      {
+        jobId: `remove-project-${projectId}`,
+        attempts: 3,
+        backoff: { type: "exponential", delay: 5_000 },
+        removeOnComplete: 50,
+        removeOnFail: 50,
+      },
+    );
   } finally {
     await queue.close();
   }
