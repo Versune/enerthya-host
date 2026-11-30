@@ -13,6 +13,7 @@ import {
   DEPLOY_QUEUE,
   type DeployJob,
   enqueueDeployment,
+  ORGANIZATION_QUEUE,
   PROJECT_QUEUE,
   redisConnection,
 } from "@enerthya/core/queue";
@@ -28,6 +29,7 @@ import { startExampleServer } from "./example-server";
 import { startHostStatsServer } from "./host-stats-server";
 import { logger } from "./log";
 import { startLogServer } from "./log-server";
+import { reconcileOrganizationTeardowns, startOrganizationWorker } from "./organization-worker";
 import { startOrphanSweep } from "./orphan-sweep";
 import { startProjectWorker } from "./project-worker";
 import { startProxyServer } from "./proxy-server";
@@ -89,9 +91,13 @@ if (redisUrl) {
   startDatabaseWorker(redisUrl);
   startApplicationWorker(redisUrl);
   startProjectWorker(redisUrl);
+  startOrganizationWorker(redisUrl);
   void reconcileInterruptedDeployments(redisUrl);
+  void reconcileOrganizationTeardowns(redisUrl);
   logger.info(
-    { queues: [DEPLOY_QUEUE, "databases", APPLICATION_QUEUE, PROJECT_QUEUE] },
+    {
+      queues: [DEPLOY_QUEUE, "databases", APPLICATION_QUEUE, PROJECT_QUEUE, ORGANIZATION_QUEUE],
+    },
     "listening",
   );
 

@@ -78,6 +78,13 @@
       "when": 1796033067323,
       "tag": "0010_install-owner",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1796041187292,
+      "tag": "0011_organization-teardown",
+      "breakpoints": true
     }
   ]
 }

@@ -159,6 +159,21 @@ export const invitations = pgTable(
   (table) => [index("invitation_org_id_idx").on(table.organizationId)],
 );
 
+/**
+ * The only record of an organization's host resources, written before the
+ * cascade. Deliberately has no foreign key: the organization row is about to
+ * disappear and the worker still needs the manifest to tear them down.
+ */
+export const organizationTeardowns = pgTable("organization_teardown", {
+  id: text("id").primaryKey(),
+  organizationId: text("organization_id").notNull().unique(),
+  manifest: jsonb("manifest").$type<unknown>().notNull(),
+  status: text("status").notNull().default("pending"),
+  attempts: integer("attempts").notNull().default(0),
+  createdAt,
+  updatedAt,
+});
+
 export const usersRelations = relations(users, ({ many }) => ({
   sessions: many(sessions),
   accounts: many(accounts),

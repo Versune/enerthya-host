@@ -14,3 +14,4 @@ export * from "./projects";
 export * from "./registration";
 export * from "./schema";
 export * from "./servers";
+export * from "./teardowns";

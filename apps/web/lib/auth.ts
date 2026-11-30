@@ -1,5 +1,6 @@
+import { enqueueOrganizationTeardown } from "@enerthya/core/queue";
 import * as schema from "@enerthya/db";
-import { getDb, isInstallOwner, notifyChannel } from "@enerthya/db";
+import { getDb, isInstallOwner, notifyChannel, snapshotOrganizationTeardown } from "@enerthya/db";
 import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { APIError } from "better-auth/api";
@@ -116,6 +117,19 @@ function createAuth() {
           isInstallOwner(getDb(), user.id),
         membershipLimit: 100,
         requireEmailVerificationOnInvitation: smtpConfigured,
+        organizationHooks: {
+          // The cascade removes every row the worker would use to find the
+          // containers, volumes and dumps, so capture them first.
+          beforeDeleteOrganization: async ({ organization }) => {
+            await snapshotOrganizationTeardown(getDb(), organization.id);
+          },
+          afterDeleteOrganization: async ({ organization }) => {
+            await notifyChannel(getDb(), "proxy_publish", "{}").catch(() => undefined);
+            const redisUrl = process.env.REDIS_URL;
+            if (!redisUrl) return;
+            await enqueueOrganizationTeardown(redisUrl, organization.id).catch(() => undefined);
+          },
+        },
       }),
       twoFactor(),
     ],
