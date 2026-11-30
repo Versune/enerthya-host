@@ -55,17 +55,13 @@ describe("deployment admission", () => {
 
   it("refuses a second in-flight deployment for the same organization", async () => {
     inFlight.mockResolvedValue(1);
-    await expect(startDeployment("org_1", "app_2")).rejects.toBeInstanceOf(
-      DeploymentQuotaError,
-    );
+    await expect(startDeployment("org_1", "app_2")).rejects.toBeInstanceOf(DeploymentQuotaError);
     expect(insert).not.toHaveBeenCalled();
     expect(enqueue).not.toHaveBeenCalled();
   });
 
   it("refuses when another request holds the admission lock", async () => {
     lock.mockResolvedValue({ locked: false });
-    await expect(startDeployment("org_1", "app_1")).rejects.toBeInstanceOf(
-      DeploymentQuotaError,
-    );
+    await expect(startDeployment("org_1", "app_1")).rejects.toBeInstanceOf(DeploymentQuotaError);
   });
 });
