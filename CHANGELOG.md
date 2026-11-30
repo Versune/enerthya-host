@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.12.32](https://github.com/Versune/enerthya-host/compare/v0.12.31...v0.12.32) (2026-11-30)
+
+
+### Bug Fixes
+
+* **deploy:** heartbeat and record every deployment attempt ([#164](https://github.com/Versune/enerthya-host/issues/164)) ([aae6fe3](https://github.com/Versune/enerthya-host/commit/aae6fe3076277628bcf21d813140e47b6ff71bd0))
+
 ## [0.12.31](https://github.com/Versune/enerthya-host/compare/v0.12.30...v0.12.31) (2026-11-30)
 
 
