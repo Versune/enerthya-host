@@ -1,6 +1,7 @@
 import { randomBytes, randomUUID } from "node:crypto";
 import { decryptSecret, encryptSecret } from "@enerthya/core/crypto";
 import { generateDeployKey, publicKeyFromPrivate } from "@enerthya/core/deploy-key";
+import { enqueueApplicationRemoval } from "@enerthya/core/queue";
 import { toSlug } from "@enerthya/core/slug";
 import {
   type ApplicationSummary,
@@ -16,6 +17,7 @@ import {
   selectDeployHook,
   setWebhookSecret,
 } from "@enerthya/db";
+import { QueueUnavailableError } from "./databases";
 
 export type ApplicationRow = ApplicationSummary;
 
@@ -81,8 +83,26 @@ export async function createApplication(
   });
 }
 
-export function deleteApplication(organizationId: string, id: string): Promise<boolean> {
-  return removeApplication(getDb(), organizationId, id);
+/**
+ * Removal is worker-owned: the row is the worker's only handle on the
+ * containers, so it stays until they are stopped and the proxy is republished.
+ * The panel only proves ownership and enqueues.
+ */
+export async function deleteApplication(organizationId: string, id: string): Promise<boolean> {
+  if (!(await applicationInOrganization(getDb(), organizationId, id))) return false;
+  const redisUrl = process.env.REDIS_URL;
+  if (!redisUrl) {
+    // No Redis means no worker, so there is no container to tear down. Keep
+    // the pre-queue behaviour for that environment (e2e and a Redis-less dev
+    // install) instead of leaving an undeletable row.
+    return removeApplication(getDb(), organizationId, id);
+  }
+  try {
+    await enqueueApplicationRemoval(redisUrl, id, organizationId);
+  } catch {
+    throw new QueueUnavailableError("The queue is unreachable; the application was not removed.");
+  }
+  return true;
 }
 
 /** The webhook settings for one application, after proving it belongs to the org. */

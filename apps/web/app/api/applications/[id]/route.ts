@@ -1,6 +1,7 @@
 import { roleAtLeast } from "@enerthya/core/roles";
 import { deleteApplication } from "@/lib/applications";
 import { currentOrganization } from "@/lib/current-org";
+import { QueueUnavailableError } from "@/lib/databases";
 
 export const dynamic = "force-dynamic";
 
@@ -12,8 +13,16 @@ export async function DELETE(_request: Request, { params }: { params: Promise<{ 
   }
 
   const { id } = await params;
-  const deleted = await deleteApplication(context.organization.id, id);
-  if (!deleted) return Response.json({ error: "Application not found" }, { status: 404 });
-
-  return new Response(null, { status: 204 });
+  try {
+    const queued = await deleteApplication(context.organization.id, id);
+    if (!queued) return Response.json({ error: "Application not found" }, { status: 404 });
+    // The worker stops the containers and republishes the proxy before it
+    // deletes the row, so the request is accepted, not completed.
+    return Response.json({ queued: true }, { status: 202 });
+  } catch (error) {
+    if (error instanceof QueueUnavailableError) {
+      return Response.json({ error: error.message }, { status: 503 });
+    }
+    throw error;
+  }
 }
