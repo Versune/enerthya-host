@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.12.38](https://github.com/Versune/enerthya-host/compare/v0.12.37...v0.12.38) (2026-11-30)
+
+
+### Bug Fixes
+
+* **design:** apply the Hallmark polish to the panel ([#181](https://github.com/Versune/enerthya-host/issues/181)) ([7943ce8](https://github.com/Versune/enerthya-host/commit/7943ce8c0a85c29af8f35a43968ddf61f199ef7d))
+
 ## [0.12.37](https://github.com/Versune/enerthya-host/compare/v0.12.36...v0.12.37) (2026-11-30)
 
 
