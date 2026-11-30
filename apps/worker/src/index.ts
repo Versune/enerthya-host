@@ -13,6 +13,7 @@ import {
   DEPLOY_QUEUE,
   type DeployJob,
   enqueueDeployment,
+  PROJECT_QUEUE,
   redisConnection,
 } from "@enerthya/core/queue";
 import { getDb, selectInFlightDeployments } from "@enerthya/db";
@@ -27,6 +28,7 @@ import { startExampleServer } from "./example-server";
 import { startHostStatsServer } from "./host-stats-server";
 import { logger } from "./log";
 import { startLogServer } from "./log-server";
+import { startProjectWorker } from "./project-worker";
 import { startProxyServer } from "./proxy-server";
 import { startStatsServer } from "./stats-server";
 import { startTerminalServer } from "./terminal-server";
@@ -85,8 +87,12 @@ if (redisUrl) {
   const worker = startWorker(redisUrl);
   startDatabaseWorker(redisUrl);
   startApplicationWorker(redisUrl);
+  startProjectWorker(redisUrl);
   void reconcileInterruptedDeployments(redisUrl);
-  logger.info({ queues: [DEPLOY_QUEUE, "databases", APPLICATION_QUEUE] }, "listening");
+  logger.info(
+    { queues: [DEPLOY_QUEUE, "databases", APPLICATION_QUEUE, PROJECT_QUEUE] },
+    "listening",
+  );
 
   const databaseUrl = process.env.DATABASE_URL;
   if (databaseUrl) {

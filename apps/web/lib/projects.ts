@@ -1,13 +1,16 @@
 import { randomUUID } from "node:crypto";
+import { enqueueProjectRemoval } from "@enerthya/core/queue";
 import { toSlug } from "@enerthya/core/slug";
 import {
   getDb,
   insertProjectWithEnvironments,
   type ProjectSummary,
+  projectInOrganization,
   projectSlugTaken,
   removeProject,
   selectProjects,
 } from "@enerthya/db";
+import { QueueUnavailableError } from "./databases";
 
 export type ProjectRow = ProjectSummary;
 
@@ -66,6 +69,20 @@ export async function createProject(input: {
   return projectId;
 }
 
-export function deleteProject(organizationId: string, id: string): Promise<boolean> {
-  return removeProject(getDb(), organizationId, id);
+/**
+ * The worker enumerates the project's applications, databases and backups
+ * before the cascade, so the row stays until it has destroyed them. Without
+ * Redis there is no worker, so the synchronous delete is the only option.
+ */
+export async function deleteProject(organizationId: string, id: string): Promise<boolean> {
+  const db = getDb();
+  if (!(await projectInOrganization(db, organizationId, id))) return false;
+  const redisUrl = process.env.REDIS_URL;
+  if (!redisUrl) return removeProject(db, organizationId, id);
+  try {
+    await enqueueProjectRemoval(redisUrl, id, organizationId);
+  } catch {
+    throw new QueueUnavailableError("The queue is unreachable; the project was not removed.");
+  }
+  return true;
 }
