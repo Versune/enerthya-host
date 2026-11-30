@@ -118,11 +118,9 @@ a { color: inherit; }
 }
 
 .frame__env {
-  font-family: var(--font-mono);
+  font-family: var(--font-display);
   font-size: var(--text-xs);
   font-weight: 500;
-  letter-spacing: var(--tracking-label);
-  text-transform: uppercase;
   color: var(--ink-60);
 }
 
@@ -203,11 +201,9 @@ a { color: inherit; }
 
 .label {
   display: block;
-  font-family: var(--font-mono);
+  font-family: var(--font-display);
   font-size: var(--text-xs);
   font-weight: 500;
-  letter-spacing: var(--tracking-label);
-  text-transform: uppercase;
   color: var(--ink-60);
 }
 
@@ -240,11 +236,9 @@ a { color: inherit; }
 
 .field__label {
   display: block;
-  font-family: var(--font-mono);
+  font-family: var(--font-display);
   font-size: var(--text-xs);
   font-weight: 500;
-  letter-spacing: var(--tracking-label);
-  text-transform: uppercase;
   color: var(--ink-60);
   margin-bottom: 0.35rem;
 }
@@ -402,11 +396,9 @@ a { color: inherit; }
 }
 
 .ledger dt {
-  font-family: var(--font-mono);
+  font-family: var(--font-display);
   font-size: var(--text-xs);
   font-weight: 500;
-  letter-spacing: var(--tracking-label);
-  text-transform: uppercase;
   color: var(--ink-60);
 }
 
@@ -435,9 +427,8 @@ a { color: inherit; }
   align-items: baseline;
   padding: var(--s-5) var(--gutter);
   border-top: 1px solid var(--rule);
-  font-family: var(--font-mono);
+  font-family: var(--font-display);
   font-size: var(--text-xs);
-  letter-spacing: 0.05em;
   color: var(--ink-60);
 }
 

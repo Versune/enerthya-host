@@ -1,3 +1,4 @@
+/* Hallmark · built: the project · redesign: polish · 2026-11-30 */
 .deployment-history {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -205,4 +206,10 @@
     grid-row: 1 / 3;
     min-width: 0;
   }
+}
+
+/* Hallmark polish: balance display heads. */
+h1,
+h2 {
+  text-wrap: balance;
 }

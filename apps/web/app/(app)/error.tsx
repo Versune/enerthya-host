@@ -15,7 +15,6 @@ export default function DashboardError({
 }) {
   return (
     <section className="page__section" role="alert">
-      <span className="label">Error</span>
       <h2>This page could not load.</h2>
       <p className="page__lede">
         Nothing was changed. Try again; if it keeps failing, check that the database and the worker

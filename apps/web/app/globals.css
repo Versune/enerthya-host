@@ -1,3 +1,4 @@
+/* Hallmark · built: the project · redesign: polish · 2026-11-30 · waived 56 (sidebar and topbar are separate grid columns), 63 (the dot encodes state and the label names it) */
 /* ==========================================================================
    Enerthya Host — design tokens
    One place for colour, type, space, motion. Nothing below this file should
@@ -51,6 +52,8 @@
      Contrast measured against #ffffff / #0b0c0b and recorded in DESIGN.md.
      ---------------------------------------------------------------------- */
   --paper: #ffffff;
+  --scrim: rgb(0 0 0 / 55%);
+  --terminal-bg: #111111;
   --paper-2: #f5f6f4;
   --paper-3: #eceee9;
   --ink: #0b0c0b;
@@ -241,4 +244,10 @@
   html {
     @apply font-sans;
   }
+}
+
+/* Hallmark polish: keep the document from scrolling sideways. */
+html,
+body {
+  overflow-x: clip;
 }
