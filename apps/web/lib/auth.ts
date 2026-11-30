@@ -93,7 +93,7 @@ function createAuth() {
       user: {
         create: {
           before: async (user: { email?: string }) => {
-            const gate = await signUpGate(user.email);
+            const gate = await signUpGate();
             if (!gate.allowed) {
               throw new APIError("FORBIDDEN", {
                 message: "Registration is closed on this install. Ask an owner for an invitation.",

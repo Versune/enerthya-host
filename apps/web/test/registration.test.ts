@@ -3,15 +3,11 @@ import { registrationAllowed } from "@/lib/registration";
 
 describe("registrationAllowed", () => {
   it("lets the first account claim the install", () => {
-    expect(registrationAllowed(0, false)).toBe(true);
+    expect(registrationAllowed(0)).toBe(true);
   });
 
   it("closes the door once an account exists", () => {
-    expect(registrationAllowed(1, false)).toBe(false);
-    expect(registrationAllowed(40, false)).toBe(false);
-  });
-
-  it("opens it for an invited address", () => {
-    expect(registrationAllowed(1, true)).toBe(true);
+    expect(registrationAllowed(1)).toBe(false);
+    expect(registrationAllowed(40)).toBe(false);
   });
 });
