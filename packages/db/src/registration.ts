@@ -12,6 +12,16 @@ export async function countUsers(db: Database): Promise<number> {
  * A pending, unexpired invitation sent to that address. Invitations are the
  * only way to join an install that already has an account.
  */
+/** Whether this account is the one that claimed the install. */
+export async function isInstallOwner(db: Database, userId: string): Promise<boolean> {
+  const [row] = await db
+    .select({ installOwner: users.installOwner })
+    .from(users)
+    .where(eq(users.id, userId))
+    .limit(1);
+  return row?.installOwner === true;
+}
+
 export async function hasPendingInvitation(db: Database, email: string): Promise<boolean> {
   const [row] = await db
     .select({ id: invitations.id })

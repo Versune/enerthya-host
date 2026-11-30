@@ -12,9 +12,21 @@ export function registrationAllowed(userCount: number, invited: boolean): boolea
   return userCount === 0 || invited;
 }
 
-export async function signUpOpenFor(email?: string): Promise<boolean> {
+export type SignUpGate = {
+  /** Whether the account may be created. */
+  allowed: boolean;
+  /** Whether this account is the one claiming the install. */
+  claim: boolean;
+};
+
+export async function signUpGate(email?: string): Promise<SignUpGate> {
   const db = getDb();
   const userCount = await countUsers(db);
+  const claim = userCount === 0;
   const invited = userCount > 0 && email ? await hasPendingInvitation(db, email) : false;
-  return registrationAllowed(userCount, invited);
+  return { allowed: registrationAllowed(userCount, invited), claim };
+}
+
+export async function signUpOpenFor(email?: string): Promise<boolean> {
+  return (await signUpGate(email)).allowed;
 }

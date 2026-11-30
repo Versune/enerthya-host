@@ -1,4 +1,4 @@
-import { relations } from "drizzle-orm";
+import { relations, sql } from "drizzle-orm";
 import {
   boolean,
   index,
@@ -20,16 +20,25 @@ import { memberRole } from "./enums";
 const createdAt = timestamp("created_at", { withTimezone: true }).notNull().defaultNow();
 const updatedAt = timestamp("updated_at", { withTimezone: true }).notNull().defaultNow();
 
-export const users = pgTable("user", {
-  id: text("id").primaryKey(),
-  name: text("name").notNull(),
-  email: text("email").notNull().unique(),
-  emailVerified: boolean("email_verified").notNull().default(false),
-  twoFactorEnabled: boolean("two_factor_enabled").notNull().default(false),
-  image: text("image"),
-  createdAt,
-  updatedAt,
-});
+export const users = pgTable(
+  "user",
+  {
+    id: text("id").primaryKey(),
+    name: text("name").notNull(),
+    email: text("email").notNull().unique(),
+    emailVerified: boolean("email_verified").notNull().default(false),
+    twoFactorEnabled: boolean("two_factor_enabled").notNull().default(false),
+    /** The account that claimed this install; only it may create an organization. */
+    installOwner: boolean("install_owner").notNull().default(false),
+    image: text("image"),
+    createdAt,
+    updatedAt,
+  },
+  (table) => [
+    // At most one install owner, even under concurrent first sign-ups.
+    uniqueIndex("user_install_owner_idx").on(table.installOwner).where(sql`${table.installOwner}`),
+  ],
+);
 
 export const sessions = pgTable(
   "session",
