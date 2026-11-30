@@ -20,7 +20,7 @@ sudo bash install.sh --with-runtime
 
 1. Open [the panel](http://127.0.0.1:8420) on the host and create its first account. For a VPS,
    [forward the panel port over SSH](docs/install.md#opening-the-panel-from-another-machine).
-2. In releases with the guided example, go to **Overview → Start → Deploy example app**.
+2. In releases with the guided example, go to **Overview → Deploy example app**.
 3. When the HTTP check passes, choose **Open example app** to see the NGINX response. The deployment
    log shows the reason if a step fails.
 

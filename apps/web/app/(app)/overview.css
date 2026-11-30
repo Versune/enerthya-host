@@ -40,15 +40,6 @@
   gap: var(--s-2);
 }
 
-.overview .overview__button {
-  min-height: 2.75rem;
-  border-radius: var(--r-1);
-}
-
-.overview .overview__button[data-variant="default"] {
-  color: var(--primary-foreground);
-}
-
 .overview__rule {
   background: var(--rule-strong);
 }
@@ -168,14 +159,6 @@
   margin: var(--s-3) 0 0;
 }
 
-.overview__host .stats__chart-label {
-  display: block;
-  margin-bottom: var(--s-2);
-  color: var(--ink-80);
-  font-size: var(--text-sm);
-  font-weight: 500;
-}
-
 .overview > .example-deployment {
   display: flex;
   flex-wrap: wrap;
@@ -185,17 +168,6 @@
   max-width: none;
   margin: 0;
   padding: var(--s-4) var(--s-5);
-}
-
-.overview .example-deployment__content {
-  flex: 1 1 20rem;
-  min-width: 0;
-}
-
-.overview .example-deployment__actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--s-2);
 }
 
 .overview .example-deployment p {
