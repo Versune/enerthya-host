@@ -2,6 +2,7 @@ import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { decryptSecret } from "@enerthya/core/crypto";
+import { resolvePermittedMountSource } from "@enerthya/core/mounts";
 import { publishRoutes } from "@enerthya/core/proxy";
 import { redactCredentials } from "@enerthya/core/redact";
 import {
@@ -257,6 +258,21 @@ async function executeDeployment(
       }
     }
     if (!containerId) {
+      // Re-check every bind source at the point of use. The panel validated
+      // the shape, but the worker knows the application id and can resolve
+      // symlinks, so a stored row cannot reach the install .env or the host.
+      for (const volume of target.volumes ?? []) {
+        const resolved = await resolvePermittedMountSource(
+          volume.source,
+          target.applicationId,
+        );
+        if (!resolved) {
+          throw new Error(
+            `Refusing to mount ${volume.source}: it is outside this application's permitted host paths.`,
+          );
+        }
+        volume.source = resolved;
+      }
       const service = target.kind === "service";
       const started = await createAndStart(runtime.client, {
         name,
