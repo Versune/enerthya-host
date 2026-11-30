@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.12.36](https://github.com/Versune/enerthya-host/compare/v0.12.35...v0.12.36) (2026-11-30)
+
+
+### Bug Fixes
+
+* **auth:** require proof of invitation before opening registration ([#172](https://github.com/Versune/enerthya-host/issues/172)) ([19962ec](https://github.com/Versune/enerthya-host/commit/19962ec2190ae8edc3be044b291b2c3b861962cb))
+
 ## [0.12.35](https://github.com/Versune/enerthya-host/compare/v0.12.34...v0.12.35) (2026-11-30)
 
 
