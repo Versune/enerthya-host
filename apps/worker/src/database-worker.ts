@@ -63,6 +63,9 @@ export async function provisionDatabase(databaseId: string): Promise<void> {
       name: containerName(databaseId),
       image: `postgres:${row.version}-alpine`,
       containerPort: 5432,
+      memoryMb: 1024,
+      nanoCpus: 1_000_000_000,
+      pidsLimit: 512,
       labels: {
         "enerthya.managed": "true",
         "enerthya.database": databaseId,

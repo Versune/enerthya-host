@@ -132,6 +132,9 @@ export async function runBackup(backupId: string): Promise<void> {
       // dies mid-backup this container must not survive with a customer dump.
       publishPort: false,
       restartPolicy: "no",
+      memoryMb: 1024,
+      nanoCpus: 1_000_000_000,
+      pidsLimit: 512,
       labels: { "enerthya.managed": "true", "enerthya.verification": backupId },
       env: [`POSTGRES_PASSWORD=${randomBytes(24).toString("hex")}`, "POSTGRES_DB=postgres"],
     });

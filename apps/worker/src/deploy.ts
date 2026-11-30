@@ -279,6 +279,9 @@ async function executeDeployment(
         image,
         containerPort: target.port,
         publishPort: !service,
+        memoryMb: 512,
+        nanoCpus: 1_000_000_000,
+        pidsLimit: 512,
         volumes: target.volumes ?? undefined,
         labels: {
           "enerthya.managed": "true",
