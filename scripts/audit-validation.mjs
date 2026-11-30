@@ -2,6 +2,7 @@
  * External validation of audit leads against an installed panel. Run by the
  * audit-validation CI job on a disposable runner, never against a real install.
  */
+import { execFileSync } from "node:child_process";
 import { appendFileSync } from "node:fs";
 
 const base = process.env.INSTALLER_URL;
@@ -47,10 +48,7 @@ const cookie = winner?.cookies.map((value) => value.split(";")[0]).join("; ") ??
 const winnerEmail = winner === first ? emailA : emailB;
 // Later validation steps run in their own shell; hand them the session.
 if (process.env.GITHUB_ENV && cookie) {
-  appendFileSync(
-    process.env.GITHUB_ENV,
-    `AUDIT_COOKIE=${cookie}\nAUDIT_EMAIL=${winnerEmail}\n`,
-  );
+  appendFileSync(process.env.GITHUB_ENV, `AUDIT_COOKIE=${cookie}\nAUDIT_EMAIL=${winnerEmail}\n`);
 }
 const organization = await fetch(`${base}/api/auth/organization/create`, {
   method: "POST",
@@ -166,6 +164,175 @@ record(
   refusedStreams >= 1,
   `${refusedStreams} of 40 answered 503`,
 );
+
+// 5. Organization teardown: a second organization carries a project and the
+//    guided example, and deleting it must remove them from the panel and the
+//    example's managed containers from the host.
+const teardownSlug = `audit-teardown-${stamp}`;
+const teardownCreateResponse = await fetch(`${base}/api/auth/organization/create`, {
+  method: "POST",
+  headers: authHeaders(),
+  body: JSON.stringify({ name: "Audit teardown", slug: teardownSlug }),
+});
+const teardownOrganization = teardownCreateResponse.ok
+  ? await teardownCreateResponse.json().catch(() => null)
+  : null;
+const teardownOrganizationId = teardownOrganization?.id;
+record(
+  "a second organization is created",
+  teardownCreateResponse.ok && Boolean(teardownOrganizationId),
+  `status ${teardownCreateResponse.status}`,
+);
+
+let teardownActiveStatus = "not attempted";
+let teardownActiveOk = false;
+if (teardownOrganizationId) {
+  const response = await fetch(`${base}/api/auth/organization/set-active`, {
+    method: "POST",
+    headers: authHeaders(),
+    body: JSON.stringify({ organizationId: teardownOrganizationId }),
+  });
+  teardownActiveStatus = String(response.status);
+  teardownActiveOk = response.ok;
+}
+record(
+  "the session switches to the second organization",
+  teardownActiveOk,
+  `status ${teardownActiveStatus}`,
+);
+
+let teardownEnvironmentId;
+let teardownProjectStatus = "not attempted";
+if (teardownOrganizationId && teardownActiveOk) {
+  const response = await fetch(`${base}/api/projects`, {
+    method: "POST",
+    headers: authHeaders(),
+    body: JSON.stringify({ name: `Teardown ${stamp}` }),
+  });
+  teardownProjectStatus = String(response.status);
+  const createdProject = response.ok ? await response.json().catch(() => null) : null;
+  const listResponse = await fetch(`${base}/api/projects`, { headers: { cookie } });
+  const listBody = await listResponse.json().catch(() => null);
+  teardownEnvironmentId = listBody?.projects?.find((entry) => entry.id === createdProject?.id)
+    ?.environments?.[0]?.id;
+}
+record(
+  "a project in the second organization has an environment",
+  Boolean(teardownEnvironmentId),
+  `status ${teardownProjectStatus}`,
+);
+
+let teardownExampleStatus = "not started";
+if (teardownOrganizationId && teardownActiveOk) {
+  const teardownExampleUrl = `${base}/api/deployments/example?organization=${teardownOrganizationId}`;
+  await fetch(teardownExampleUrl, {
+    method: "POST",
+    headers: authHeaders(),
+    body: JSON.stringify({ previousId: null }),
+  });
+  const deadline = Date.now() + 5 * 60_000;
+  while (Date.now() < deadline) {
+    const response = await fetch(teardownExampleUrl, { headers: { cookie } });
+    const body = await response.json().catch(() => null);
+    teardownExampleStatus = body?.deployment?.status ?? `missing (${response.status})`;
+    if (teardownExampleStatus === "running" || teardownExampleStatus === "failed") break;
+    await new Promise((resolve) => setTimeout(resolve, 5_000));
+  }
+}
+record(
+  "the guided example deploys in the second organization",
+  teardownExampleStatus === "running",
+  `status ${teardownExampleStatus}`,
+);
+
+function managedContainerIds() {
+  try {
+    const output = execFileSync(
+      "sudo",
+      ["docker", "ps", "-a", "--filter", "label=enerthya.managed=true", "--format", "{{.ID}}"],
+      { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] },
+    );
+    return new Set(
+      output
+        .split("\n")
+        .map((line) => line.trim())
+        .filter(Boolean),
+    );
+  } catch {
+    return null;
+  }
+}
+
+const managedBefore = teardownExampleStatus === "running" ? managedContainerIds() : null;
+
+let teardownDeleteStatus = "not attempted";
+let teardownDeleteOk = false;
+if (teardownOrganizationId) {
+  const response = await fetch(`${base}/api/auth/organization/delete`, {
+    method: "POST",
+    headers: authHeaders(),
+    body: JSON.stringify({ organizationId: teardownOrganizationId }),
+  });
+  teardownDeleteStatus = String(response.status);
+  teardownDeleteOk = response.ok;
+}
+record("the second organization is deleted", teardownDeleteOk, `status ${teardownDeleteStatus}`);
+
+let teardownStillListed = Boolean(teardownOrganizationId);
+let teardownListStatus = "not attempted";
+if (teardownOrganizationId && teardownDeleteOk) {
+  const deadline = Date.now() + 30_000;
+  while (Date.now() < deadline) {
+    const response = await fetch(`${base}/api/auth/organization/list`, { headers: { cookie } });
+    teardownListStatus = String(response.status);
+    const body = await response.json().catch(() => null);
+    const organizations = Array.isArray(body) ? body : (body?.organizations ?? []);
+    teardownStillListed = organizations.some((entry) => entry.id === teardownOrganizationId);
+    if (!teardownStillListed) break;
+    await new Promise((resolve) => setTimeout(resolve, 2_000));
+  }
+}
+record(
+  "the deleted organization leaves the organization list",
+  Boolean(teardownOrganizationId) && teardownDeleteOk && !teardownStillListed,
+  `listed after delete: ${teardownStillListed} (status ${teardownListStatus})`,
+);
+
+// Deleting the active organization clears the session's active org. Later
+// validation steps still work against the first organization, so point the
+// session back before this script ends.
+if (teardownDeleteOk && organizationId) {
+  const restored = await fetch(`${base}/api/auth/organization/set-active`, {
+    method: "POST",
+    headers: authHeaders(),
+    body: JSON.stringify({ organizationId }),
+  });
+  record("the session returns to the first organization", restored.ok, `status ${restored.status}`);
+}
+
+let teardownContainersAfter = null;
+let teardownContainersRemoved = 0;
+if (managedBefore && managedBefore.size > 0) {
+  const deadline = Date.now() + 2 * 60_000;
+  while (Date.now() < deadline) {
+    teardownContainersAfter = managedContainerIds();
+    if (!teardownContainersAfter) break;
+    teardownContainersRemoved = [...managedBefore].filter(
+      (id) => !teardownContainersAfter.has(id),
+    ).length;
+    if (teardownContainersRemoved > 0) break;
+    await new Promise((resolve) => setTimeout(resolve, 3_000));
+  }
+}
+if (managedBefore && managedBefore.size > 0 && teardownContainersAfter) {
+  record(
+    "organization teardown removes its managed containers",
+    teardownContainersRemoved > 0,
+    `${teardownContainersRemoved} of ${managedBefore.size} removed`,
+  );
+} else if (teardownExampleStatus === "running") {
+  console.log("SKIP managed container teardown check: no comparable managed containers");
+}
 
 // 3. The shared LISTEN budget: 40 concurrent stats requests, at most 32 get a
 //    listener, so at least one must be refused with 503.

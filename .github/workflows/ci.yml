@@ -155,7 +155,9 @@ jobs:
 
   audit-validation:
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 40
+    env:
+      INSTALLER_URL: http://127.0.0.1:8420
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1, GitHub API verified
         with:
@@ -182,7 +184,15 @@ jobs:
           sudo bash install.sh --version v0.0.0-audit-a --bind 127.0.0.1 --port 8420 --url http://127.0.0.1:8420 --with-runtime
           curl -fsS --noproxy '*' http://127.0.0.1:8420/api/ready
       - name: Validate the audit leads
-        run: INSTALLER_URL=http://127.0.0.1:8420 node scripts/audit-validation.mjs
+        run: node scripts/audit-validation.mjs
+      - name: Validate terminal sessions
+        run: node scripts/audit/terminal-sessions.mjs
+      - name: Validate a long container log line
+        run: node scripts/audit/long-log-line.mjs
+      - name: Validate database dump cleanup
+        run: node scripts/audit/database-dump-cleanup.mjs
+      - name: Validate the database quota
+        run: node scripts/audit/database-quota.mjs
       - name: One user row, no second claim
         run: |
           set -euo pipefail
