@@ -1,5 +1,22 @@
 # Changelog
 
+## [0.12.28](https://github.com/Versune/enerthya-host/compare/v0.12.27...v0.12.28) (2026-11-30)
+
+
+### Features
+
+* filter deployments and open attempt details ([#145](https://github.com/Versune/enerthya-host/issues/145)) ([fd2ae51](https://github.com/Versune/enerthya-host/commit/fd2ae51e2cf5eb6fb9b53122330bda59cd9096ed))
+* refine the host overview dashboard ([#144](https://github.com/Versune/enerthya-host/issues/144)) ([dbcfb7e](https://github.com/Versune/enerthya-host/commit/dbcfb7e91e1a5376ab3144e9a3439edeaf52f3d3))
+* show backup history per database ([#143](https://github.com/Versune/enerthya-host/issues/143)) ([23e89c9](https://github.com/Versune/enerthya-host/commit/23e89c9dfeb50f3a9820ee55dff753f4478503a1))
+
+
+### Bug Fixes
+
+* align overview docs and shared component styles ([#147](https://github.com/Versune/enerthya-host/issues/147)) ([e3d39e3](https://github.com/Versune/enerthya-host/commit/e3d39e3c4bef47dfd753c14d5a3d1e49b3cc87d9))
+* **lifecycle:** tear down application containers on delete ([#150](https://github.com/Versune/enerthya-host/issues/150)) ([06d293a](https://github.com/Versune/enerthya-host/commit/06d293a6e3c364a9421e8d0283ab17c8691abeb6))
+* **security:** confine bind mounts to application state ([#149](https://github.com/Versune/enerthya-host/issues/149)) ([d5af90d](https://github.com/Versune/enerthya-host/commit/d5af90dbbcb9fe5d608fbfdaca0f1b3c52e85dbc))
+* **security:** enforce proxy and notification boundary invariants ([#148](https://github.com/Versune/enerthya-host/issues/148)) ([1783fc9](https://github.com/Versune/enerthya-host/commit/1783fc994bc6d31a133dd244c19509ef83e47d7a))
+
 ## [0.12.27](https://github.com/Versune/enerthya-host/compare/v0.12.26...v0.12.27) (2026-11-29)
 
 
