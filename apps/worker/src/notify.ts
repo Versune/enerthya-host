@@ -101,6 +101,10 @@ export async function notifyFailure(applicationId: string, notice: FailureNotice
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify(body),
+        // The URL was validated as a public https endpoint at insert time, but
+        // a redirect could still point the worker at loopback or an internal
+        // address. Refuse redirects rather than follow an unvalidated hop.
+        redirect: "error",
         signal: AbortSignal.timeout(10_000),
       });
       if (!response.ok) {

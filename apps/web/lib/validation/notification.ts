@@ -8,9 +8,43 @@ const name = z.string().trim().min(2, "Use at least 2 characters.").max(60);
  * accepted: loopback, link-local metadata and RFC1918 literals are refused.
  * Hostnames are checked literally; DNS rebinding stays the worker's boundary.
  */
-const PRIVATE_IPV4 = /^(0\.|10\.|127\.|169\.254\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/;
+const IPV4 = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/;
 
-function isPublicWebhookUrl(value: string): boolean {
+function isPublicIpv4(value: string): boolean {
+  const match = IPV4.exec(value);
+  if (!match) return false;
+  const [a, b, c, d] = match.slice(1).map(Number) as [number, number, number, number];
+  if ([a, b, c, d].some((n) => n < 0 || n > 255)) return false;
+  if (a === 0 || a === 10 || a === 127) return false;
+  if (a === 100 && b >= 64 && b <= 127) return false; // CGNAT
+  if (a === 169 && b === 254) return false; // link-local / metadata
+  if (a === 172 && b >= 16 && b <= 31) return false;
+  if (a === 192 && b === 168) return false;
+  if (a === 192 && b === 0) return false;
+  if (a === 198 && (b === 18 || b === 19)) return false;
+  if (a >= 224) return false; // multicast, reserved, broadcast
+  return true;
+}
+
+/** WHATWG normalises IPv4-mapped IPv6 to ::ffff:hhhh:hhhh (or ::hhhh:hhhh). */
+function embeddedIpv4(value: string): string | null {
+  const mapped = /^::(?:ffff:)?([0-9a-f]{1,4}):([0-9a-f]{1,4})$/i.exec(value);
+  if (!mapped) return null;
+  const hi = Number.parseInt(mapped[1] as string, 16);
+  const lo = Number.parseInt(mapped[2] as string, 16);
+  return [hi >> 8, hi & 0xff, lo >> 8, lo & 0xff].join(".");
+}
+
+function isPublicIpv6(value: string): boolean {
+  const mapped = embeddedIpv4(value);
+  if (mapped) return isPublicIpv4(mapped);
+  if (value === "::" || value === "::1") return false;
+  if (/^(fe80|fc|fd|fec0)/i.test(value)) return false;
+  return /^[23]/.test(value); // global unicast 2000::/3
+}
+
+/** Public https destinations only; IPv4-mapped IPv6 is decoded first. */
+export function isPublicWebhookUrl(value: string): boolean {
   let url: URL;
   try {
     url = new URL(value);
@@ -18,22 +52,14 @@ function isPublicWebhookUrl(value: string): boolean {
     return false;
   }
   if (url.protocol !== "https:") return false;
-  const host = url.hostname.toLowerCase();
+  const host = url.hostname.toLowerCase().replace(/\.$/, "");
   if (host === "localhost" || host.endsWith(".localhost") || host.endsWith(".local")) {
     return false;
   }
-  if (host.startsWith("[") || host.includes(":")) {
-    const bare = host.replace(/^\[|\]$/g, "");
-    if (
-      bare === "::1" ||
-      bare.startsWith("fe80") ||
-      bare.startsWith("fc") ||
-      bare.startsWith("fd")
-    ) {
-      return false;
-    }
-  }
-  return !PRIVATE_IPV4.test(host);
+  const literal = host.startsWith("[") && host.endsWith("]") ? host.slice(1, -1) : host;
+  if (IPV4.test(literal)) return isPublicIpv4(literal);
+  if (literal.includes(":")) return isPublicIpv6(literal);
+  return true;
 }
 
 /**
