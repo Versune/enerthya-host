@@ -189,6 +189,16 @@ jobs:
         run: node scripts/audit/terminal-sessions.mjs
       - name: Validate a long container log line
         run: node scripts/audit/long-log-line.mjs
+      - name: Validate the mount denylist
+        run: node scripts/audit/mount-denylist.mjs
+      - name: Validate the example preview cap
+        run: node scripts/audit/preview-cap.mjs
+      - name: Validate container resource limits
+        run: node scripts/audit/container-limits.mjs
+      - name: Validate deploy admission
+        run: node scripts/audit/deploy-admission.mjs
+      - name: Validate application teardown
+        run: node scripts/audit/application-teardown.mjs
       - name: Validate database dump cleanup
         run: node scripts/audit/database-dump-cleanup.mjs
       - name: Validate the database quota
