@@ -1,4 +1,4 @@
-import { and, asc, eq } from "drizzle-orm";
+import { and, asc, eq, inArray } from "drizzle-orm";
 import type { Database } from "./client";
 import { applications, environments, projects } from "./schema";
 
@@ -117,6 +117,19 @@ export async function insertApplication(
   const [row] = await db.insert(applications).values(values).returning({ id: applications.id });
   if (!row) throw new Error("The application could not be stored");
   return row.id;
+}
+
+/** Which of these application ids still have a row. */
+export async function selectExistingApplicationIds(
+  db: Database,
+  ids: string[],
+): Promise<Set<string>> {
+  if (ids.length === 0) return new Set();
+  const rows = await db
+    .select({ id: applications.id })
+    .from(applications)
+    .where(inArray(applications.id, ids));
+  return new Set(rows.map((row) => row.id));
 }
 
 export async function removeApplication(
