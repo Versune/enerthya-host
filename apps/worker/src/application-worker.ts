@@ -1,19 +1,6 @@
-import {
-  APPLICATION_QUEUE,
-  type ApplicationJob,
-  redisConnection,
-} from "@enerthya/core/queue";
-import {
-  connectRuntime,
-  listApplicationContainers,
-  stopAndRemove,
-} from "@enerthya/core/runtime";
-import {
-  getDb,
-  removeApplication,
-  selectApplication,
-  withApplicationLock,
-} from "@enerthya/db";
+import { APPLICATION_QUEUE, type ApplicationJob, redisConnection } from "@enerthya/core/queue";
+import { connectRuntime, listApplicationContainers, stopAndRemove } from "@enerthya/core/runtime";
+import { getDb, removeApplication, selectApplication, withApplicationLock } from "@enerthya/db";
 import { Worker } from "bullmq";
 import { publishAllRoutes } from "./proxy-server";
 

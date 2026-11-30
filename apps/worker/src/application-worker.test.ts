@@ -12,11 +12,10 @@ vi.mock("@enerthya/db", () => ({
   getDb: () => ({}),
   selectApplication: (...args: unknown[]) => select(...args),
   removeApplication: (...args: unknown[]) => remove(...args),
-  withApplicationLock: async (
-    _db: unknown,
-    _id: string,
-    run: () => Promise<unknown>,
-  ) => ({ locked: true, value: await run() }),
+  withApplicationLock: async (_db: unknown, _id: string, run: () => Promise<unknown>) => ({
+    locked: true,
+    value: await run(),
+  }),
 }));
 
 vi.mock("@enerthya/core/runtime", () => ({

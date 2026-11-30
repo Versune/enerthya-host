@@ -46,9 +46,7 @@ describe("deleteApplication", () => {
   it("surfaces an unreachable queue as QueueUnavailableError", async () => {
     inOrganization.mockResolvedValue(true);
     enqueue.mockRejectedValue(new Error("ECONNREFUSED"));
-    await expect(deleteApplication("org_1", "app_1")).rejects.toBeInstanceOf(
-      QueueUnavailableError,
-    );
+    await expect(deleteApplication("org_1", "app_1")).rejects.toBeInstanceOf(QueueUnavailableError);
   });
 
   it("refuses to pretend it queued anything without REDIS_URL", async () => {

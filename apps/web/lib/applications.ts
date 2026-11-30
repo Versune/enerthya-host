@@ -94,9 +94,7 @@ export async function deleteApplication(organizationId: string, id: string): Pro
   try {
     await enqueueApplicationRemoval(redisUrl, id, organizationId);
   } catch {
-    throw new QueueUnavailableError(
-      "The queue is unreachable; the application was not removed.",
-    );
+    throw new QueueUnavailableError("The queue is unreachable; the application was not removed.");
   }
   return true;
 }

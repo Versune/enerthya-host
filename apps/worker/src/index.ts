@@ -86,10 +86,7 @@ if (redisUrl) {
   startDatabaseWorker(redisUrl);
   startApplicationWorker(redisUrl);
   void reconcileInterruptedDeployments(redisUrl);
-  logger.info(
-    { queues: [DEPLOY_QUEUE, "databases", APPLICATION_QUEUE] },
-    "listening",
-  );
+  logger.info({ queues: [DEPLOY_QUEUE, "databases", APPLICATION_QUEUE] }, "listening");
 
   const databaseUrl = process.env.DATABASE_URL;
   if (databaseUrl) {
