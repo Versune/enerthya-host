@@ -3,6 +3,9 @@ import { ThemeToggle } from "@/components/ThemeToggle";
 
 export type Fact = { term: string; detail: string };
 
+/** The real steps every deployment walks; labels only, no invented figures. */
+const PIPELINE = ["clone", "build", "health check", "swap"];
+
 export function AuthScreen({
   title,
   lede,
@@ -28,26 +31,41 @@ export function AuthScreen({
         </div>
       </header>
 
-      <main className="screen" id="main">
-        <div className="screen__col">
-          <h1 className="title">{title}</h1>
-          <p className="lede">{lede}</p>
+      <main className="auth" id="main">
+        <section className="auth__form">
+          <h1 className="title auth__title">{title}</h1>
+          <p className="lede auth__lede">{lede}</p>
           {children}
-        </div>
+        </section>
 
-        <aside className="screen__ledger" aria-labelledby="ledger-title">
-          <span className="label" id="ledger-title">
-            {ledgerTitle}
-          </span>
-          <dl className="ledger">
-            {facts.map((fact) => (
-              <div className="ledger__row" key={fact.term}>
-                <dt>{fact.term}</dt>
-                <dd>{fact.detail}</dd>
-              </div>
+        <aside className="auth__board" aria-labelledby="board-title">
+          <div className="auth__board-head">
+            <span className="auth__board-title" id="board-title">
+              {ledgerTitle}
+            </span>
+          </div>
+
+          <div className="auth__masonry">
+            {facts.map((fact, index) => (
+              <article
+                className={`auth__card${index === 1 ? " auth__card--inverse" : ""}`}
+                key={fact.term}
+              >
+                <h2>{fact.term}</h2>
+                <p>{fact.detail}</p>
+              </article>
             ))}
-          </dl>
-          <p className="ledger__foot">{ledgerFoot}</p>
+            <article className="auth__card">
+              <h2>Every deploy walks</h2>
+              <ol className="auth__pipeline">
+                {PIPELINE.map((step) => (
+                  <li key={step}>{step}</li>
+                ))}
+              </ol>
+            </article>
+          </div>
+
+          <p className="auth__foot">{ledgerFoot}</p>
         </aside>
       </main>
 
