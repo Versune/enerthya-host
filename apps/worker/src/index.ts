@@ -30,6 +30,7 @@ import { sweepVerificationContainers } from "./backup";
 import { startBackupScheduler } from "./backup-scheduler";
 import { startDatabaseWorker } from "./database-worker";
 import { runDeployment } from "./deploy";
+import { expireQueuedDeployments } from "./deploy-recovery";
 import { startEmailServer } from "./email-server";
 import { startExampleServer } from "./example-server";
 import { startHostStatsServer } from "./host-stats-server";
@@ -53,6 +54,14 @@ export const WORKER_NAME = "enerthya-worker";
  */
 async function reconcileInterruptedDeployments(redisUrl: string): Promise<void> {
   const db = getDb();
+  const expired = await expireQueuedDeployments(new Date(), db).catch((error: unknown) => {
+    logger.error({ err: error }, "could not expire queued deployments");
+    return [];
+  });
+  if (expired.length > 0) {
+    logger.warn({ deploymentIds: expired }, "queued deployments expired");
+  }
+
   let lost: string[] = [];
   try {
     lost = await selectStaleDeployments(db, new Date(Date.now() - 2 * 60_000));
@@ -123,6 +132,19 @@ if (redisUrl) {
   startProjectWorker(redisUrl);
   startOrganizationWorker(redisUrl);
   void reconcileInterruptedDeployments(redisUrl);
+  // A queue that stops draining must not hold an organization's only deploy
+  // slot forever; this sweep only touches deployments that never started.
+  const deadline = setInterval(() => {
+    void expireQueuedDeployments()
+      .then((expired) => {
+        if (expired.length > 0)
+          logger.warn({ deploymentIds: expired }, "queued deployments expired");
+      })
+      .catch((error: unknown) =>
+        logger.error({ err: error }, "could not expire queued deployments"),
+      );
+  }, 5 * 60_000);
+  deadline.unref();
   void reconcileOrganizationTeardowns(redisUrl);
   logger.info(
     {
