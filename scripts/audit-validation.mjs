@@ -78,6 +78,7 @@ record("a project and its environment", Boolean(environmentId), `status ${projec
 
 let created = 0;
 let lastStatus = 0;
+const createdApplicationIds = [];
 if (environmentId) {
   for (let index = 0; index < 26; index += 1) {
     const response = await fetch(`${base}/api/applications`, {
@@ -96,7 +97,11 @@ if (environmentId) {
         healthcheckPath: "/",
       }),
     });
-    if (response.status === 201) created += 1;
+    if (response.status === 201) {
+      created += 1;
+      const body = await response.json().catch(() => null);
+      if (body?.id) createdApplicationIds.push(body.id);
+    }
     lastStatus = response.status;
   }
 }
@@ -105,6 +110,24 @@ record(
   created === 25 && lastStatus === 409,
   `${created} created, 26th answered ${lastStatus}`,
 );
+
+// Free the quota again so the later fixtures can create their own applications.
+for (const applicationId of createdApplicationIds) {
+  await fetch(`${base}/api/applications/${applicationId}`, {
+    method: "DELETE",
+    headers: authHeaders(),
+  }).catch(() => undefined);
+}
+const applicationCleanupDeadline = Date.now() + 2 * 60_000;
+while (Date.now() < applicationCleanupDeadline) {
+  const response = await fetch(`${base}/api/applications`, { headers: { cookie } });
+  const body = await response.json().catch(() => null);
+  const remaining = (body?.applications ?? []).filter((entry) =>
+    entry.name.startsWith("Audit app"),
+  );
+  if (remaining.length === 0) break;
+  await new Promise((resolve) => setTimeout(resolve, 2_000));
+}
 
 // 4. Deploy the guided example through the real worker, then use its
 //    application for the terminal stream cap.
