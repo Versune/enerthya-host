@@ -1,3 +1,4 @@
+import { rm } from "node:fs/promises";
 import { decryptSecret } from "@enerthya/core/crypto";
 import { DATABASE_QUEUE, type DatabaseJob, redisConnection } from "@enerthya/core/queue";
 import {
@@ -9,9 +10,11 @@ import {
   removeVolume,
   stopAndRemove,
 } from "@enerthya/core/runtime";
+import { deleteObject, s3ConfigFromEnv } from "@enerthya/core/s3";
 import {
   deleteManagedDatabase,
   getDb,
+  selectDatabaseBackupFiles,
   selectManagedDatabaseForWorker,
   updateManagedDatabase,
 } from "@enerthya/db";
@@ -106,8 +109,26 @@ export async function deprovisionDatabase(
   for (const container of containers) await stopAndRemove(runtime.client, container.Id);
   await removeVolume(runtime.client, row.volumeName);
 
-  // Only now is the data store actually gone. Removing an already-missing row
-  // keeps a retried job idempotent.
+  // The database row cascades its backup rows, so the dumps must be deleted
+  // first or they stay in the bucket and under /data forever. Both paths are
+  // checked against the configured roots: a tampered row cannot delete outside
+  // them.
+  const backupDir = process.env.ENERTHYA_BACKUP_DIR ?? "/data/enerthya/backups";
+  const s3 = s3ConfigFromEnv();
+  for (const backup of await selectDatabaseBackupFiles(db, databaseId)) {
+    if (backup.storagePath?.startsWith("s3://")) {
+      if (!s3) continue;
+      const prefix = `s3://${s3.bucket}/`;
+      if (!backup.storagePath.startsWith(prefix)) continue;
+      await deleteObject(s3, backup.storagePath.slice(prefix.length));
+    } else if (backup.storagePath) {
+      if (!backup.storagePath.startsWith(`${backupDir}/`)) continue;
+      await rm(backup.storagePath, { force: true });
+    }
+  }
+
+  // Only now is the data store and its dumps actually gone. Removing an
+  // already-missing row keeps a retried job idempotent.
   await deleteManagedDatabase(db, organizationId, databaseId);
 }
 

@@ -89,6 +89,27 @@ export async function updateBackup(
   await db.update(backups).set(patch).where(eq(backups.id, id));
 }
 
+/** Every dump recorded for a database, so its removal can delete the files. */
+export async function selectDatabaseBackupFiles(
+  db: Database,
+  databaseId: string,
+): Promise<
+  {
+    id: string;
+    destination: (typeof backups.$inferSelect)["destination"];
+    storagePath: string | null;
+  }[]
+> {
+  return db
+    .select({
+      id: backups.id,
+      destination: backups.destination,
+      storagePath: backups.storagePath,
+    })
+    .from(backups)
+    .where(eq(backups.databaseId, databaseId));
+}
+
 /**
  * Backups left behind by a worker that died: scheduled jobs never picked up
  * and running jobs whose start is older than the caller's grace window.
