@@ -2,6 +2,8 @@
  * External validation of audit leads against an installed panel. Run by the
  * audit-validation CI job on a disposable runner, never against a real install.
  */
+import { appendFileSync } from "node:fs";
+
 const base = process.env.INSTALLER_URL;
 if (!base) throw new Error("INSTALLER_URL is not set");
 
@@ -26,10 +28,9 @@ async function signUp(email) {
 
 // 1. Two concurrent claims: the unique install-owner index must let one
 //    through and reject the other.
-const [first, second] = await Promise.all([
-  signUp(`audit-a-${stamp}@example.test`),
-  signUp(`audit-b-${stamp}@example.test`),
-]);
+const emailA = `audit-a-${stamp}@example.test`;
+const emailB = `audit-b-${stamp}@example.test`;
+const [first, second] = await Promise.all([signUp(emailA), signUp(emailB)]);
 const admitted = [first, second].filter((result) => result.ok).length;
 record(
   "concurrent first sign-ups",
@@ -43,6 +44,14 @@ record("uninvited sign-up after the first account", !third.ok, `status ${third.s
 
 const winner = [first, second].find((result) => result.ok);
 const cookie = winner?.cookies.map((value) => value.split(";")[0]).join("; ") ?? "";
+const winnerEmail = winner === first ? emailA : emailB;
+// Later validation steps run in their own shell; hand them the session.
+if (process.env.GITHUB_ENV && cookie) {
+  appendFileSync(
+    process.env.GITHUB_ENV,
+    `AUDIT_COOKIE=${cookie}\nAUDIT_EMAIL=${winnerEmail}\n`,
+  );
+}
 const organization = await fetch(`${base}/api/auth/organization/create`, {
   method: "POST",
   headers: { "content-type": "application/json", origin: base, cookie },
