@@ -67,8 +67,8 @@ export function ContainerStats({ applicationId }: { applicationId: string }) {
               <YAxis hide domain={[0, "dataMax + 10"]} />
               <Tooltip
                 contentStyle={{
-                  background: "#ffffff",
-                  border: "1px solid #d9d9d9",
+                  background: "var(--paper)",
+                  border: "1px solid var(--rule)",
                   borderRadius: 0,
                   fontFamily: "ui-monospace, SFMono-Regular, Menlo, monospace",
                   fontSize: 12,

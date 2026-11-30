@@ -138,7 +138,7 @@ export function SignUpForm() {
           aria-invalid={errors.password ? "true" : undefined}
         />
         <p className="field__hint" data-met={password.length >= 12 ? "true" : undefined}>
-          At least 12 characters — hashed by better-auth, never stored in the clear.
+          At least 12 characters, hashed by better-auth, never stored in the clear.
         </p>
         {errors.password ? <p className="field__error">{errors.password}</p> : null}
       </div>

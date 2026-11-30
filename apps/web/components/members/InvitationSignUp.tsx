@@ -79,7 +79,7 @@ export function InvitationSignUp({
 
       <div className="field">
         <label className="field__label" htmlFor="invited-email">
-          Email — the address {organizationName} invited
+          Email: the address {organizationName} invited
         </label>
         <input
           className="field__input"

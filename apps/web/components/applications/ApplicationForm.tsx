@@ -138,8 +138,8 @@ export function ApplicationForm({ environments }: { environments: EnvironmentOpt
           value={kind}
           onChange={(event) => setKind(event.target.value as "web" | "service")}
         >
-          <option value="web">Web application — answers HTTP on a port</option>
-          <option value="service">Background service — a process, no port</option>
+          <option value="web">Web application: answers HTTP on a port</option>
+          <option value="service">Background service: a process, no port</option>
         </select>
       </div>
 
@@ -222,10 +222,10 @@ export function ApplicationForm({ environments }: { environments: EnvironmentOpt
           >
             <option value="dockerfile">Dockerfile</option>
             <option value="nixpacks" disabled>
-              Nixpacks — not supported yet
+              Nixpacks: not supported yet
             </option>
             <option value="docker-compose" disabled>
-              docker-compose — not supported yet
+              docker-compose: not supported yet
             </option>
           </select>
           <p className="field__hint">
@@ -255,7 +255,7 @@ export function ApplicationForm({ environments }: { environments: EnvironmentOpt
       {kind === "service" ? (
         <div className="field">
           <label className="field__label" htmlFor={ids.mounts}>
-            Mounts — one per line, host path:container path
+            Mounts: one per line, host path:container path
           </label>
           <textarea
             className="field__input"

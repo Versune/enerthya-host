@@ -31,7 +31,6 @@ export function StatusDot({ status }: { status: string }) {
 
   return (
     <span className="status-dot" data-state={key}>
-      <span className="status-dot__dot" aria-hidden="true" />
       <span className="status-dot__label">{label}</span>
     </span>
   );
