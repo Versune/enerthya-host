@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.12.35](https://github.com/Versune/enerthya-host/compare/v0.12.34...v0.12.35) (2026-11-30)
+
+
+### Bug Fixes
+
+* **audit:** cap panel listeners, reserve terminal slots and pass SMTP to the panel ([#170](https://github.com/Versune/enerthya-host/issues/170)) ([7c77445](https://github.com/Versune/enerthya-host/commit/7c7744552d7eaebda718707ca58e45437f86e035))
+
 ## [0.12.34](https://github.com/Versune/enerthya-host/compare/v0.12.33...v0.12.34) (2026-11-30)
 
 
