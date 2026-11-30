@@ -1,10 +1,10 @@
 import * as schema from "@enerthya/db";
-import { getDb, notifyChannel } from "@enerthya/db";
+import { getDb, isInstallOwner, notifyChannel } from "@enerthya/db";
 import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { APIError } from "better-auth/api";
 import { organization, twoFactor } from "better-auth/plugins";
-import { signUpOpenFor } from "@/lib/registration";
+import { signUpGate } from "@/lib/registration";
 
 /**
  * better-auth reads its secret and database lazily so `next build` never needs
@@ -77,17 +77,28 @@ function createAuth() {
         ).catch(() => undefined);
       },
     },
+    user: {
+      additionalFields: {
+        installOwner: {
+          type: "boolean",
+          required: false,
+          input: false,
+          returned: false,
+          defaultValue: false,
+        },
+      },
+    },
     databaseHooks: {
       user: {
         create: {
           before: async (user: { email?: string }) => {
-            const open = await signUpOpenFor(user.email);
-            if (!open) {
+            const gate = await signUpGate(user.email);
+            if (!gate.allowed) {
               throw new APIError("FORBIDDEN", {
                 message: "Registration is closed on this install. Ask an owner for an invitation.",
               });
             }
-            return { data: user };
+            return { data: { ...user, installOwner: gate.claim } };
           },
         },
       },
@@ -98,7 +109,11 @@ function createAuth() {
     },
     plugins: [
       organization({
-        allowUserToCreateOrganization: true,
+        // Only the account that claimed the install may create an
+        // organization. Without this, any invited member could create one,
+        // become its owner and reach the host deploy surfaces.
+        allowUserToCreateOrganization: async (user: { id: string }) =>
+          isInstallOwner(getDb(), user.id),
         membershipLimit: 100,
         requireEmailVerificationOnInvitation: smtpConfigured,
       }),
