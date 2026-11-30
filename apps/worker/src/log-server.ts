@@ -1,4 +1,4 @@
-import { connectRuntime, streamContainerLogs } from "@enerthya/core/runtime";
+import { boundLogLine, connectRuntime, streamContainerLogs } from "@enerthya/core/runtime";
 import {
   type ChannelListener,
   getDb,
@@ -41,7 +41,11 @@ export function startLogServer(databaseUrl: string): ChannelListener {
       }
 
       const stop = streamContainerLogs(runtime.client, row.containerId, (line) => {
-        void notifyChannel(db, "container_log", JSON.stringify({ id: deploymentId, line }));
+        void notifyChannel(
+          db,
+          "container_log",
+          JSON.stringify({ id: deploymentId, line: boundLogLine(line) }),
+        );
       });
       setTimeout(stop, MAX_FOLLOW_MS);
     })();

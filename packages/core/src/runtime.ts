@@ -357,6 +357,17 @@ export function createLineWriter(
   };
 }
 
+/**
+ * pg_notify rejects a payload above 8000 bytes. 1500 characters stay under it
+ * even when every character is four bytes of UTF-8, so a tenant cannot crash
+ * the worker by printing one long line.
+ */
+export const MAX_NOTIFY_LINE_CHARS = 1500;
+
+export function boundLogLine(line: string, maxChars = MAX_NOTIFY_LINE_CHARS): string {
+  return line.length <= maxChars ? line : `${line.slice(0, maxChars)} … [truncated]`;
+}
+
 export function streamContainerLogs(
   client: Docker,
   containerId: string,
