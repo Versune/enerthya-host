@@ -89,6 +89,23 @@ export async function updateBackup(
   await db.update(backups).set(patch).where(eq(backups.id, id));
 }
 
+/**
+ * Backups left behind by a worker that died: scheduled jobs never picked up
+ * and running jobs whose start is older than the caller's grace window.
+ */
+export async function selectStaleBackups(
+  db: Database,
+  status: "scheduled" | "running",
+  before: Date,
+): Promise<{ id: string }[]> {
+  const ageColumn = status === "running" ? backups.startedAt : backups.createdAt;
+  return db
+    .select({ id: backups.id })
+    .from(backups)
+    .where(and(eq(backups.status, status), lt(ageColumn, before)))
+    .limit(100);
+}
+
 export async function selectBackupJob(
   db: Database,
   backupId: string,
