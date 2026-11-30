@@ -1,4 +1,5 @@
 import { roleAtLeast } from "@enerthya/core/roles";
+import { Users } from "lucide-react";
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { MembersManager } from "@/components/members/MembersManager";
@@ -21,7 +22,11 @@ export default async function MembersPage() {
 
   return (
     <>
-      <PageHeader label="Members" title={context.organization.name}>
+      <PageHeader
+        label="Members"
+        title={context.organization.name}
+        icon={<Users size={22} strokeWidth={1.75} aria-hidden />}
+      >
         Who can see and change this organization. Owners and admins invite, change roles and remove
         members; the invitation email goes out through the install's relay.
       </PageHeader>

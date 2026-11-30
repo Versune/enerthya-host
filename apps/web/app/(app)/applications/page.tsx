@@ -1,4 +1,5 @@
 import { roleAtLeast } from "@enerthya/core/roles";
+import { Boxes, Plus } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
@@ -41,6 +42,7 @@ export default async function ApplicationsPage() {
         title={
           applications.length === 1 ? "1 application." : `${applications.length} applications.`
         }
+        icon={<Boxes size={22} strokeWidth={1.75} aria-hidden />}
       >
         An application is a repository or image attached to one environment. Deploying it pulls or
         builds the image, starts the container and waits for its health check before the previous
@@ -49,6 +51,7 @@ export default async function ApplicationsPage() {
 
       {applications.length === 0 ? (
         <div className="empty">
+          <Boxes size={28} strokeWidth={1.5} aria-hidden />
           <strong className="label">No applications yet</strong>
           <p>
             {environments.length === 0
@@ -87,7 +90,10 @@ export default async function ApplicationsPage() {
 
       {canWrite && environments.length > 0 ? (
         <details className="add-project">
-          <summary className="btn btn--quiet">Create an application</summary>
+          <summary className="btn btn--quiet">
+            <Plus size={16} strokeWidth={1.75} aria-hidden />
+            Create an application
+          </summary>
           <ApplicationForm environments={environments} />
         </details>
       ) : null}

@@ -1,4 +1,5 @@
 import { roleAtLeast } from "@enerthya/core/roles";
+import { CalendarClock, Database, Plus } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
@@ -50,6 +51,7 @@ export default async function DatabasesPage() {
       <PageHeader
         label="Databases"
         title={databases.length === 1 ? "1 database." : `${databases.length} databases.`}
+        icon={<Database size={22} strokeWidth={1.75} aria-hidden />}
       >
         A Postgres server created on this host, with its own volume and a generated password. The
         connection string is shown to admins once the container reports ready.
@@ -57,6 +59,7 @@ export default async function DatabasesPage() {
 
       {databases.length === 0 ? (
         <div className="empty">
+          <Database size={28} strokeWidth={1.5} aria-hidden />
           <strong className="label">No databases yet</strong>
           <p>
             {canWrite
@@ -109,6 +112,7 @@ export default async function DatabasesPage() {
                 {canWrite ? (
                   <details className="add-project project__schedule">
                     <summary className="btn btn--quiet">
+                      <CalendarClock size={16} strokeWidth={1.75} aria-hidden />
                       Backup schedule
                       {database.backupIntervalHours
                         ? ` · every ${database.backupIntervalHours}h`
@@ -130,7 +134,10 @@ export default async function DatabasesPage() {
 
       {canWrite && environments.length > 0 ? (
         <details className="add-project">
-          <summary className="btn btn--quiet">Create a database</summary>
+          <summary className="btn btn--quiet">
+            <Plus size={16} strokeWidth={1.75} aria-hidden />
+            Create a database
+          </summary>
           <DatabaseForm environments={environments} />
         </details>
       ) : null}

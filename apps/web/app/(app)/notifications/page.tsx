@@ -1,4 +1,5 @@
 import { roleAtLeast } from "@enerthya/core/roles";
+import { Bell, Plus } from "lucide-react";
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { ChannelActions } from "@/components/notifications/ChannelActions";
@@ -25,6 +26,7 @@ export default async function NotificationsPage() {
       <PageHeader
         label="Notifications"
         title={channels.length === 1 ? "1 channel." : `${channels.length} channels.`}
+        icon={<Bell size={22} strokeWidth={1.75} aria-hidden />}
       >
         Where a failed deployment is reported. The URL is encrypted at rest and only the worker uses
         it.
@@ -32,6 +34,7 @@ export default async function NotificationsPage() {
 
       {channels.length === 0 ? (
         <div className="empty">
+          <Bell size={28} strokeWidth={1.5} aria-hidden />
           <strong className="label">Nothing is notified</strong>
           <p>
             {canWrite
@@ -58,7 +61,10 @@ export default async function NotificationsPage() {
 
       {canWrite ? (
         <details className="add-project">
-          <summary className="btn btn--quiet">Add a channel</summary>
+          <summary className="btn btn--quiet">
+            <Plus size={16} strokeWidth={1.75} aria-hidden />
+            Add a channel
+          </summary>
           <ChannelForm />
         </details>
       ) : null}

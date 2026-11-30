@@ -1,6 +1,6 @@
 import { deploymentStatus } from "@enerthya/db";
 import { Button } from "@enerthya/ui/button";
-import { ArrowRight } from "lucide-react";
+import { ArrowRight, Rocket } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
@@ -58,6 +58,7 @@ export default async function DeploymentsPage({
         title={
           deployments.length === 0 && !hasFilters ? "Nothing has been deployed." : "Deployments"
         }
+        icon={<Rocket size={22} strokeWidth={1.75} aria-hidden />}
       >
         Open an attempt to check its status, source, and log.
       </PageHeader>
@@ -131,6 +132,7 @@ export default async function DeploymentsPage({
 
       {deployments.length === 0 ? (
         <div className="deployment-history__empty">
+          <Rocket size={28} strokeWidth={1.5} aria-hidden />
           <h2>{hasFilters ? "No matching deployments" : "No deployment attempts yet"}</h2>
           <p>
             {hasFilters

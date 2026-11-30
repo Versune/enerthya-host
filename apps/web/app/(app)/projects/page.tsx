@@ -1,4 +1,5 @@
 import { roleAtLeast } from "@enerthya/core/roles";
+import { FolderKanban, FolderPlus } from "lucide-react";
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { ProjectActions } from "@/components/projects/ProjectActions";
@@ -25,6 +26,7 @@ export default async function ProjectsPage() {
       <PageHeader
         label="Projects"
         title={projects.length === 1 ? "1 project." : `${projects.length} projects.`}
+        icon={<FolderKanban size={22} strokeWidth={1.75} aria-hidden />}
       >
         A project groups environments and the applications inside them. Every project starts with
         production and staging; an application will attach to one of them.
@@ -32,6 +34,7 @@ export default async function ProjectsPage() {
 
       {projects.length === 0 ? (
         <div className="empty">
+          <FolderKanban size={28} strokeWidth={1.5} aria-hidden />
           <strong className="label">No projects yet</strong>
           <p>
             Create the first one with the form below. It gets a slug, a production environment and a
@@ -64,7 +67,10 @@ export default async function ProjectsPage() {
 
       {canWrite ? (
         <details className="add-project">
-          <summary className="btn btn--quiet">Create a project</summary>
+          <summary className="btn btn--quiet">
+            <FolderPlus size={16} strokeWidth={1.75} aria-hidden />
+            Create a project
+          </summary>
           <ProjectForm />
         </details>
       ) : (

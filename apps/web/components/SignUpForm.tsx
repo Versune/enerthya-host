@@ -3,6 +3,7 @@
 // Subpath, not the barrel: the barrel also exports ssh2 and node:crypto,
 // which must never reach a client bundle.
 import { toSlug } from "@enerthya/core/slug";
+import { Building2, Lock, Mail, User, UserPlus } from "lucide-react";
 import { useEffect, useId, useState } from "react";
 import { authClient } from "@/lib/auth-client";
 import { firstIssue, signUpSchema } from "@/lib/validation/auth";
@@ -89,6 +90,7 @@ export function SignUpForm() {
     >
       <div className="field">
         <label className="field__label" htmlFor={ids.name}>
+          <User size={13} strokeWidth={1.75} aria-hidden />
           Name
         </label>
         <input
@@ -106,6 +108,7 @@ export function SignUpForm() {
 
       <div className="field">
         <label className="field__label" htmlFor={ids.email}>
+          <Mail size={13} strokeWidth={1.75} aria-hidden />
           Email
         </label>
         <input
@@ -125,6 +128,7 @@ export function SignUpForm() {
 
       <div className="field">
         <label className="field__label" htmlFor={ids.password}>
+          <Lock size={13} strokeWidth={1.75} aria-hidden />
           Password
         </label>
         <input
@@ -145,6 +149,7 @@ export function SignUpForm() {
 
       <div className="field">
         <label className="field__label" htmlFor={ids.organization}>
+          <Building2 size={13} strokeWidth={1.75} aria-hidden />
           Organization
         </label>
         <input
@@ -163,6 +168,7 @@ export function SignUpForm() {
 
       <div className="form__actions">
         <button className="btn" type="submit" disabled={submitting}>
+          <UserPlus size={16} strokeWidth={1.75} aria-hidden />
           {submitting ? "Creating…" : "Create account"}
         </button>
         <a className="link" href="/sign-in">

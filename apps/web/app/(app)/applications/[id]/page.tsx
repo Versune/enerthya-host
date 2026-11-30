@@ -1,4 +1,5 @@
 import { roleAtLeast } from "@enerthya/core/roles";
+import { Boxes, Globe, KeyRound } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
@@ -51,7 +52,11 @@ export default async function ApplicationPage({ params }: { params: Promise<{ id
 
   return (
     <>
-      <PageHeader label="Application" title={`${application.name}.`}>
+      <PageHeader
+        label="Application"
+        title={`${application.name}.`}
+        icon={<Boxes size={22} strokeWidth={1.75} aria-hidden />}
+      >
         {application.projectName} · {application.environmentSlug} · {source} ·{" "}
         {application.buildType}
         {application.kind === "web" ? ` · :${application.port}` : " · background service"}
@@ -108,7 +113,10 @@ export default async function ApplicationPage({ params }: { params: Promise<{ id
 
           {canWrite ? (
             <details className="add-project">
-              <summary className="btn btn--quiet">Add a domain</summary>
+              <summary className="btn btn--quiet">
+                <Globe size={16} strokeWidth={1.75} aria-hidden />
+                Add a domain
+              </summary>
               <DomainForm applicationId={application.id} />
             </details>
           ) : null}
@@ -187,7 +195,10 @@ export default async function ApplicationPage({ params }: { params: Promise<{ id
 
         {canWrite ? (
           <details className="add-project">
-            <summary className="btn btn--quiet">Add a variable</summary>
+            <summary className="btn btn--quiet">
+              <KeyRound size={16} strokeWidth={1.75} aria-hidden />
+              Add a variable
+            </summary>
             <EnvVarForm applicationId={application.id} />
           </details>
         ) : null}
