@@ -152,3 +152,47 @@ jobs:
       - name: Installer log
         if: failure()
         run: sudo tail -n 200 /data/enerthya/install-*.log || true
+
+  audit-validation:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1, GitHub API verified
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          version: 12.21.0
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0, GitHub API verified
+        with:
+          node-version: "24"
+          cache: pnpm
+      - name: Install
+        run: pnpm install --frozen-lockfile
+      - name: Stage the release fixture
+        run: |
+          set -euo pipefail
+          bash scripts/package-release.sh
+          sudo mkdir -p /data/enerthya/source/v0.0.0-audit-a
+          sudo cp -a dist/stage/. /data/enerthya/source/v0.0.0-audit-a/
+          sudo touch /data/enerthya/source/v0.0.0-audit-a/.verified
+      - name: Install
+        run: |
+          set -euo pipefail
+          sudo bash install.sh --version v0.0.0-audit-a --bind 127.0.0.1 --port 8420 --url http://127.0.0.1:8420 --with-runtime
+          curl -fsS --noproxy '*' http://127.0.0.1:8420/api/ready
+      - name: Validate the audit leads
+        run: INSTALLER_URL=http://127.0.0.1:8420 node scripts/audit-validation.mjs
+      - name: One user row, no second claim
+        run: |
+          set -euo pipefail
+          count="$(sudo docker compose --env-file /data/enerthya/.env -f /data/enerthya/compose.yml exec -T postgres psql -U enerthya -d enerthya -tAc 'select count(*) from "user"')"
+          test "$count" = "1"
+          echo "user rows: $count"
+      - name: Panel receives the SMTP settings
+        run: |
+          set -euo pipefail
+          sudo docker compose --env-file /data/enerthya/.env -f /data/enerthya/compose.yml exec -T panel printenv ENERTHYA_SMTP_HOST
+      - name: Installer log
+        if: failure()
+        run: sudo tail -n 200 /data/enerthya/install-*.log || true
