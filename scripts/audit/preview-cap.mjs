@@ -16,7 +16,7 @@
  *   GET {INSTALLER_URL}/api/deployments/example/preview?organization={orgId}
  *
  * A single preview runs first so a worker outage cannot be mistaken for a cap
- * refusal. Then 40 concurrent GETs exercise the slot window. At least one must
+ * refusal. Then 160 concurrent GETs exercise the slot window. At least one must
  * be a 503, none may be a 500, and the panel must still be ready afterwards.
  */
 
@@ -33,7 +33,7 @@ if (!cookie) {
 }
 
 const base = rawBase.replace(/\/+$/, "");
-const BURST = 40;
+const BURST = 160;
 const MAX_LISTENERS = 32;
 const REQUEST_TIMEOUT_MS = 20_000;
 const READY_TIMEOUT_MS = 15_000;
