@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.12.37](https://github.com/Versune/enerthya-host/compare/v0.12.36...v0.12.37) (2026-11-30)
+
+
+### Bug Fixes
+
+* **deploy:** expire deployments the queue never picked up ([#174](https://github.com/Versune/enerthya-host/issues/174)) ([9ebaf4d](https://github.com/Versune/enerthya-host/commit/9ebaf4d4ae39d3a1d8cd5168663ce04cce90fe73))
+
 ## [0.12.36](https://github.com/Versune/enerthya-host/compare/v0.12.35...v0.12.36) (2026-11-30)
 
 
