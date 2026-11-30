@@ -106,7 +106,11 @@ export async function projectInOrganization(
 export type ProjectTeardown = {
   applicationIds: string[];
   databases: { id: string; volumeName: string }[];
-  backups: { id: string; destination: "local" | "s3"; storagePath: string | null }[];
+  backups: {
+    id: string;
+    destination: (typeof backups.$inferSelect)["destination"];
+    storagePath: string | null;
+  }[];
 };
 
 /**

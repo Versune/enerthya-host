@@ -44,7 +44,7 @@ export async function runProjectTeardown(projectId: string, organizationId: stri
           filters: { label: [`enerthya.database=${database.id}`] },
         });
         for (const container of containers) {
-          await stopAndRemove(runtime.client, container.id);
+          await stopAndRemove(runtime.client, container.Id);
         }
         await removeVolume(runtime.client, database.volumeName);
       }
@@ -52,7 +52,7 @@ export async function runProjectTeardown(projectId: string, organizationId: stri
       const s3 = s3ConfigFromEnv();
       for (const backup of manifest.backups) {
         if (backup.storagePath?.startsWith("s3://")) {
-          if (!s3 || backup.destination !== "s3") continue;
+          if (!s3) continue;
           const prefix = `s3://${s3.bucket}/`;
           if (backup.storagePath.startsWith(prefix)) {
             await deleteObject(s3, backup.storagePath.slice(prefix.length));

@@ -92,7 +92,7 @@ describe("runProjectTeardown", () => {
       ],
     });
     await runProjectTeardown("project_1", "org_1");
-    expect(events).toEqual(["stop", "volume", "s3", "rm", "delete", "publish"]);
+    expect(events).toEqual(["stop", "volume", "rm", "s3", "delete", "publish"]);
     expect(removeVolume).toHaveBeenCalledWith(expect.anything(), "vol_1");
     expect(deleteObject).toHaveBeenCalledWith({ bucket: "bucket" }, "backups/db_1/b2.dump");
   });
