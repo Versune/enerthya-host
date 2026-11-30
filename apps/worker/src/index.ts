@@ -9,6 +9,7 @@
  */
 
 import {
+  APPLICATION_QUEUE,
   DEPLOY_QUEUE,
   type DeployJob,
   enqueueDeployment,
@@ -16,6 +17,7 @@ import {
 } from "@enerthya/core/queue";
 import { getDb, selectInFlightDeployments } from "@enerthya/db";
 import { Worker } from "bullmq";
+import { startApplicationWorker } from "./application-worker";
 import { sweepVerificationContainers } from "./backup";
 import { startBackupScheduler } from "./backup-scheduler";
 import { startDatabaseWorker } from "./database-worker";
@@ -82,8 +84,12 @@ const redisUrl = process.env.REDIS_URL;
 if (redisUrl) {
   const worker = startWorker(redisUrl);
   startDatabaseWorker(redisUrl);
+  startApplicationWorker(redisUrl);
   void reconcileInterruptedDeployments(redisUrl);
-  logger.info({ queues: [DEPLOY_QUEUE, "databases"] }, "listening");
+  logger.info(
+    { queues: [DEPLOY_QUEUE, "databases", APPLICATION_QUEUE] },
+    "listening",
+  );
 
   const databaseUrl = process.env.DATABASE_URL;
   if (databaseUrl) {

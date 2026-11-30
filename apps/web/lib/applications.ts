@@ -1,6 +1,7 @@
 import { randomBytes, randomUUID } from "node:crypto";
 import { decryptSecret, encryptSecret } from "@enerthya/core/crypto";
 import { generateDeployKey, publicKeyFromPrivate } from "@enerthya/core/deploy-key";
+import { enqueueApplicationRemoval } from "@enerthya/core/queue";
 import { toSlug } from "@enerthya/core/slug";
 import {
   type ApplicationSummary,
@@ -10,12 +11,12 @@ import {
   environmentBelongsTo,
   getDb,
   insertApplication,
-  removeApplication,
   selectApplication,
   selectApplications,
   selectDeployHook,
   setWebhookSecret,
 } from "@enerthya/db";
+import { QueueUnavailableError } from "./databases";
 
 export type ApplicationRow = ApplicationSummary;
 
@@ -81,8 +82,23 @@ export async function createApplication(
   });
 }
 
-export function deleteApplication(organizationId: string, id: string): Promise<boolean> {
-  return removeApplication(getDb(), organizationId, id);
+/**
+ * Removal is worker-owned: the row is the worker's only handle on the
+ * containers, so it stays until they are stopped and the proxy is republished.
+ * The panel only proves ownership and enqueues.
+ */
+export async function deleteApplication(organizationId: string, id: string): Promise<boolean> {
+  if (!(await applicationInOrganization(getDb(), organizationId, id))) return false;
+  const redisUrl = process.env.REDIS_URL;
+  if (!redisUrl) throw new Error("REDIS_URL is not set in the panel's environment.");
+  try {
+    await enqueueApplicationRemoval(redisUrl, id, organizationId);
+  } catch {
+    throw new QueueUnavailableError(
+      "The queue is unreachable; the application was not removed.",
+    );
+  }
+  return true;
 }
 
 /** The webhook settings for one application, after proving it belongs to the org. */

@@ -7,12 +7,18 @@ import { Queue } from "bullmq";
  */
 export const DEPLOY_QUEUE = "deployments";
 export const DATABASE_QUEUE = "databases";
+export const APPLICATION_QUEUE = "applications";
 
 export type DeployJob = { deploymentId: string; resume?: boolean };
 export type DatabaseJob =
   | { databaseId: string; action: "provision"; organizationId?: never; backupId?: never }
   | { databaseId: string; action: "remove"; organizationId: string; backupId?: never }
   | { backupId: string; action: "backup"; databaseId?: never; organizationId?: never };
+export type ApplicationJob = {
+  applicationId: string;
+  organizationId: string;
+  action: "remove";
+};
 
 export type RedisConnection = {
   host: string;
@@ -145,6 +151,37 @@ async function addDatabaseJob(redisUrl: string, jobId: string, data: DatabaseJob
       removeOnComplete: 50,
       removeOnFail: 50,
     });
+  } finally {
+    await queue.close();
+  }
+}
+
+/**
+ * Queues the removal of an application. The row stays until the worker has
+ * stopped its containers and republished the proxy, so a retried job can still
+ * find what it has to destroy. The job id pairs the action with the
+ * application, which dedupes repeated DELETE requests.
+ */
+export async function enqueueApplicationRemoval(
+  redisUrl: string,
+  applicationId: string,
+  organizationId: string,
+): Promise<void> {
+  const queue = new Queue<ApplicationJob>(APPLICATION_QUEUE, {
+    connection: redisConnection(redisUrl),
+  });
+  try {
+    await queue.add(
+      "remove",
+      { applicationId, organizationId, action: "remove" },
+      {
+        jobId: `remove-application-${applicationId}`,
+        attempts: 3,
+        backoff: { type: "exponential", delay: 5_000 },
+        removeOnComplete: 50,
+        removeOnFail: 50,
+      },
+    );
   } finally {
     await queue.close();
   }

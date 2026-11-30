@@ -1,0 +1,81 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+const select = vi.fn();
+const remove = vi.fn();
+const connect = vi.fn();
+const list = vi.fn();
+const stop = vi.fn();
+const publish = vi.fn();
+const events: string[] = [];
+
+vi.mock("@enerthya/db", () => ({
+  getDb: () => ({}),
+  selectApplication: (...args: unknown[]) => select(...args),
+  removeApplication: (...args: unknown[]) => remove(...args),
+  withApplicationLock: async (
+    _db: unknown,
+    _id: string,
+    run: () => Promise<unknown>,
+  ) => ({ locked: true, value: await run() }),
+}));
+
+vi.mock("@enerthya/core/runtime", () => ({
+  connectRuntime: () => connect(),
+  listApplicationContainers: (...args: unknown[]) => list(...args),
+  stopAndRemove: (...args: unknown[]) => {
+    events.push("stop");
+    return stop(...args);
+  },
+}));
+
+vi.mock("./proxy-server", () => ({
+  publishAllRoutes: () => {
+    events.push("publish");
+    return publish();
+  },
+}));
+
+const { runApplicationRemoval } = await import("./application-worker");
+
+describe("runApplicationRemoval", () => {
+  beforeEach(() => {
+    events.length = 0;
+    select.mockReset();
+    remove.mockReset();
+    connect.mockReset();
+    list.mockReset();
+    stop.mockReset();
+    publish.mockReset();
+    connect.mockResolvedValue({ client: {} });
+    list.mockResolvedValue([{ id: "c1" }, { id: "c2" }]);
+    stop.mockResolvedValue(undefined);
+    remove.mockImplementation(async () => {
+      events.push("delete");
+      return true;
+    });
+    publish.mockResolvedValue(undefined);
+  });
+
+  it("stops every container before deleting the row, then republishes", async () => {
+    select.mockResolvedValue({ id: "app_1" });
+    await runApplicationRemoval("app_1", "org_1");
+    expect(stop).toHaveBeenCalledTimes(2);
+    expect(events).toEqual(["stop", "stop", "delete", "publish"]);
+  });
+
+  it("still publishes when an earlier attempt already deleted the row", async () => {
+    select.mockResolvedValue(null);
+    await runApplicationRemoval("app_1", "org_1");
+    expect(connect).not.toHaveBeenCalled();
+    expect(remove).not.toHaveBeenCalled();
+    expect(events).toEqual(["publish"]);
+  });
+
+  it("keeps the row when no runtime answers, so a retry can find the containers", async () => {
+    select.mockResolvedValue({ id: "app_1" });
+    connect.mockResolvedValue(null);
+    await expect(runApplicationRemoval("app_1", "org_1")).rejects.toThrow("runtime");
+    expect(remove).not.toHaveBeenCalled();
+    expect(publish).not.toHaveBeenCalled();
+  });
+});
