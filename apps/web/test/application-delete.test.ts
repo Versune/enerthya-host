@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const inOrganization = vi.fn();
 const enqueue = vi.fn();
+const removeRow = vi.fn();
 
 vi.mock("@enerthya/db", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@enerthya/db")>();
@@ -9,6 +10,7 @@ vi.mock("@enerthya/db", async (importOriginal) => {
     ...actual,
     getDb: () => ({}),
     applicationInOrganization: (...args: unknown[]) => inOrganization(...args),
+    removeApplication: (...args: unknown[]) => removeRow(...args),
   };
 });
 
@@ -49,10 +51,12 @@ describe("deleteApplication", () => {
     await expect(deleteApplication("org_1", "app_1")).rejects.toBeInstanceOf(QueueUnavailableError);
   });
 
-  it("refuses to pretend it queued anything without REDIS_URL", async () => {
+  it("falls back to the synchronous row delete when no worker can exist", async () => {
     inOrganization.mockResolvedValue(true);
     delete process.env.REDIS_URL;
-    await expect(deleteApplication("org_1", "app_1")).rejects.toThrow("REDIS_URL");
+    removeRow.mockResolvedValue(true);
+    await expect(deleteApplication("org_1", "app_1")).resolves.toBe(true);
     expect(enqueue).not.toHaveBeenCalled();
+    expect(removeRow).toHaveBeenCalledWith({}, "org_1", "app_1");
   });
 });

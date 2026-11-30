@@ -11,6 +11,7 @@ import {
   environmentBelongsTo,
   getDb,
   insertApplication,
+  removeApplication,
   selectApplication,
   selectApplications,
   selectDeployHook,
@@ -90,7 +91,12 @@ export async function createApplication(
 export async function deleteApplication(organizationId: string, id: string): Promise<boolean> {
   if (!(await applicationInOrganization(getDb(), organizationId, id))) return false;
   const redisUrl = process.env.REDIS_URL;
-  if (!redisUrl) throw new Error("REDIS_URL is not set in the panel's environment.");
+  if (!redisUrl) {
+    // No Redis means no worker, so there is no container to tear down. Keep
+    // the pre-queue behaviour for that environment (e2e and a Redis-less dev
+    // install) instead of leaving an undeletable row.
+    return removeApplication(getDb(), organizationId, id);
+  }
   try {
     await enqueueApplicationRemoval(redisUrl, id, organizationId);
   } catch {
