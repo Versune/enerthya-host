@@ -1,4 +1,4 @@
-import { and, desc, eq, inArray, isNotNull, sql } from "drizzle-orm";
+import { and, count, desc, eq, inArray, isNotNull, sql } from "drizzle-orm";
 import type { Database } from "./client";
 import { type ChannelListener, listenToChannel } from "./listen";
 import { applications, deploymentSteps, deployments, environments, projects } from "./schema";
@@ -323,6 +323,26 @@ export async function selectInFlightDeployments(db: Database): Promise<string[]>
     .where(inArray(deployments.status, ["building", "deploying", "healthcheck"]))
     .orderBy(deployments.createdAt);
   return rows.map((row) => row.id);
+}
+
+/** Deployments that are queued or running for every application of an org. */
+export async function countInFlightDeployments(
+  db: Database,
+  organizationId: string,
+): Promise<number> {
+  const [row] = await db
+    .select({ value: count() })
+    .from(deployments)
+    .innerJoin(applications, eq(deployments.applicationId, applications.id))
+    .innerJoin(environments, eq(applications.environmentId, environments.id))
+    .innerJoin(projects, eq(environments.projectId, projects.id))
+    .where(
+      and(
+        eq(projects.organizationId, organizationId),
+        inArray(deployments.status, ["queued", "building", "deploying", "healthcheck"]),
+      ),
+    );
+  return Number(row?.value ?? 0);
 }
 
 export async function appendDeploymentLog(db: Database, id: string, line: string): Promise<void> {

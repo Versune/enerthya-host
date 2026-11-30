@@ -1,6 +1,6 @@
 import { roleAtLeast } from "@enerthya/core/roles";
 import { currentOrganization } from "@/lib/current-org";
-import { QueueUnavailableError, startDeployment } from "@/lib/deployments";
+import { DeploymentQuotaError, QueueUnavailableError, startDeployment } from "@/lib/deployments";
 
 export const dynamic = "force-dynamic";
 
@@ -16,6 +16,9 @@ export async function POST(_request: Request, { params }: { params: Promise<{ id
     const deploymentId = await startDeployment(context.organization.id, id);
     return Response.json({ id: deploymentId, status: "queued" }, { status: 202 });
   } catch (error) {
+    if (error instanceof DeploymentQuotaError) {
+      return Response.json({ error: error.message }, { status: 429 });
+    }
     if (error instanceof QueueUnavailableError) {
       return Response.json(
         { error: `The queue is unreachable, so nothing was deployed. ${error.message}` },
