@@ -1,6 +1,3 @@
-import { realpath } from "node:fs/promises";
-import { posix } from "node:path";
-
 /**
  * Host paths that must never be bind-mounted into a tenant container. The
  * worker runs as root, so a mount is exactly as powerful as root on the host:
@@ -24,16 +21,30 @@ const STATE_ROOT = "/data/enerthya";
 const STATE_APPS_ROOT = "/data/enerthya/apps";
 
 /**
+ * Collapses the spellings Linux resolves to the same path (`//etc`, `/./etc`)
+ * and refuses `..` outright. Kept free of `node:path` so the panel's client
+ * bundle can import the schema that uses it.
+ */
+function canonicalPath(source: string): string | null {
+  if (!source.startsWith("/") || source.includes("\0")) return null;
+  const parts: string[] = [];
+  for (const segment of source.split("/")) {
+    if (segment === "..") return null;
+    if (segment === "" || segment === ".") continue;
+    parts.push(segment);
+  }
+  return parts.length > 0 ? `/${parts.join("/")}` : null;
+}
+
+/**
  * The source must already be in canonical form. Rejecting anything that
- * `posix.normalize` would change closes the alias spellings Linux resolves to
- * a forbidden path: `/.`, `/./etc`, `//etc`, `/.//etc`, `//var/run/docker.sock`.
+ * canonicalisation would change closes the alias spellings Linux resolves to a
+ * forbidden path: `/.`, `/./etc`, `//etc`, `/.//etc`, `//var/run/docker.sock`.
  */
 export function normalizeMountSource(source: string): string | null {
-  if (!source.startsWith("/") || source.includes("\0")) return null;
-  const normalized = posix.normalize(source);
-  if (normalized !== source) return null;
-  if (normalized === "/") return null;
-  return normalized;
+  const canonical = canonicalPath(source);
+  if (!canonical || canonical !== source) return null;
+  return canonical;
 }
 
 /**
@@ -64,19 +75,4 @@ export function isPermittedMountSource(source: string, applicationId?: string): 
   }
 
   return true;
-}
-
-/**
- * Resolves symlinks before the final decision. A link that exists on disk is
- * checked by its target; a path that does not exist yet is checked as written.
- * Returns the resolved source, or null when it must be refused.
- */
-export async function resolvePermittedMountSource(
-  source: string,
-  applicationId?: string,
-): Promise<string | null> {
-  const resolved = await realpath(source).catch(() => source);
-  if (!isPermittedMountSource(source, applicationId)) return null;
-  if (!isPermittedMountSource(resolved, applicationId)) return null;
-  return resolved;
 }

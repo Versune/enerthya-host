@@ -61,7 +61,6 @@ describe("normalizeMountSource", () => {
     expect(normalizeMountSource("/tmp/ok")).toBe("/tmp/ok");
     expect(normalizeMountSource("relative")).toBeNull();
     expect(normalizeMountSource("/tmp/../etc")).toBeNull();
-    // posix.normalize keeps a trailing slash, so it is not an alias.
-    expect(normalizeMountSource("/tmp/")).toBe("/tmp/");
+    expect(normalizeMountSource("/tmp/")).toBeNull();
   });
 });
