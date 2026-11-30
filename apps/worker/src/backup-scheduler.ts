@@ -24,10 +24,48 @@ import {
   selectBackupsCreatedBefore,
   selectNewestSuccessfulBackupId,
   selectScheduledDatabases,
+  selectStaleBackups,
+  updateBackup,
 } from "@enerthya/db";
 import { logger } from "./log";
 
 const SWEEP_INTERVAL_MS = 5 * 60_000;
+const SCHEDULED_GRACE_MS = 10 * 60_000;
+const RUNNING_GRACE_MS = 30 * 60_000;
+
+/**
+ * Rescues backups whose worker died: a scheduled row older than the grace
+ * window is enqueued again (the job id makes this idempotent), and a running
+ * row that never finished is marked failed so the next scheduled backup is
+ * not blocked by a row stuck in progress forever.
+ */
+export async function recoverInterruptedBackups(
+  redisUrl: string,
+  now = new Date(),
+): Promise<{ requeued: number; failed: number }> {
+  const db = getDb();
+  const scheduled = await selectStaleBackups(
+    db,
+    "scheduled",
+    new Date(now.getTime() - SCHEDULED_GRACE_MS),
+  );
+  for (const backup of scheduled) await enqueueBackupJob(redisUrl, backup.id);
+
+  const running = await selectStaleBackups(
+    db,
+    "running",
+    new Date(now.getTime() - RUNNING_GRACE_MS),
+  );
+  for (const backup of running) {
+    await updateBackup(db, backup.id, {
+      status: "failed",
+      finishedAt: now,
+      error: "Interrupted before the backup finished.",
+    });
+  }
+
+  return { requeued: scheduled.length, failed: running.length };
+}
 
 /**
  * Enqueues one backup for every scheduled database whose interval has elapsed.
@@ -111,6 +149,10 @@ export function startBackupScheduler(redisUrl: string, intervalMs = SWEEP_INTERV
     if (running) return;
     running = true;
     try {
+      const recovered = await recoverInterruptedBackups(redisUrl);
+      if (recovered.requeued > 0 || recovered.failed > 0) {
+        logger.info(recovered, "interrupted backups recovered");
+      }
       const created = await enqueueDueBackups(redisUrl);
       if (created.length > 0) logger.info({ count: created.length }, "backups enqueued");
       const removed = await applyRetention();
