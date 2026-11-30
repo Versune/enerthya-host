@@ -1,4 +1,5 @@
 import { applicationInOrganization, getDb, listenToChannel } from "@enerthya/db";
+import { acquireListenerSlot } from "@/lib/listener-cap";
 import { requireAdmin } from "@/lib/require-admin";
 
 export const dynamic = "force-dynamic";
@@ -26,6 +27,11 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
 
   const url = process.env.DATABASE_URL;
   if (!url) return Response.json({ error: "DATABASE_URL is not set" }, { status: 503 });
+
+  const release = acquireListenerSlot();
+  if (!release) {
+    return Response.json({ error: "Too many open streams." }, { status: 503 });
+  }
 
   const encoder = new TextEncoder();
   const stream = new ReadableStream<Uint8Array>({
@@ -57,6 +63,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
         closed = true;
         clearInterval(heartbeat);
         await listener.close();
+        release();
         try {
           controller.close();
         } catch {

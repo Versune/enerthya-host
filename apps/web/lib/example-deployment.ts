@@ -13,6 +13,7 @@ import {
   reserveExampleDeployment,
   selectExampleDeployment,
 } from "@enerthya/db";
+import { acquireListenerSlot } from "@/lib/listener-cap";
 
 export function readExampleDeployment(organizationId: string) {
   return selectExampleDeployment(getDb(), organizationId);
@@ -24,6 +25,8 @@ export async function askExampleWorker(
 ): Promise<ExampleReply | null> {
   const databaseUrl = process.env.DATABASE_URL;
   if (!databaseUrl) return null;
+  const release = acquireListenerSlot();
+  if (!release) return null;
   const request: ExampleRequest = { id: randomUUID(), organizationId, deploymentId };
 
   return new Promise((resolve) => {
@@ -43,6 +46,7 @@ export async function askExampleWorker(
       settled = true;
       clearTimeout(timer);
       void listener.close();
+      release?.();
       resolve(reply);
     }
 
