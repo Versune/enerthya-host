@@ -23,14 +23,18 @@ import {
   applicationHasDomains,
   type Database,
   type DeploymentTarget,
+  finishDeploymentAttempt,
   getDb,
+  heartbeatDeploymentAttempt,
   recordStep,
+  selectDeploymentStatus,
   selectDeploymentTarget,
   selectDomainRoutes,
   selectEncryptedEnvVars,
   selectSteps,
   setDeploymentRuntime,
   setDeploymentSource,
+  startDeploymentAttempt,
   transitionDeployment,
   withAdvisoryLock,
   withApplicationLock,
@@ -118,7 +122,10 @@ export async function runDeployment(
   const lock = await withApplicationLock(
     db,
     target.applicationId,
-    () => executeDeployment(db, deploymentId, resume, target, log),
+    () =>
+      trackDeploymentAttempt(db, deploymentId, () =>
+        executeDeployment(db, deploymentId, resume, target, log),
+      ),
     {
       waitMs: 5 * 60_000,
       onAcquired: () => log("Application lock held."),
@@ -128,6 +135,39 @@ export async function runDeployment(
     // The row belongs to the run that holds the lock; touching it here would
     // fight that run. Leave it alone and say so.
     await log("Another deployment of this application is still running.");
+  }
+}
+
+/**
+ * Wraps the run in an attempt row and a heartbeat. The reconciler only fails a
+ * deployment whose latest attempt stopped beating, so a live worker that is
+ * still building is never declared dead.
+ */
+async function trackDeploymentAttempt(
+  db: Database,
+  deploymentId: string,
+  run: () => Promise<void>,
+): Promise<void> {
+  const attempt = await startDeploymentAttempt(db, deploymentId);
+  const timer = setInterval(() => {
+    void heartbeatDeploymentAttempt(db, attempt.id).catch(() => undefined);
+  }, 30_000);
+  timer.unref();
+
+  let failed = false;
+  try {
+    await run();
+  } catch (error) {
+    failed = true;
+    throw error;
+  } finally {
+    clearInterval(timer);
+    const status = await selectDeploymentStatus(db, deploymentId).catch(() => null);
+    await finishDeploymentAttempt(
+      db,
+      attempt.id,
+      failed || status === "failed" ? "failed" : status === "running" ? "success" : "abandoned",
+    ).catch(() => undefined);
   }
 }
 

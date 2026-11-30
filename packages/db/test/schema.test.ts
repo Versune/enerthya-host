@@ -9,6 +9,7 @@ const EXPECTED_TABLES = [
   "backup",
   "database",
   "deployment",
+  "deployment_attempt",
   "deployment_step",
   "domain",
   "environment",

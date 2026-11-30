@@ -196,6 +196,31 @@ export const deploymentSteps = pgTable(
   (table) => [uniqueIndex("deployment_step_key_idx").on(table.deploymentId, table.name)],
 );
 
+/**
+ * One row per execution attempt of a deployment. The heartbeat lets the
+ * reconciler tell a live worker from one that died mid-build; without it a
+ * resumed deployment could run twice or a dead one could stay claimed forever.
+ */
+export const deploymentAttempts = pgTable(
+  "deployment_attempt",
+  {
+    id: text("id").primaryKey(),
+    deploymentId: text("deployment_id")
+      .notNull()
+      .references(() => deployments.id, { onDelete: "cascade" }),
+    attempt: integer("attempt").notNull(),
+    startedAt: timestamp("started_at", { withTimezone: true }).notNull().defaultNow(),
+    heartbeatAt: timestamp("heartbeat_at", { withTimezone: true }).notNull().defaultNow(),
+    finishedAt: timestamp("finished_at", { withTimezone: true }),
+    /** success, failed or lost; null while the attempt is running. */
+    outcome: text("outcome"),
+  },
+  (table) => [
+    uniqueIndex("deployment_attempt_key_idx").on(table.deploymentId, table.attempt),
+    index("deployment_attempt_heartbeat_idx").on(table.heartbeatAt),
+  ],
+);
+
 export const domains = pgTable(
   "domain",
   {

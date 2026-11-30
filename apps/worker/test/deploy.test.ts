@@ -76,6 +76,10 @@ vi.mock("@enerthya/db", () => ({
     locked: true as const,
     value: await run(),
   }),
+  startDeploymentAttempt: async () => ({ id: "attempt-1", attempt: 1 }),
+  heartbeatDeploymentAttempt: async () => undefined,
+  finishDeploymentAttempt: async () => undefined,
+  selectDeploymentStatus: async () => "running",
 }));
 
 vi.mock("../src/notify", () => ({ notifyFailure: async () => undefined }));
