@@ -39,6 +39,9 @@ type Running = {
 export function startTerminalServer(databaseUrl: string): ChannelListener {
   const db = getDb();
   const sessions = new Map<string, Running>();
+  // A start reserves a slot before it awaits the runtime; without this, every
+  // concurrent start sees the same `sessions.size` and all are admitted.
+  let reserving = 0;
 
   const stop = (sessionId: string, reason: string) => {
     const running = sessions.get(sessionId);
@@ -50,7 +53,7 @@ export function startTerminalServer(databaseUrl: string): ChannelListener {
   };
 
   const start = async (message: StartMessage) => {
-    if (sessions.size >= MAX_SESSIONS) {
+    if (sessions.size + reserving >= MAX_SESSIONS) {
       await notifyChannel(
         db,
         "terminal_output",
@@ -63,8 +66,10 @@ export function startTerminalServer(databaseUrl: string): ChannelListener {
       return;
     }
 
+    reserving += 1;
     const runtime = await connectRuntime().catch(() => null);
     if (!runtime) {
+      reserving -= 1;
       await notifyChannel(
         db,
         "terminal_output",
@@ -98,8 +103,10 @@ export function startTerminalServer(databaseUrl: string): ChannelListener {
       const timer = setTimeout(() => stop(message.sessionId, "lifetime exceeded"), MAX_LIFETIME_MS);
       timer.unref();
       sessions.set(message.sessionId, { session, timer, applicationId: message.applicationId });
+      reserving -= 1;
       logger.info({ sessionId: message.sessionId }, "terminal opened");
     } catch (error) {
+      reserving -= 1;
       await notifyChannel(
         db,
         "terminal_output",

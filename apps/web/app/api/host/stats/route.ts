@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { getDb, listenToChannel, notifyChannel } from "@enerthya/db";
 import { currentOrganization } from "@/lib/current-org";
+import { acquireListenerSlot } from "@/lib/listener-cap";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -15,6 +16,10 @@ export async function GET() {
 
   const url = process.env.DATABASE_URL;
   if (!url) return Response.json({ error: "DATABASE_URL is not set" }, { status: 503 });
+  const release = acquireListenerSlot();
+  if (!release) {
+    return Response.json({ error: "Too many open streams." }, { status: 503 });
+  }
 
   const db = getDb();
   const requestId = randomUUID();
@@ -36,6 +41,7 @@ export async function GET() {
   });
 
   if (!sample) return Response.json({ error: "The worker did not answer." }, { status: 504 });
+  release();
   if (typeof sample.error === "string")
     return Response.json({ error: sample.error }, { status: 503 });
   return Response.json(sample);

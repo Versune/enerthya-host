@@ -6,6 +6,7 @@ import {
   selectRunningContainer,
 } from "@enerthya/db";
 import { currentOrganization } from "@/lib/current-org";
+import { acquireListenerSlot } from "@/lib/listener-cap";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -31,6 +32,11 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
   const url = process.env.DATABASE_URL;
   if (!url) return Response.json({ error: "DATABASE_URL is not set" }, { status: 503 });
 
+  const release = acquireListenerSlot();
+  if (!release) {
+    return Response.json({ error: "Too many open streams." }, { status: 503 });
+  }
+
   const sample = await new Promise<Record<string, unknown> | null>((resolve) => {
     const listener = listenToChannel(url, "container_stats", (payload) => {
       try {
@@ -49,6 +55,7 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
     }, 5_000);
   });
 
+  release();
   if (!sample) return Response.json({ error: "The worker did not answer." }, { status: 504 });
   if (typeof sample.error === "string") {
     return Response.json({ error: sample.error }, { status: 503 });
