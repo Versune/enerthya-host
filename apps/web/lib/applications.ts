@@ -7,6 +7,7 @@ import {
   type ApplicationSummary,
   applicationInOrganization,
   applicationSlugTaken,
+  countApplications,
   type DeployHook,
   environmentBelongsTo,
   getDb,
@@ -18,6 +19,7 @@ import {
   setWebhookSecret,
 } from "@enerthya/db";
 import { QueueUnavailableError } from "./databases";
+import { MAX_APPLICATIONS_PER_ORGANIZATION, QuotaExceededError } from "./quota";
 
 export type ApplicationRow = ApplicationSummary;
 
@@ -60,6 +62,11 @@ export async function createApplication(
   const db = getDb();
   if (!(await environmentBelongsTo(db, organizationId, input.environmentId))) {
     throw new Error("That environment is not part of this organization");
+  }
+  if ((await countApplications(db, organizationId)) >= MAX_APPLICATIONS_PER_ORGANIZATION) {
+    throw new QuotaExceededError(
+      `This organization already has ${MAX_APPLICATIONS_PER_ORGANIZATION} applications.`,
+    );
   }
 
   return insertApplication(db, {

@@ -3,6 +3,7 @@ import { decryptSecret, encryptSecret } from "@enerthya/core/crypto";
 import { enqueueBackupJob, enqueueDatabaseJob } from "@enerthya/core/queue";
 import {
   type BackupSummary,
+  countDatabases,
   environmentInOrganization,
   findManagedDatabase,
   getDb,
@@ -15,6 +16,7 @@ import {
   selectManagedDatabases,
   setBackupSchedule,
 } from "@enerthya/db";
+import { MAX_DATABASES_PER_ORGANIZATION, QuotaExceededError } from "./quota";
 
 export type DatabaseRow = ManagedDatabaseSummary;
 
@@ -64,6 +66,11 @@ export async function createManagedDatabase(
   const db = getDb();
   if (!(await environmentInOrganization(db, organizationId, input.environmentId))) {
     throw new Error("Environment not found");
+  }
+  if ((await countDatabases(db, organizationId)) >= MAX_DATABASES_PER_ORGANIZATION) {
+    throw new QuotaExceededError(
+      `This organization already has ${MAX_DATABASES_PER_ORGANIZATION} managed databases.`,
+    );
   }
 
   const id = randomUUID();
