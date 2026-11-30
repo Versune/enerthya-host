@@ -1,7 +1,15 @@
-import { and, count, desc, eq, inArray, isNotNull, sql } from "drizzle-orm";
+import { randomUUID } from "node:crypto";
+import { and, count, desc, eq, inArray, isNotNull, isNull, lt, max, sql } from "drizzle-orm";
 import type { Database } from "./client";
 import { type ChannelListener, listenToChannel } from "./listen";
-import { applications, deploymentSteps, deployments, environments, projects } from "./schema";
+import {
+  applications,
+  deploymentAttempts,
+  deploymentSteps,
+  deployments,
+  environments,
+  projects,
+} from "./schema";
 
 export type DeploymentStatus = (typeof deployments.$inferSelect)["status"];
 
@@ -459,4 +467,96 @@ export function listenToContainerLog(
       // Anything that is not one of our messages is ignored.
     }
   });
+}
+
+export type AttemptOutcome = "success" | "failed" | "lost" | "abandoned";
+
+/**
+ * Opens an attempt and closes any previous one left open. A resumed deployment
+ * must not leave two live attempts behind, or the reconciler would judge the
+ * deployment by the older heartbeat.
+ */
+export async function startDeploymentAttempt(
+  db: Database,
+  deploymentId: string,
+): Promise<{ id: string; attempt: number }> {
+  await db
+    .update(deploymentAttempts)
+    .set({ finishedAt: new Date(), outcome: "abandoned" })
+    .where(
+      and(eq(deploymentAttempts.deploymentId, deploymentId), isNull(deploymentAttempts.finishedAt)),
+    );
+  const [row] = await db
+    .select({ value: max(deploymentAttempts.attempt) })
+    .from(deploymentAttempts)
+    .where(eq(deploymentAttempts.deploymentId, deploymentId));
+  const attempt = Number(row?.value ?? 0) + 1;
+  const id = randomUUID();
+  await db.insert(deploymentAttempts).values({ id, deploymentId, attempt });
+  return { id, attempt };
+}
+
+export async function heartbeatDeploymentAttempt(
+  db: Database,
+  attemptId: string,
+  at = new Date(),
+): Promise<void> {
+  await db
+    .update(deploymentAttempts)
+    .set({ heartbeatAt: at })
+    .where(eq(deploymentAttempts.id, attemptId));
+}
+
+export async function finishDeploymentAttempt(
+  db: Database,
+  attemptId: string,
+  outcome: AttemptOutcome,
+): Promise<void> {
+  await db
+    .update(deploymentAttempts)
+    .set({ finishedAt: new Date(), outcome })
+    .where(and(eq(deploymentAttempts.id, attemptId), isNull(deploymentAttempts.finishedAt)));
+}
+
+export async function selectDeploymentStatus(
+  db: Database,
+  deploymentId: string,
+): Promise<DeploymentStatus | null> {
+  const [row] = await db
+    .select({ status: deployments.status })
+    .from(deployments)
+    .where(eq(deployments.id, deploymentId))
+    .limit(1);
+  return row?.status ?? null;
+}
+
+/** In-flight deployments whose open attempt stopped sending heartbeats. */
+export async function selectStaleDeployments(
+  db: Database,
+  heartbeatBefore: Date,
+): Promise<string[]> {
+  const rows = await db
+    .selectDistinct({ deploymentId: deploymentAttempts.deploymentId })
+    .from(deploymentAttempts)
+    .innerJoin(deployments, eq(deploymentAttempts.deploymentId, deployments.id))
+    .where(
+      and(
+        isNull(deploymentAttempts.finishedAt),
+        lt(deploymentAttempts.heartbeatAt, heartbeatBefore),
+        inArray(deployments.status, ["building", "deploying", "healthcheck"]),
+      ),
+    );
+  return rows.map((row) => row.deploymentId);
+}
+
+export async function markDeploymentAttemptsLost(
+  db: Database,
+  deploymentId: string,
+): Promise<void> {
+  await db
+    .update(deploymentAttempts)
+    .set({ finishedAt: new Date(), outcome: "lost" })
+    .where(
+      and(eq(deploymentAttempts.deploymentId, deploymentId), isNull(deploymentAttempts.finishedAt)),
+    );
 }

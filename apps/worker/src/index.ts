@@ -17,7 +17,13 @@ import {
   PROJECT_QUEUE,
   redisConnection,
 } from "@enerthya/core/queue";
-import { getDb, selectInFlightDeployments } from "@enerthya/db";
+import {
+  getDb,
+  markDeploymentAttemptsLost,
+  selectInFlightDeployments,
+  selectStaleDeployments,
+  transitionDeployment,
+} from "@enerthya/db";
 import { Worker } from "bullmq";
 import { startApplicationWorker } from "./application-worker";
 import { sweepVerificationContainers } from "./backup";
@@ -46,9 +52,33 @@ export const WORKER_NAME = "enerthya-worker";
  * unfinished step instead of cloning again.
  */
 async function reconcileInterruptedDeployments(redisUrl: string): Promise<void> {
+  const db = getDb();
+  let lost: string[] = [];
+  try {
+    lost = await selectStaleDeployments(db, new Date(Date.now() - 2 * 60_000));
+  } catch (error) {
+    logger.error({ err: error }, "could not look for deployments without a heartbeat");
+  }
+  for (const deploymentId of lost) {
+    const failed = await transitionDeployment(
+      db,
+      deploymentId,
+      ["building", "deploying", "healthcheck"],
+      "failed",
+      {
+        error: "The worker running this deployment stopped responding.",
+        finishedAt: new Date(),
+      },
+    ).catch(() => false);
+    if (failed) {
+      await markDeploymentAttemptsLost(db, deploymentId);
+      logger.warn({ deploymentId }, "deployment lost its worker; marked failed");
+    }
+  }
+
   let stranded: string[];
   try {
-    stranded = await selectInFlightDeployments(getDb());
+    stranded = await selectInFlightDeployments(db);
   } catch (error) {
     logger.error({ err: error }, "could not look for interrupted deployments");
     return;
