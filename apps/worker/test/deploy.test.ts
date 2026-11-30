@@ -78,10 +78,10 @@ vi.mock("@enerthya/db", () => ({
   }),
 }));
 
-vi.mock("./notify", () => ({ notifyFailure: async () => undefined }));
-vi.mock("./naming", () => ({ imageTagFor: (slug: string, id: string) => `${slug}:${id}` }));
+vi.mock("../src/notify", () => ({ notifyFailure: async () => undefined }));
+vi.mock("../src/naming", () => ({ imageTagFor: (slug: string, id: string) => `${slug}:${id}` }));
 
-const { runDeployment } = await import("./deploy");
+const { runDeployment } = await import("../src/deploy");
 
 describe("runDeployment — the swap", () => {
   beforeEach(() => {

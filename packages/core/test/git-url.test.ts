@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isAcceptableRepositoryUrl } from "./git-url";
+import { isAcceptableRepositoryUrl } from "../src/git-url";
 
 describe("isAcceptableRepositoryUrl", () => {
   it("accepts a plain https repository", () => {

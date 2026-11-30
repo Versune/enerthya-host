@@ -52,14 +52,14 @@ vi.mock("node:fs/promises", () => ({
   },
 }));
 
-vi.mock("./proxy-server", () => ({
+vi.mock("../src/proxy-server", () => ({
   publishAllRoutes: () => {
     events.push("publish");
     return publish();
   },
 }));
 
-const { runOrganizationTeardown } = await import("./organization-worker");
+const { runOrganizationTeardown } = await import("../src/organization-worker");
 
 describe("runOrganizationTeardown", () => {
   beforeEach(() => {

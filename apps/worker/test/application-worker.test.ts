@@ -27,14 +27,14 @@ vi.mock("@enerthya/core/runtime", () => ({
   },
 }));
 
-vi.mock("./proxy-server", () => ({
+vi.mock("../src/proxy-server", () => ({
   publishAllRoutes: () => {
     events.push("publish");
     return publish();
   },
 }));
 
-const { runApplicationRemoval } = await import("./application-worker");
+const { runApplicationRemoval } = await import("../src/application-worker");
 
 describe("runApplicationRemoval", () => {
   beforeEach(() => {

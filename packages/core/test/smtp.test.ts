@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { smtpConfigFromEnv } from "./smtp";
+import { smtpConfigFromEnv } from "../src/smtp";
 
 const base = {
   ENERTHYA_SMTP_HOST: "smtp.example.com",

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { imageTagFor } from "./naming";
+import { imageTagFor } from "../src/naming";
 
 describe("imageTagFor", () => {
   it("names the image after the application and the deployment", () => {

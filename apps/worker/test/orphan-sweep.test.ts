@@ -28,7 +28,7 @@ vi.mock("@enerthya/core/runtime", () => ({
   removeVolume: (...args: unknown[]) => removeVolume(...args),
 }));
 
-const { sweepOrphanResources } = await import("./orphan-sweep");
+const { sweepOrphanResources } = await import("../src/orphan-sweep");
 
 const NOW = Date.parse("2026-11-30T12:00:00Z");
 const old = new Date(NOW - 3_600_000).toISOString();

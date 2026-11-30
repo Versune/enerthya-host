@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isValidHostname, isValidPort } from "./hostname";
+import { isValidHostname, isValidPort } from "../src/hostname";
 
 describe("isValidHostname", () => {
   it("accepts ordinary hostnames", () => {

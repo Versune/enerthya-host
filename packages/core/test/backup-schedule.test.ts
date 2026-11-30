@@ -4,7 +4,7 @@ import {
   nextBackupAt,
   retentionCutoff,
   selectExpiredBackups,
-} from "./backup-schedule";
+} from "../src/backup-schedule";
 
 const now = new Date("2026-11-21T12:00:00Z");
 const hoursAgo = (h: number) => new Date(now.getTime() - h * 3_600_000);

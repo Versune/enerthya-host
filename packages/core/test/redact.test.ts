@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { redactCredentials } from "./redact";
+import { redactCredentials } from "../src/redact";
 
 describe("redactCredentials", () => {
   it("removes a token from an https URL", () => {

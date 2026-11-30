@@ -1,7 +1,13 @@
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
 import { describe, expect, it } from "vitest";
-import { containerName, describeRuntime, isHealthy, portBindings, waitForHealthy } from "./runtime";
+import {
+  containerName,
+  describeRuntime,
+  isHealthy,
+  portBindings,
+  waitForHealthy,
+} from "../src/runtime";
 
 describe("describeRuntime", () => {
   it("names a Unix socket and tells Podman from Docker", () => {

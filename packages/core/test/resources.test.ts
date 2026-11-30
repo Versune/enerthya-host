@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { logConfig, resourceHostConfig } from "./runtime";
+import { logConfig, resourceHostConfig } from "../src/runtime";
 
 describe("resourceHostConfig", () => {
   it("converts MiB to bytes and disables swap at the same ceiling", () => {

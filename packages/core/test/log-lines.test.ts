@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { createLineWriter } from "./runtime";
+import { createLineWriter } from "../src/runtime";
 
 function collect() {
   const lines: string[] = [];
