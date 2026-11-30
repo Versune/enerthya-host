@@ -1,15 +1,14 @@
-import { countUsers, getDb, hasPendingInvitation } from "@enerthya/db";
+import { countUsers, getDb } from "@enerthya/db";
 
 /**
  * Who may create an account on this install.
  *
- * The first account claims the machine — there is nobody to invite anyone yet.
- * After that, registration is closed: the only door is an invitation for the
- * exact address. A public panel with an open sign-up lets any visitor create an
- * organization on someone else's hardware.
+ * Only the first account: it claims the machine. There is no invitation flow
+ * yet, and an address matching a pending invitation is not proof that the
+ * person holds the link, so it must not open registration on its own.
  */
-export function registrationAllowed(userCount: number, invited: boolean): boolean {
-  return userCount === 0 || invited;
+export function registrationAllowed(userCount: number): boolean {
+  return userCount === 0;
 }
 
 export type SignUpGate = {
@@ -19,14 +18,12 @@ export type SignUpGate = {
   claim: boolean;
 };
 
-export async function signUpGate(email?: string): Promise<SignUpGate> {
-  const db = getDb();
-  const userCount = await countUsers(db);
-  const claim = userCount === 0;
-  const invited = userCount > 0 && email ? await hasPendingInvitation(db, email) : false;
-  return { allowed: registrationAllowed(userCount, invited), claim };
+export async function signUpGate(): Promise<SignUpGate> {
+  const userCount = await countUsers(getDb());
+  const allowed = registrationAllowed(userCount);
+  return { allowed, claim: allowed };
 }
 
-export async function signUpOpenFor(email?: string): Promise<boolean> {
-  return (await signUpGate(email)).allowed;
+export async function signUpOpenFor(): Promise<boolean> {
+  return (await signUpGate()).allowed;
 }

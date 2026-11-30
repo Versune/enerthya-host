@@ -21,9 +21,9 @@ export default async function SignUpPage() {
     return (
       <AuthScreen
         title="Registration is closed."
-        lede="This install already has its account. A new one is created by invitation: an owner of the organization adds your address in Members, and the link that arrives is the way in."
+        lede="This install already has its account. There is no invitation flow in this version, so registration stays closed."
         ledgerTitle="Why this door is shut"
-        ledgerFoot="Invitations only"
+        ledgerFoot="Registration closed"
         facts={[
           {
             term: "The first account",
@@ -31,9 +31,8 @@ export default async function SignUpPage() {
               "Creating the first account claims the machine. After that, anyone who could sign up would create an organization on this hardware.",
           },
           {
-            term: "Invited?",
-            detail:
-              "Open the invitation link you received; it carries the address the account must use.",
+            term: "Invitations",
+            detail: "Member invitations are not implemented in this version yet.",
           },
           {
             term: "No invitation",
@@ -54,7 +53,7 @@ export default async function SignUpPage() {
       title="Create the first account."
       lede="The account and its organization are written to this install's database. Nothing leaves the machine to create them."
       ledgerTitle="What setup will not ask for"
-      ledgerFoot="First run only · team invitations arrive with the members screen"
+      ledgerFoot="First run only"
       facts={[
         {
           term: "No email step",
