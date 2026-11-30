@@ -1,4 +1,4 @@
-import { and, desc, eq } from "drizzle-orm";
+import { and, desc, eq, inArray } from "drizzle-orm";
 import type { Database } from "./client";
 import { databases, environments, projects } from "./schema";
 
@@ -100,6 +100,29 @@ export type ManagedDatabaseJobRow = {
   volumeName: string;
   credentialsEncrypted: string;
 };
+
+/** Which of these managed-database ids still have a row. */
+export async function selectExistingDatabaseIds(db: Database, ids: string[]): Promise<Set<string>> {
+  if (ids.length === 0) return new Set();
+  const rows = await db
+    .select({ id: databases.id })
+    .from(databases)
+    .where(inArray(databases.id, ids));
+  return new Set(rows.map((row) => row.id));
+}
+
+/** Which of these volume names are still referenced by a managed database. */
+export async function selectDatabaseVolumeNames(
+  db: Database,
+  names: string[],
+): Promise<Set<string>> {
+  if (names.length === 0) return new Set();
+  const rows = await db
+    .select({ volumeName: databases.volumeName })
+    .from(databases)
+    .where(inArray(databases.volumeName, names));
+  return new Set(rows.map((row) => row.volumeName));
+}
 
 export async function selectManagedDatabaseForWorker(
   db: Database,

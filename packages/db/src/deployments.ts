@@ -345,6 +345,15 @@ export async function countInFlightDeployments(
   return Number(row?.value ?? 0);
 }
 
+/** Applications whose deployment is still in flight. */
+export async function selectInFlightApplicationIds(db: Database): Promise<Set<string>> {
+  const rows = await db
+    .selectDistinct({ applicationId: deployments.applicationId })
+    .from(deployments)
+    .where(inArray(deployments.status, ["building", "deploying", "healthcheck"]));
+  return new Set(rows.map((row) => row.applicationId));
+}
+
 export async function appendDeploymentLog(db: Database, id: string, line: string): Promise<void> {
   const stamp = new Date().toISOString().slice(11, 19);
   await db.execute(sql`

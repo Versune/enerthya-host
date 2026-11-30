@@ -28,6 +28,7 @@ import { startExampleServer } from "./example-server";
 import { startHostStatsServer } from "./host-stats-server";
 import { logger } from "./log";
 import { startLogServer } from "./log-server";
+import { startOrphanSweep } from "./orphan-sweep";
 import { startProjectWorker } from "./project-worker";
 import { startProxyServer } from "./proxy-server";
 import { startStatsServer } from "./stats-server";
@@ -101,6 +102,7 @@ if (redisUrl) {
     // A backup killed mid-run leaves its verification server behind, holding
     // a customer dump. Clear those before this process starts new backups.
     void sweepVerificationContainers();
+    startOrphanSweep();
     startBackupScheduler(redisUrl);
     logger.info({ intervalMs: 300_000 }, "backup scheduler running");
     startEmailServer(databaseUrl);
