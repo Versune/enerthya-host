@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { redisConnection } from "./queue";
+import { redisConnection } from "../src/queue";
 
 describe("redisConnection", () => {
   it("reads host and port, defaulting to 6379", () => {

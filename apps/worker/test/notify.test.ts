@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatNotice } from "./notify";
+import { formatNotice } from "../src/notify";
 
 describe("formatNotice", () => {
   it("names the application, the reason and the deployment", () => {

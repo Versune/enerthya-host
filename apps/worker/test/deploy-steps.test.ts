@@ -5,7 +5,7 @@ import {
   nextStep,
   type StepRecord,
   wasInterrupted,
-} from "./deploy-steps";
+} from "../src/deploy-steps";
 
 const done = (...names: string[]): StepRecord[] =>
   names.map((name) => ({ name, status: "done" as const }));

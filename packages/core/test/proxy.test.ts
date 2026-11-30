@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { caddyConfig } from "./proxy";
+import { caddyConfig } from "../src/proxy";
 
 describe("caddyConfig", () => {
   it("proxies each host to the port it was published on", () => {

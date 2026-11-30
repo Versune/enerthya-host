@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { generateDeployKey, publicKeyFromPrivate } from "./deploy-key";
+import { generateDeployKey, publicKeyFromPrivate } from "../src/deploy-key";
 
 describe("deploy keys", () => {
   it("generates an OpenSSH private key and its public half", () => {

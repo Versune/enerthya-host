@@ -2,7 +2,7 @@ import { rm } from "node:fs/promises";
 import { deleteObject, type S3Config, s3ConfigFromEnv } from "@enerthya/core";
 import { deleteBackupRecord, getDb, selectBackupsCreatedBefore } from "@enerthya/db";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { applyRetention } from "./backup-scheduler";
+import { applyRetention } from "../src/backup-scheduler";
 
 vi.mock("node:fs/promises", () => ({ rm: vi.fn() }));
 vi.mock("@enerthya/core", async (importOriginal) => ({
@@ -17,7 +17,7 @@ vi.mock("@enerthya/db", () => ({
   selectNewestSuccessfulBackupId: vi.fn(async () => "newest"),
   selectScheduledDatabases: vi.fn(async () => [{ id: "db-1", retentionDays: 7 }]),
 }));
-vi.mock("./log", () => ({ logger: { warn: vi.fn() } }));
+vi.mock("../src/log", () => ({ logger: { warn: vi.fn() } }));
 
 const NOW = new Date("2026-05-01T00:00:00Z");
 const EXPIRED = new Date("2026-04-01T00:00:00Z");

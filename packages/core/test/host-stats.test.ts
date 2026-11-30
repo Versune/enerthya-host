@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { readHostStats } from "./host-stats";
+import { readHostStats } from "../src/host-stats";
 
 const base = {
   load: { currentLoad: 12.34, avgLoad: 1.5 },

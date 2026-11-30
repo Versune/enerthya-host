@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { readStats } from "./stats";
+import { readStats } from "../src/stats";
 
 describe("readStats", () => {
   it("turns cumulative counters into a percentage across the online CPUs", () => {

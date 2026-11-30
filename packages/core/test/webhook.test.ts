@@ -1,6 +1,6 @@
 import { createHmac } from "node:crypto";
 import { describe, expect, it } from "vitest";
-import { verifyGithubSignature } from "./webhook";
+import { verifyGithubSignature } from "../src/webhook";
 
 const SECRET = "0123456789abcdef";
 const BODY = '{"ref":"refs/heads/main","after":"deadbeef"}';

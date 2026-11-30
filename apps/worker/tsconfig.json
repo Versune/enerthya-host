@@ -1,6 +1,6 @@
 {
   "extends": "../../packages/config/tsconfig/node.json",
-  "include": ["src/**/*.ts", "src/**/*.tsx"],
+  "include": ["src/**/*.ts", "src/**/*.tsx", "test/**/*.ts"],
   "compilerOptions": {
     "jsx": "react-jsx"
   }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { s3ConfigFromEnv, signDeleteObject, signPutObject } from "./s3";
+import { s3ConfigFromEnv, signDeleteObject, signPutObject } from "../src/s3";
 
 const config = {
   endpoint: "https://s3.example.com",

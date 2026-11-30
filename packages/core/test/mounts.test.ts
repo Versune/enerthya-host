@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isPermittedMountSource, normalizeMountSource } from "./mounts";
+import { isPermittedMountSource, normalizeMountSource } from "../src/mounts";
 
 describe("isPermittedMountSource", () => {
   it("accepts an application's own state directory", () => {
