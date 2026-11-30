@@ -1,5 +1,6 @@
 "use client";
 
+import { Lock, LogIn, Mail } from "lucide-react";
 import { useEffect, useId, useState } from "react";
 import { authClient } from "@/lib/auth-client";
 import { firstIssue, signInSchema } from "@/lib/validation/auth";
@@ -53,6 +54,7 @@ export function SignInForm() {
     >
       <div className="field">
         <label className="field__label" htmlFor={ids.email}>
+          <Mail size={13} strokeWidth={1.75} aria-hidden />
           Email
         </label>
         <input
@@ -70,6 +72,7 @@ export function SignInForm() {
 
       <div className="field">
         <label className="field__label" htmlFor={ids.password}>
+          <Lock size={13} strokeWidth={1.75} aria-hidden />
           Password
         </label>
         <input
@@ -85,6 +88,7 @@ export function SignInForm() {
 
       <div className="form__actions">
         <button className="btn" type="submit" disabled={submitting}>
+          <LogIn size={16} strokeWidth={1.75} aria-hidden />
           {submitting ? "Signing in…" : "Sign in"}
         </button>
         <a className="link" href="/sign-up">

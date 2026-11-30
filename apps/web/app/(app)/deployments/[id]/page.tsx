@@ -1,5 +1,5 @@
 import { Button } from "@enerthya/ui/button";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, Rocket } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
@@ -48,7 +48,11 @@ export default async function DeploymentDetailsPage({
         </Button>
       </div>
 
-      <PageHeader label="Deployment details" title={attempt.applicationName}>
+      <PageHeader
+        label="Deployment details"
+        title={attempt.applicationName}
+        icon={<Rocket size={22} strokeWidth={1.75} aria-hidden />}
+      >
         {attempt.projectName} · {attempt.environmentSlug}
       </PageHeader>
 

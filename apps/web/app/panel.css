@@ -591,3 +591,44 @@ a { color: inherit; }
     columns: 1;
   }
 }
+
+/* ---- icons ----------------------------------------------------------------- */
+
+.page__title {
+  display: flex;
+  align-items: center;
+  gap: var(--s-3);
+}
+
+.page__icon {
+  display: inline-flex;
+  color: var(--ink-60);
+}
+
+.btn {
+  gap: var(--s-2);
+}
+
+.btn svg,
+.overview__button svg {
+  flex: none;
+}
+
+.empty svg,
+.deployment-history__empty svg {
+  display: block;
+  margin-bottom: var(--s-3);
+  color: var(--ink-60);
+}
+
+/* Icon-led labels stay on one line. */
+.field__label {
+  display: flex;
+  align-items: center;
+  gap: var(--s-1);
+}
+
+.field__label svg {
+  flex: none;
+  opacity: 0.75;
+}

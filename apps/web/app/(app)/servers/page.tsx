@@ -1,4 +1,5 @@
 import { roleAtLeast } from "@enerthya/core/roles";
+import { Plus, Server } from "lucide-react";
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { ServerActions } from "@/components/servers/ServerActions";
@@ -34,6 +35,7 @@ export default async function ServersPage() {
       <PageHeader
         label="Servers"
         title={servers.length === 1 ? "1 server." : `${servers.length} servers.`}
+        icon={<Server size={22} strokeWidth={1.75} aria-hidden />}
       >
         A server is a machine this install can reach over SSH. The local host is always first; add
         remote machines with a key, then test the connection before anything is deployed there.
@@ -76,7 +78,10 @@ export default async function ServersPage() {
 
       {canWrite ? (
         <details className="add-server">
-          <summary className="btn btn--quiet">Add a server</summary>
+          <summary className="btn btn--quiet">
+            <Plus size={16} strokeWidth={1.75} aria-hidden />
+            Add a server
+          </summary>
           <ServerForm />
         </details>
       ) : null}

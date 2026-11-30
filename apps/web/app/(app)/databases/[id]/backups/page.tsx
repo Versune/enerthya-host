@@ -1,3 +1,4 @@
+import { ArrowLeft, HardDriveDownload } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
@@ -52,16 +53,24 @@ export default async function BackupHistoryPage({
 
   return (
     <>
-      <PageHeader label="Backup history" title={history.database.name}>
+      <PageHeader
+        label="Backup history"
+        title={history.database.name}
+        icon={<HardDriveDownload size={22} strokeWidth={1.75} aria-hidden />}
+      >
         Each verified backup was restored in an isolated Postgres instance.
       </PageHeader>
 
       <p className="page__back">
-        <Link href="/databases">← All databases</Link>
+        <Link href="/databases">
+          <ArrowLeft size={14} strokeWidth={1.75} aria-hidden />
+          All databases
+        </Link>
       </p>
 
       {history.backups.length === 0 ? (
         <div className="empty">
+          <HardDriveDownload size={28} strokeWidth={1.5} aria-hidden />
           <strong className="label">No backups yet</strong>
           <p>Backups will appear here when they are queued.</p>
         </div>
