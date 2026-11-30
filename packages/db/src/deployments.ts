@@ -530,6 +530,16 @@ export async function selectDeploymentStatus(
   return row?.status ?? null;
 }
 
+/** Deployments still waiting for a worker after the caller's deadline. */
+export async function selectQueuedDeploymentsBefore(db: Database, before: Date): Promise<string[]> {
+  const rows = await db
+    .select({ id: deployments.id })
+    .from(deployments)
+    .where(and(eq(deployments.status, "queued"), lt(deployments.createdAt, before)))
+    .limit(100);
+  return rows.map((row) => row.id);
+}
+
 /** In-flight deployments whose open attempt stopped sending heartbeats. */
 export async function selectStaleDeployments(
   db: Database,
