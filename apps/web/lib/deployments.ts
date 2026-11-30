@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { enqueueDeployment } from "@enerthya/core/queue";
 import {
   applicationInOrganization,
+  countInFlightDeployments,
   type Database,
   type DeploymentDetails,
   type DeploymentFilters,
@@ -14,6 +15,7 @@ import {
   selectRollbackCandidate,
   selectRollbackCandidates,
   transitionDeployment,
+  withAdvisoryLock,
 } from "@enerthya/db";
 
 export type DeploymentRow = DeploymentSummary;
@@ -23,6 +25,39 @@ export class QueueUnavailableError extends Error {}
 
 /** Nothing has run for this application, so there is nothing to go back to. */
 export class RollbackUnavailableError extends Error {}
+
+/** The organization already has a deployment in flight. */
+export class DeploymentQuotaError extends Error {}
+
+const MAX_IN_FLIGHT_DEPLOYMENTS = 1;
+
+/**
+ * One deployment at a time per organization, checked under an advisory lock so
+ * two concurrent requests cannot both pass. The shared worker has two slots;
+ * without this, one tenant can occupy both and stall every other organization.
+ */
+async function withDeploymentAdmission<T>(
+  db: Database,
+  organizationId: string,
+  run: () => Promise<T>,
+): Promise<T> {
+  const result = await withAdvisoryLock(
+    db,
+    `deploy-admission:${organizationId}`,
+    async () => {
+      const inFlight = await countInFlightDeployments(db, organizationId);
+      if (inFlight >= MAX_IN_FLIGHT_DEPLOYMENTS) return { admitted: false as const };
+      return { admitted: true as const, value: await run() };
+    },
+    { waitMs: 10_000 },
+  );
+  if (!result.locked || !result.value.admitted) {
+    throw new DeploymentQuotaError(
+      "This organization already has a deployment in flight. Wait for it to finish.",
+    );
+  }
+  return result.value.value;
+}
 
 export function listDeployments(
   organizationId: string,
@@ -83,7 +118,9 @@ export async function startDeployment(
   if (!(await applicationInOrganization(db, organizationId, applicationId))) {
     throw new Error("Application not found");
   }
-  return recordAndEnqueue(db, { id: randomUUID(), applicationId });
+  return withDeploymentAdmission(db, organizationId, () =>
+    recordAndEnqueue(db, { id: randomUUID(), applicationId }),
+  );
 }
 
 /**
@@ -106,10 +143,12 @@ export async function startRollback(
     );
   }
 
-  return recordAndEnqueue(db, {
-    id: randomUUID(),
-    applicationId,
-    imageTag: candidate.imageTag,
-    rollbackOfId: candidate.deploymentId,
-  });
+  return withDeploymentAdmission(db, organizationId, () =>
+    recordAndEnqueue(db, {
+      id: randomUUID(),
+      applicationId,
+      imageTag: candidate.imageTag,
+      rollbackOfId: candidate.deploymentId,
+    }),
+  );
 }
