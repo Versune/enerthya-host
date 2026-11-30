@@ -9,6 +9,7 @@ export const DEPLOY_QUEUE = "deployments";
 export const DATABASE_QUEUE = "databases";
 export const APPLICATION_QUEUE = "applications";
 export const PROJECT_QUEUE = "projects";
+export const ORGANIZATION_QUEUE = "organizations";
 
 export type DeployJob = { deploymentId: string; resume?: boolean };
 export type DatabaseJob =
@@ -22,6 +23,10 @@ export type ApplicationJob = {
 };
 export type ProjectJob = {
   projectId: string;
+  organizationId: string;
+  action: "remove";
+};
+export type OrganizationJob = {
   organizationId: string;
   action: "remove";
 };
@@ -157,6 +162,34 @@ async function addDatabaseJob(redisUrl: string, jobId: string, data: DatabaseJob
       removeOnComplete: 50,
       removeOnFail: 50,
     });
+  } finally {
+    await queue.close();
+  }
+}
+
+/**
+ * Queues the teardown of an organization from the manifest captured before
+ * better-auth deleted its rows.
+ */
+export async function enqueueOrganizationTeardown(
+  redisUrl: string,
+  organizationId: string,
+): Promise<void> {
+  const queue = new Queue<OrganizationJob>(ORGANIZATION_QUEUE, {
+    connection: redisConnection(redisUrl),
+  });
+  try {
+    await queue.add(
+      "remove",
+      { organizationId, action: "remove" },
+      {
+        jobId: `org-teardown-${organizationId}`,
+        attempts: 3,
+        backoff: { type: "exponential", delay: 5_000 },
+        removeOnComplete: 50,
+        removeOnFail: 50,
+      },
+    );
   } finally {
     await queue.close();
   }
