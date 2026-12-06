@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.12.41](https://github.com/Versune/enerthya-host/compare/v0.12.40...v0.12.41) (2026-12-06)
+
+
+### Features
+
+* **templates:** add curated service templates and launch package ([#193](https://github.com/Versune/enerthya-host/issues/193)) ([77f8e00](https://github.com/Versune/enerthya-host/commit/77f8e00b92bdb89407fde86d4b52b674064131de))
+
+
+### Bug Fixes
+
+* **deps:** pin minimatch past the compile-time advisory ([#194](https://github.com/Versune/enerthya-host/issues/194)) ([188a833](https://github.com/Versune/enerthya-host/commit/188a833bc650c701f28374bd68796a2b7d2ace22))
+
 ## [0.12.40](https://github.com/Versune/enerthya-host/compare/v0.12.39...v0.12.40) (2026-11-30)
 
 
