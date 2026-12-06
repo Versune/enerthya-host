@@ -66,4 +66,10 @@ export {
   type SshTarget,
 } from "./ssh";
 export { type ContainerStats, type ContainerStatsPayload, readStats } from "./stats";
+export {
+  findServiceTemplate,
+  SERVICE_TEMPLATES,
+  type ServiceTemplate,
+  type TemplateVariable,
+} from "./templates";
 export { verifyGithubSignature } from "./webhook";
