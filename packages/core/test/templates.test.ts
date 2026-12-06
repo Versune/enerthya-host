@@ -9,7 +9,13 @@ describe("the service-template catalog", () => {
 
   it("pins an explicit image tag and never relies on latest", () => {
     for (const template of SERVICE_TEMPLATES) {
-      expect(template.image).toMatch(/^[^\s:]+(\/[^\s:]+)*:[^\s:]+$/);
+      const tagAt = template.image.lastIndexOf(":");
+      const pathAt = template.image.lastIndexOf("/");
+      // A registry port also uses a colon; only a colon after the last path
+      // segment is the tag.
+      expect(tagAt).toBeGreaterThan(pathAt);
+      expect(template.image.slice(tagAt + 1)).not.toBe("");
+      expect(template.image).not.toContain(" ");
       expect(template.image.endsWith(":latest")).toBe(false);
     }
   });
