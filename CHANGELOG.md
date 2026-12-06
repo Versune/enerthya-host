@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.12.42](https://github.com/Versune/enerthya-host/compare/v0.12.41...v0.12.42) (2026-12-06)
+
+
+### Bug Fixes
+
+* **backup:** pluralize the restored-table note ([#198](https://github.com/Versune/enerthya-host/issues/198)) ([36ab524](https://github.com/Versune/enerthya-host/commit/36ab5245a1f47d488b1feb5c61835444f7aa6bff))
+
 ## [0.12.41](https://github.com/Versune/enerthya-host/compare/v0.12.40...v0.12.41) (2026-12-06)
 
 
