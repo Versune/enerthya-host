@@ -1,11 +1,19 @@
 # Enerthya Host
 
-![Your servers. Your deploys. — an open-source, self-hosted PaaS](docs/hero.png)
+![Enerthya Host — prove your backups restore](docs/hero.png)
 
-An open-source, self-hosted panel for deploying applications and running PostgreSQL on a host you
-control. Deploy a Docker image or build a Git repository's Dockerfile. The worker checks that a
-web application is healthy before moving domain traffic, and verifies each managed Postgres
-backup by restoring it in an isolated database.
+**The self-hosted PaaS that proves your PostgreSQL backups restore.**
+
+One machine, your applications, verified recovery. Deploy a Docker image or build a Git
+repository's Dockerfile: the worker waits for the container's HTTP check before it moves domain
+traffic, and a managed Postgres backup only earns `verified` after it has been restored into an
+isolated database and the table count compared.
+
+[![CI](https://github.com/Versune/enerthya-host/actions/workflows/ci.yml/badge.svg)](https://github.com/Versune/enerthya-host/actions/workflows/ci.yml)
+[![Latest release](https://img.shields.io/github/v/release/Versune/enerthya-host?label=release)](https://github.com/Versune/enerthya-host/releases/latest)
+[![License](https://img.shields.io/badge/license-Apache--2.0-blue)](LICENSE)
+
+[Quick start](#quick-start) · [How verification works](#how-verification-works) · [Installation guide](docs/install.md)
 
 ## Quick start
 
@@ -30,6 +38,17 @@ See the [installation guide](docs/install.md) for panel-only setup and upgrades,
 [releases page](https://github.com/Versune/enerthya-host/releases) for available versions. If your
 first install stalls, [open an issue](https://github.com/Versune/enerthya-host/issues/new) with the
 version, platform, step and a relevant log excerpt with credentials removed.
+
+## How verification works
+
+A backup row starts as `scheduled`. The worker runs `pg_dump`, uploads the dump when an
+S3-compatible bucket is configured, then restores it into an isolated Postgres instance. The
+backup becomes `verified` only when that restore succeeds and the public-schema table count
+matches; otherwise it stays failed and records the reason. Each database has its own schedule and
+retention window, and the panel shows the recorded history rather than a synthesized verdict.
+
+The same rule applies to deploys: a container is moved into service only after its health check
+answers 2xx. A release that fails leaves the previous container running.
 
 ## Architecture
 
@@ -134,6 +153,9 @@ procedure.
   from the live window; failure notifications over Discord, a generic webhook and email, the last
   rendered and sent by the worker so the relay credentials never reach the panel; members, roles
   and invitations.
+- Also works: a service-template catalog — NGINX, Uptime Kuma, Grafana and n8n — where creating a
+  template stores an image application, encrypts the variables it needs and queues the first
+  deployment.
 - Deploys run on the install's runtime. SSH server entries support connectivity and runtime probes.
   The worker resumes interrupted steps from database checkpoints.
 - Next capabilities are tracked in the roadmap, including Compose workloads, recovery from the

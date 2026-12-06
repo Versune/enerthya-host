@@ -667,6 +667,23 @@
   margin-bottom: var(--s-6);
 }
 
+/* ---- templates ------------------------------------------------------------ */
+
+.project__detail {
+  grid-column: 1 / -1;
+  min-width: 0;
+}
+
+.template-description {
+  color: var(--ink-80);
+  font-size: 0.875rem;
+}
+
+.template-caveat {
+  color: var(--ink-60);
+  font-size: 0.8125rem;
+}
+
 .project-form {
   max-width: 46rem;
   margin-top: var(--s-6);
