@@ -120,7 +120,9 @@ showing a disabled control.
     output over SSE; the shell runs as a TTY exec in the worker, carried over Postgres channels)
 12. ~~One-click databases with scheduled backups to S3/R2/MinIO~~ (done: provisioned Postgres,
     verified backups, a schedule and retention window per database)
-13. Metrics per container and per server; notifications (Discord, email, webhook); templates.
+13. ~~Metrics per container and per server; notifications (Discord, email, webhook); templates~~
+    (done: live metrics, three notification transports, and a template catalog that creates an
+    image application, stores its variables encrypted and queues its first deployment)
 14. Invitations and member management screens; zero-downtime handover and resumable deployments.
 
 Each stage ships working. A placeholder is not a stage.

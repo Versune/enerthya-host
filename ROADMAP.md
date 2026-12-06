@@ -18,6 +18,7 @@ See the [latest published release](https://github.com/Versune/enerthya-host/rele
 | Servers | local-first registry, AES-256-GCM SSH keys, runtime probe, host-key pinning |
 | Projects | projects with production/staging environments; writes gated by owner/admin |
 | Applications | repository or image attached to an environment, with build type, port and healthcheck path; unique slug per environment |
+| Templates | a curated catalog — NGINX, Uptime Kuma, Grafana and n8n — that creates an image application, stores its variables encrypted and queues the first deployment |
 | Backups | `pg_dump`, a restore into a throwaway server before it counts, and upload to an S3-compatible bucket when configured |
 | Managed Postgres | one-click database with its own volume and a generated password, provisioned by the worker |
 | Metrics | CPU and memory per running container, sampled on demand by the worker |
@@ -48,7 +49,7 @@ See the [latest published release](https://github.com/Versune/enerthya-host/rele
 ## Later
 
 - Remote-host execution and metrics, with an explicit runtime boundary for every host.
-- Historical metrics and service templates.
+- Historical metrics.
 - Published container images, so installing pulls an image that CI has tested.
 
 ## Not planned
