@@ -1,3 +1,4 @@
+export { describeRestoredTables } from "./backup-note";
 export {
   type BackupSchedule,
   isBackupDue,
