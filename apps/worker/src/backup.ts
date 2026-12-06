@@ -1,6 +1,7 @@
 import { createHash, randomBytes } from "node:crypto";
 import { mkdir, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
+import { describeRestoredTables } from "@enerthya/core/backup-note";
 import { decryptSecret } from "@enerthya/core/crypto";
 import {
   connectRuntime,
@@ -198,7 +199,7 @@ export async function runBackup(backupId: string): Promise<void> {
       sizeBytes: dump.output.length,
       verifiedAt: new Date(),
       finishedAt: new Date(),
-      error: `sha256 ${checksum}; ${restoredTables} tables restored`,
+      error: `sha256 ${checksum}; ${describeRestoredTables(restoredTables)}`,
     });
   } catch (error) {
     // A dump that could not be restored is not a backup; do not keep it.
