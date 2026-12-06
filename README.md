@@ -171,6 +171,9 @@ arrays, never through a shell string. Every input is validated with zod on both 
 form. The panel binds loopback by default, sends nothing to a third party, and refuses
 cross-origin state-changing requests.
 
+To report a vulnerability privately, read [SECURITY.md](SECURITY.md). To run the project locally
+and contribute, read [CONTRIBUTING.md](CONTRIBUTING.md).
+
 ## Licence
 
 Apache-2.0. Developed under Versune.
