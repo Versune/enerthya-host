@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { useMagnetic } from "@/lib/use-magnetic";
+import { MagneticButton } from "@/components/motion-primitives/magnetic-button";
 
 export function ApplicationActions({
   id,
@@ -13,7 +13,6 @@ export function ApplicationActions({
   canRollback: boolean;
 }) {
   const router = useRouter();
-  const magnetic = useMagnetic<HTMLButtonElement>();
   const [pending, setPending] = useState<"deploy" | "rollback" | "remove" | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -37,22 +36,23 @@ export function ApplicationActions({
 
   return (
     <div className="project__actions">
-      <button
-        ref={magnetic}
-        className="btn btn--quiet magnetic"
-        type="button"
-        disabled={pending !== null}
-        onClick={() => {
-          setPending("deploy");
-          void post(
-            `/api/applications/${id}/deploy`,
-            "POST",
-            "Queued. The worker picks it up next.",
-          );
-        }}
-      >
-        {pending === "deploy" ? "Queueing…" : "Deploy"}
-      </button>
+      <MagneticButton>
+        <button
+          className="btn btn--quiet"
+          type="button"
+          disabled={pending !== null}
+          onClick={() => {
+            setPending("deploy");
+            void post(
+              `/api/applications/${id}/deploy`,
+              "POST",
+              "Queued. The worker picks it up next.",
+            );
+          }}
+        >
+          {pending === "deploy" ? "Queueing…" : "Deploy"}
+        </button>
+      </MagneticButton>
       {canRollback ? (
         <button
           className="btn btn--quiet"

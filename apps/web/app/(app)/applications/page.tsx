@@ -5,6 +5,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { ApplicationActions } from "@/components/applications/ApplicationActions";
 import { ApplicationForm } from "@/components/applications/ApplicationForm";
+import { Reveal } from "@/components/motion/Reveal";
 import { PageHeader } from "@/components/shell/PageHeader";
 import { listApplications } from "@/lib/applications";
 import { currentOrganization } from "@/lib/current-org";
@@ -60,32 +61,34 @@ export default async function ApplicationsPage() {
           </p>
         </div>
       ) : (
-        <ul className="projects">
-          {applications.map((application) => (
-            <li className="project" key={application.id}>
-              <div className="project__id">
-                <Link className="project__name" href={`/applications/${application.id}`}>
-                  {application.name}
-                </Link>
-                <span className="project__slug">
-                  {application.sourceType === "git"
-                    ? `${application.gitUrl} · ${application.gitBranch}`
-                    : application.dockerImage}
-                </span>
-                <span className="project__description">
-                  {application.projectName} · {application.environmentSlug} ·{" "}
-                  {application.buildType} · :{application.port}
-                </span>
-              </div>
-              {canWrite ? (
-                <ApplicationActions
-                  id={application.id}
-                  canRollback={rollbackable.has(application.id)}
-                />
-              ) : null}
-            </li>
-          ))}
-        </ul>
+        <Reveal>
+          <ul className="projects">
+            {applications.map((application) => (
+              <li className="project" key={application.id}>
+                <div className="project__id">
+                  <Link className="project__name" href={`/applications/${application.id}`}>
+                    {application.name}
+                  </Link>
+                  <span className="project__slug">
+                    {application.sourceType === "git"
+                      ? `${application.gitUrl} · ${application.gitBranch}`
+                      : application.dockerImage}
+                  </span>
+                  <span className="project__description">
+                    {application.projectName} · {application.environmentSlug} ·{" "}
+                    {application.buildType} · :{application.port}
+                  </span>
+                </div>
+                {canWrite ? (
+                  <ApplicationActions
+                    id={application.id}
+                    canRollback={rollbackable.has(application.id)}
+                  />
+                ) : null}
+              </li>
+            ))}
+          </ul>
+        </Reveal>
       )}
 
       {canWrite && environments.length > 0 ? (

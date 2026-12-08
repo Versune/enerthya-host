@@ -7,6 +7,7 @@ import { BackupActions } from "@/components/databases/BackupActions";
 import { DatabaseActions } from "@/components/databases/DatabaseActions";
 import { DatabaseForm } from "@/components/databases/DatabaseForm";
 import { ScheduleForm } from "@/components/databases/ScheduleForm";
+import { Reveal } from "@/components/motion/Reveal";
 import { PageHeader } from "@/components/shell/PageHeader";
 import { currentOrganization } from "@/lib/current-org";
 import { connectionString, listLatestBackups, listManagedDatabases } from "@/lib/databases";
@@ -68,68 +69,70 @@ export default async function DatabasesPage() {
           </p>
         </div>
       ) : (
-        <ul className="projects">
-          {databases.map((database) => {
-            const url = connections.get(database.id);
-            const backup = latestBackup.get(database.id);
-            return (
-              <li className="project" key={database.id}>
-                <div className="project__id">
-                  <span className="project__name">{database.name}</span>
-                  <span className="project__description">
-                    {database.engine} {database.version} · {database.projectName} ·{" "}
-                    {database.environmentSlug}
-                  </span>
-                  {url ? <code className="deployment__meta">{url}</code> : null}
-                  {backup ? (
-                    <span className="deployment__meta backup-history__note">
-                      last backup: {backup.status}
-                      {backup.verifiedAt ? " · verified" : ""}
-                      {backup.status === "failed" && backup.error ? ` · ${backup.error}` : ""}
+        <Reveal>
+          <ul className="projects">
+            {databases.map((database) => {
+              const url = connections.get(database.id);
+              const backup = latestBackup.get(database.id);
+              return (
+                <li className="project" key={database.id}>
+                  <div className="project__id">
+                    <span className="project__name">{database.name}</span>
+                    <span className="project__description">
+                      {database.engine} {database.version} · {database.projectName} ·{" "}
+                      {database.environmentSlug}
                     </span>
-                  ) : null}
-                </div>
-                <span
-                  className={`env-chip${database.status === "failed" ? " env-chip--failed" : ""}`}
-                >
-                  {database.status}
-                </span>
-                <div className="project__actions">
-                  <Link
-                    className="btn btn--quiet"
-                    href={`/databases/${database.id}/backups`}
-                    aria-label={`Backup history for ${database.name}`}
+                    {url ? <code className="deployment__meta">{url}</code> : null}
+                    {backup ? (
+                      <span className="deployment__meta backup-history__note">
+                        last backup: {backup.status}
+                        {backup.verifiedAt ? " · verified" : ""}
+                        {backup.status === "failed" && backup.error ? ` · ${backup.error}` : ""}
+                      </span>
+                    ) : null}
+                  </div>
+                  <span
+                    className={`env-chip${database.status === "failed" ? " env-chip--failed" : ""}`}
                   >
-                    Backup history
-                  </Link>
+                    {database.status}
+                  </span>
+                  <div className="project__actions">
+                    <Link
+                      className="btn btn--quiet"
+                      href={`/databases/${database.id}/backups`}
+                      aria-label={`Backup history for ${database.name}`}
+                    >
+                      Backup history
+                    </Link>
+                    {canWrite ? (
+                      <>
+                        <BackupActions databaseId={database.id} />
+                        <DatabaseActions id={database.id} />
+                      </>
+                    ) : null}
+                  </div>
                   {canWrite ? (
-                    <>
-                      <BackupActions databaseId={database.id} />
-                      <DatabaseActions id={database.id} />
-                    </>
+                    <details className="add-project project__schedule">
+                      <summary className="btn btn--quiet">
+                        <CalendarClock size={16} strokeWidth={1.75} aria-hidden />
+                        Backup schedule
+                        {database.backupIntervalHours
+                          ? ` · every ${database.backupIntervalHours}h`
+                          : " · off"}
+                      </summary>
+                      <ScheduleForm
+                        databaseId={database.id}
+                        intervalHours={database.backupIntervalHours}
+                        retentionDays={database.backupRetentionDays}
+                        lastBackupAt={database.lastBackupAt?.toISOString().slice(0, 16) ?? null}
+                      />
+                    </details>
                   ) : null}
-                </div>
-                {canWrite ? (
-                  <details className="add-project project__schedule">
-                    <summary className="btn btn--quiet">
-                      <CalendarClock size={16} strokeWidth={1.75} aria-hidden />
-                      Backup schedule
-                      {database.backupIntervalHours
-                        ? ` · every ${database.backupIntervalHours}h`
-                        : " · off"}
-                    </summary>
-                    <ScheduleForm
-                      databaseId={database.id}
-                      intervalHours={database.backupIntervalHours}
-                      retentionDays={database.backupRetentionDays}
-                      lastBackupAt={database.lastBackupAt?.toISOString().slice(0, 16) ?? null}
-                    />
-                  </details>
-                ) : null}
-              </li>
-            );
-          })}
-        </ul>
+                </li>
+              );
+            })}
+          </ul>
+        </Reveal>
       )}
 
       {canWrite && environments.length > 0 ? (

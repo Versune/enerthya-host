@@ -96,16 +96,17 @@
 }
 
 .topbar {
-  position: relative;
-  z-index: var(--z-header);
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: var(--s-4);
   min-height: 4rem;
   padding-inline: var(--gutter);
-  border-bottom: 1px solid var(--ink);
-  background: var(--paper);
+}
+
+/* A native hash jump must clear the sticky topbar too. */
+.page [id] {
+  scroll-margin-top: 5rem;
 }
 
 .topbar__org {
@@ -417,17 +418,6 @@
 .btn--quiet:hover {
   border-color: var(--ink);
   background: var(--paper-2);
-}
-
-.magnetic {
-  will-change: transform;
-  transition: transform 140ms ease-out;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .magnetic {
-    transition: none;
-  }
 }
 
 .add-server {

@@ -4,7 +4,7 @@ import type { ServiceTemplate } from "@enerthya/core/templates";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useId, useState } from "react";
-import { useMagnetic } from "@/lib/use-magnetic";
+import { MagneticButton } from "@/components/motion-primitives/magnetic-button";
 import { firstIssue } from "@/lib/validation/auth";
 import { templateApplicationSchema } from "@/lib/validation/template";
 
@@ -18,7 +18,6 @@ export function TemplateForm({
   environments: EnvironmentOption[];
 }) {
   const router = useRouter();
-  const magnetic = useMagnetic<HTMLButtonElement>();
   const ids = { name: useId(), environment: useId() };
   const [name, setName] = useState(template.name);
   const [environmentId, setEnvironmentId] = useState(environments[0]?.id ?? "");
@@ -140,14 +139,11 @@ export function TemplateForm({
       })}
 
       <div className="form__actions">
-        <button
-          ref={magnetic}
-          className="btn magnetic"
-          type="submit"
-          disabled={submitting || createdId !== null}
-        >
-          {submitting ? "Creating…" : "Create and deploy"}
-        </button>
+        <MagneticButton>
+          <button className="btn" type="submit" disabled={submitting || createdId !== null}>
+            {submitting ? "Creating…" : "Create and deploy"}
+          </button>
+        </MagneticButton>
       </div>
 
       {error ? (
