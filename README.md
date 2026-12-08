@@ -102,6 +102,7 @@ Nothing is published by hand, and `./install.sh --version vX.Y.Z` pins an older 
 | `DATABASE_URL` | Postgres connection string |
 | `REDIS_URL` | Redis connection string (BullMQ) |
 | `BETTER_AUTH_SECRET` | Session signing secret |
+| `BETTER_AUTH_SECURE_COOKIES` | Force Secure session cookies when TLS terminates in front of an HTTP base URL. Defaults to on for an `https://` base URL. |
 | `ENCRYPTION_KEY` | 32-byte key for AES-256-GCM encryption of secrets at rest |
 | `PORT` | Panel port (default `8420` in a source install) |
 | `HOSTNAME` | Bind address; keep it loopback unless TLS terminates in front |
