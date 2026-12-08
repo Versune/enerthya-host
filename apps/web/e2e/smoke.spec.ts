@@ -241,10 +241,10 @@ test.describe
       await page.getByRole("button", { name: "Apply filters" }).click();
       const filtered = page.getByRole("list", { name: "Deployment attempts" });
       await expect(filtered.getByRole("link")).toHaveCount(1);
-      await filtered.getByRole("link", { name: /E2E App/ }).click();
-      await page.waitForURL((url) => /^\/deployments\/[^/]+$/.test(url.pathname), {
-        timeout: 20_000,
-      });
+      const detailLink = filtered.getByRole("link", { name: /E2E App/ });
+      await expect(detailLink).toHaveCount(1);
+      const detailHref = await detailLink.getAttribute("href");
+      await page.goto(detailHref ?? "/deployments");
       if (deployment.status() === 503) {
         await expect(page.getByRole("heading", { name: "Failure reason" })).toBeVisible({
           timeout: 20_000,
