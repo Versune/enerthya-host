@@ -96,21 +96,23 @@
 }
 
 .topbar {
-  position: relative;
-  z-index: var(--z-header);
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: var(--s-4);
   min-height: 4rem;
-  padding-inline: var(--gutter);
-  border-bottom: 1px solid var(--ink);
-  background: var(--paper);
+}
+
+/* Content padding lives inside the glass surface, not on the sticky header. */
+
+/* A native hash jump must clear the sticky topbar too. */
+.page [id] {
+  scroll-margin-top: 5rem;
 }
 
 .topbar__org {
   overflow: hidden;
-  color: var(--ink-60);
+  color: var(--ink);
   font-family: var(--font-display);
   font-size: var(--text-xs);
   font-weight: 500;

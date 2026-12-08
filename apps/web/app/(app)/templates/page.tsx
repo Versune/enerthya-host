@@ -3,6 +3,8 @@ import { SERVICE_TEMPLATES } from "@enerthya/core/templates";
 import { LayoutTemplate, Plus, ShieldCheck } from "lucide-react";
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
+import { MotionCard } from "@/components/motion/MotionCard";
+import { Reveal } from "@/components/motion/Reveal";
 import { PageHeader } from "@/components/shell/PageHeader";
 import { TemplateForm } from "@/components/templates/TemplateForm";
 import { currentOrganization } from "@/lib/current-org";
@@ -51,40 +53,46 @@ export default async function TemplatesPage() {
         </div>
       ) : null}
 
-      <ul className="projects">
-        {SERVICE_TEMPLATES.map((template) => (
-          <li className="project" key={template.id}>
-            <div className="project__id">
-              <span className="project__name">{template.name}</span>
-              <span className="project__slug">
-                {template.image} · port {template.port} · {template.healthcheckPath}
-              </span>
-              <span className="template-description">{template.description}</span>
-              {template.caveat ? <span className="template-caveat">{template.caveat}</span> : null}
-              <a
-                className="project__slug"
-                href={template.docsUrl}
-                target="_blank"
-                rel="noreferrer noopener"
-              >
-                Documentation ↗
-              </a>
-            </div>
+      <Reveal>
+        <ul className="projects">
+          {SERVICE_TEMPLATES.map((template) => (
+            <li key={template.id}>
+              <MotionCard className="project">
+                <div className="project__id">
+                  <span className="project__name">{template.name}</span>
+                  <span className="project__slug">
+                    {template.image} · port {template.port} · {template.healthcheckPath}
+                  </span>
+                  <span className="template-description">{template.description}</span>
+                  {template.caveat ? (
+                    <span className="template-caveat">{template.caveat}</span>
+                  ) : null}
+                  <a
+                    className="project__slug"
+                    href={template.docsUrl}
+                    target="_blank"
+                    rel="noreferrer noopener"
+                  >
+                    Documentation ↗
+                  </a>
+                </div>
 
-            <span className="deployment__meta">{template.summary}</span>
+                <span className="deployment__meta">{template.summary}</span>
 
-            {canWrite && environments.length > 0 ? (
-              <details className="project__detail add-project">
-                <summary className="btn btn--quiet">
-                  <Plus size={16} strokeWidth={1.75} aria-hidden />
-                  Create and deploy
-                </summary>
-                <TemplateForm template={template} environments={environments} />
-              </details>
-            ) : null}
-          </li>
-        ))}
-      </ul>
+                {canWrite && environments.length > 0 ? (
+                  <details className="project__detail add-project">
+                    <summary className="btn btn--quiet">
+                      <Plus size={16} strokeWidth={1.75} aria-hidden />
+                      Create and deploy
+                    </summary>
+                    <TemplateForm template={template} environments={environments} />
+                  </details>
+                ) : null}
+              </MotionCard>
+            </li>
+          ))}
+        </ul>
+      </Reveal>
 
       {canWrite ? (
         <p className="ledger__foot">

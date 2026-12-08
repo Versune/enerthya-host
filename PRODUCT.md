@@ -67,7 +67,8 @@ attempt, and the backup record to describe the dump and its verification.
 - The name is Enerthya Host, developed under Versune. Copy is English.
 - The existing visual system is binding: white and near-black, Archivo for display and UI, IBM
   Plex Mono for labels, commands and data, hairline rules, sharp 2px corners, no shadows, no
-  gradients, no glass.
+  gradients, no glass. Two exceptions: a colourless card spotlight and a frosted sticky topbar;
+  both are pointer enhancements and fall back to a plain surface for touch or reduced motion.
 - Mint is a semantic colour, not a brand wash: it may only mark a verified equality (`A = A`), a
   passing checksum or a confirmed verification row. It is never a button, heading or background.
 - Honesty is part of the brand: no invented metrics, no fabricated output, no disabled control

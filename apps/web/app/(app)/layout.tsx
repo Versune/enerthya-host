@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import "../shell.css";
 import { CommandPalette } from "@/components/shell/CommandPalette";
 import { Sidebar } from "@/components/shell/Sidebar";
+import { SmoothScroll } from "@/components/shell/SmoothScroll";
 import { Topbar } from "@/components/shell/Topbar";
 import { getAuth } from "@/lib/auth";
 import { requireSession } from "@/lib/require-session";
@@ -18,19 +19,21 @@ export default async function DashboardLayout({ children }: { children: ReactNod
 
   return (
     <Providers>
-      <div className="shell">
-        <Sidebar />
-        <div className="shell__main">
-          <Topbar
-            organization={active?.name ?? "No organization"}
-            user={{ name: session.user.name ?? session.user.email, email: session.user.email }}
-          />
-          <main className="page" id="main">
-            {children}
-          </main>
+      <SmoothScroll>
+        <div className="shell">
+          <Sidebar />
+          <div className="shell__main">
+            <Topbar
+              organization={active?.name ?? "No organization"}
+              user={{ name: session.user.name ?? session.user.email, email: session.user.email }}
+            />
+            <main className="page" id="main">
+              {children}
+            </main>
+          </div>
+          <CommandPalette />
         </div>
-        <CommandPalette />
-      </div>
+      </SmoothScroll>
     </Providers>
   );
 }

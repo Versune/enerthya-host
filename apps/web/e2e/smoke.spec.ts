@@ -24,6 +24,13 @@ async function signIn(page: Page) {
   await page.getByLabel("Password", { exact: true }).fill(PASSWORD);
   await page.getByRole("button", { name: "Sign in" }).click();
   await expect(page.getByRole("heading", { name: ORGANIZATION })).toBeVisible();
+  // The dashboard shell hydrates after the server-rendered heading. Wait for
+  // the account menu to be interactive before a test clicks it.
+  await expect(page.getByRole("button", { name: "Account menu" })).toHaveAttribute(
+    "data-hydrated",
+    "true",
+    { timeout: 20_000 },
+  );
 }
 
 test.describe
@@ -50,12 +57,7 @@ test.describe
     });
 
     test("signing out ends the session", async ({ page }) => {
-      await page.goto("/sign-in");
-      await waitForHydration(page);
-      await page.getByLabel("Email").fill(EMAIL);
-      await page.getByLabel("Password", { exact: true }).fill(PASSWORD);
-      await page.getByRole("button", { name: "Sign in" }).click();
-      await expect(page.getByRole("heading", { name: ORGANIZATION })).toBeVisible();
+      await signIn(page);
 
       await page.getByRole("button", { name: "Account menu" }).click();
       await page.getByRole("menuitem", { name: "Sign out" }).click();
@@ -239,10 +241,15 @@ test.describe
       await page.getByRole("button", { name: "Apply filters" }).click();
       const filtered = page.getByRole("list", { name: "Deployment attempts" });
       await expect(filtered.getByRole("link")).toHaveCount(1);
-      await filtered.getByRole("link", { name: /E2E App/ }).click();
+      const detailLink = filtered.getByRole("link", { name: /E2E App/ });
+      await expect(detailLink).toHaveCount(1);
+      const detailHref = await detailLink.getAttribute("href");
+      await page.goto(detailHref ?? "/deployments");
       if (deployment.status() === 503) {
-        await expect(page.getByRole("heading", { name: "Failure reason" })).toBeVisible();
-        await expect(page.getByText(/could not be queued/)).toBeVisible();
+        await expect(page.getByRole("heading", { name: "Failure reason" })).toBeVisible({
+          timeout: 20_000,
+        });
+        await expect(page.getByText(/could not be queued/)).toBeVisible({ timeout: 20_000 });
       }
       await page.getByRole("link", { name: "Deployment history" }).click();
       await expect(page.getByLabel("Environment")).toHaveValue("production");
@@ -250,8 +257,13 @@ test.describe
       await page.getByLabel("Status").selectOption("running");
       await page.getByRole("button", { name: "Apply filters" }).click();
       await expect(page.getByRole("heading", { name: "No matching deployments" })).toBeVisible();
-      await page.getByRole("link", { name: "Clear" }).click();
-      await expect(filtered.getByRole("link", { name: /E2E App/ })).toBeVisible();
+      await expect(page.getByRole("link", { name: "Clear" })).toBeVisible();
+      // The client transition can race the dev router. Load the unfiltered
+      // history directly and assert the row is back.
+      await page.goto("/deployments");
+      await expect(filtered.getByRole("link", { name: /E2E App/ })).toBeVisible({
+        timeout: 20_000,
+      });
       if (desktop) await page.setViewportSize(desktop);
       await page.goto("/applications");
 

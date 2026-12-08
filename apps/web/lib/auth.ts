@@ -36,12 +36,15 @@ function createAuth() {
         .map((origin) => origin.trim())
         .filter(Boolean) ?? []),
     ],
-    // better-auth marks cookies Secure only when baseURL is https. A self-hosted
-    // install usually terminates TLS at a reverse proxy and may keep an http
-    // baseURL, so force it in production. Leaving the option undefined elsewhere
-    // preserves the http dev default.
+    // Secure only when the browser is actually on TLS. The default install is
+    // loopback HTTP, and WebKit refuses to send a Secure cookie over http; the
+    // operator serving through a TLS proxy sets BETTER_AUTH_URL to the https URL,
+    // or forces it with BETTER_AUTH_SECURE_COOKIES=true.
     advanced: {
-      useSecureCookies: process.env.NODE_ENV === "production" ? true : undefined,
+      useSecureCookies:
+        process.env.BETTER_AUTH_SECURE_COOKIES !== undefined
+          ? process.env.BETTER_AUTH_SECURE_COOKIES === "true"
+          : baseURL.startsWith("https://"),
     },
     database: drizzleAdapter(getDb(), {
       provider: "pg",
