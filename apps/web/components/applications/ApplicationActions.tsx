@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { useMagnetic } from "@/lib/use-magnetic";
 
 export function ApplicationActions({
   id,
@@ -12,6 +13,7 @@ export function ApplicationActions({
   canRollback: boolean;
 }) {
   const router = useRouter();
+  const magnetic = useMagnetic<HTMLButtonElement>();
   const [pending, setPending] = useState<"deploy" | "rollback" | "remove" | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -36,7 +38,8 @@ export function ApplicationActions({
   return (
     <div className="project__actions">
       <button
-        className="btn btn--quiet"
+        ref={magnetic}
+        className="btn btn--quiet magnetic"
         type="button"
         disabled={pending !== null}
         onClick={() => {

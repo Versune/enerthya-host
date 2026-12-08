@@ -419,6 +419,17 @@
   background: var(--paper-2);
 }
 
+.magnetic {
+  will-change: transform;
+  transition: transform 140ms ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .magnetic {
+    transition: none;
+  }
+}
+
 .add-server {
   max-width: 46rem;
   margin-top: var(--s-8);
