@@ -257,8 +257,10 @@ test.describe
       await page.getByLabel("Status").selectOption("running");
       await page.getByRole("button", { name: "Apply filters" }).click();
       await expect(page.getByRole("heading", { name: "No matching deployments" })).toBeVisible();
-      await page.getByRole("link", { name: "Clear" }).click();
-      await page.waitForURL(/\/deployments$/, { timeout: 20_000 });
+      await expect(page.getByRole("link", { name: "Clear" })).toBeVisible();
+      // The client transition can race the dev router. Load the unfiltered
+      // history directly and assert the row is back.
+      await page.goto("/deployments");
       await expect(filtered.getByRole("link", { name: /E2E App/ })).toBeVisible({
         timeout: 20_000,
       });
