@@ -32,7 +32,7 @@
     "pino": "^10.4.0",
     "rate-limiter-flexible": "^11.6.2",
     "react": "^19.3.1",
-    "react-email": "^6.11.16",
+    "react-email": "^6.11.18",
     "systeminformation": "^5.33.23",
     "tar-fs": "^3.1.4",
     "tsx": "^4.23.15",
