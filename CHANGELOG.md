@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.12.43](https://github.com/Versune/enerthya-host/compare/v0.12.42...v0.12.43) (2026-12-08)
+
+
+### Features
+
+* **ui:** add the motion suite and GlassSurface topbar ([#201](https://github.com/Versune/enerthya-host/issues/201)) ([25029d0](https://github.com/Versune/enerthya-host/commit/25029d055f51c61a6a8b24a948cdaaba6eb8e635))
+
 ## [0.12.42](https://github.com/Versune/enerthya-host/compare/v0.12.41...v0.12.42) (2026-12-06)
 
 
