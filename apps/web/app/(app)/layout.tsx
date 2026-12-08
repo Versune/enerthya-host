@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import "../shell.css";
 import { CommandPalette } from "@/components/shell/CommandPalette";
 import { Sidebar } from "@/components/shell/Sidebar";
+import { Spotlight } from "@/components/shell/Spotlight";
 import { Topbar } from "@/components/shell/Topbar";
 import { getAuth } from "@/lib/auth";
 import { requireSession } from "@/lib/require-session";
@@ -19,6 +20,7 @@ export default async function DashboardLayout({ children }: { children: ReactNod
   return (
     <Providers>
       <div className="shell">
+        <Spotlight />
         <Sidebar />
         <div className="shell__main">
           <Topbar

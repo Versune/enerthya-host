@@ -419,6 +419,32 @@
   background: var(--paper-2);
 }
 
+/*
+ * The one allowed gradient: a colourless light driven by a fine pointer.
+ * It sits above the dashboard, never receives events, and is removed for
+ * touch and reduced motion. Decorative gradients and shadows stay banned.
+ */
+.spotlight {
+  position: fixed;
+  inset: 0;
+  z-index: calc(var(--z-header) + 1);
+  pointer-events: none;
+  opacity: var(--spotlight-opacity, 0);
+  background: radial-gradient(
+    32rem circle at var(--spotlight-x, 50%) var(--spotlight-y, 50%),
+    rgba(255, 255, 255, 0.28),
+    transparent 62%
+  );
+  mix-blend-mode: screen;
+  transition: opacity 320ms ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .spotlight {
+    display: none;
+  }
+}
+
 .magnetic {
   will-change: transform;
   transition: transform 140ms ease-out;
