@@ -8,14 +8,21 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@enerthya/ui/dropdown-menu";
+import { useEffect, useState } from "react";
 import { authClient } from "@/lib/auth-client";
 
 export function UserMenu({ name, email }: { name: string; email: string }) {
   const initials = (name.trim() || email).slice(0, 2).toUpperCase();
+  const [hydrated, setHydrated] = useState(false);
+  useEffect(() => setHydrated(true), []);
 
   return (
     <DropdownMenu>
-      <DropdownMenuTrigger className="user-menu__trigger" aria-label="Account menu">
+      <DropdownMenuTrigger
+        className="user-menu__trigger"
+        aria-label="Account menu"
+        data-hydrated={hydrated ? "true" : undefined}
+      >
         {initials}
       </DropdownMenuTrigger>
       <DropdownMenuContent className="menu" align="end" sideOffset={8}>
