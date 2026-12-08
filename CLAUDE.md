@@ -96,8 +96,10 @@ install.sh             standalone installer; expects the monorepo layout and pnp
 Dark mode is the default, shadcn/ui is the component base, and custom CSS stays minimal. The
 legacy paper-and-ink rules in `DESIGN.md` belong to the previous product and are being retired,
 not extended — but the underlying discipline holds: no gradients or decorative shadows, and no
-colour used as decoration. A pointer-driven spotlight is the one exception: colourless, low
-opacity, and disabled for touch and reduced motion. Status colours mean a state and only a state.
+colour used as decoration. Two pointer/surface effects are allowed: a colourless, low-opacity
+spotlight that follows a fine pointer, and a frosted sticky topbar that falls back to a solid
+surface when `backdrop-filter` is unavailable. Both keep text contrast and stay out of the way
+of the content. Status colours mean a state and only a state.
 
 Copy is English, technical, and states what is true. A missing capability says so instead of
 showing a disabled control.

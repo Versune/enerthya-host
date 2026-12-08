@@ -96,7 +96,8 @@
 }
 
 .topbar {
-  position: relative;
+  position: sticky;
+  top: 0;
   z-index: var(--z-header);
   display: flex;
   align-items: center;
@@ -106,6 +107,14 @@
   padding-inline: var(--gutter);
   border-bottom: 1px solid var(--ink);
   background: var(--paper);
+}
+
+@supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .topbar {
+    background: color-mix(in srgb, var(--paper) 76%, transparent);
+    -webkit-backdrop-filter: blur(20px) saturate(140%);
+    backdrop-filter: blur(20px) saturate(140%);
+  }
 }
 
 .topbar__org {
