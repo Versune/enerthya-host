@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.12.44](https://github.com/Versune/enerthya-host/compare/v0.12.43...v0.12.44) (2026-12-11)
+
+
+### Features
+
+* **web:** clean visual revision 2 ([#205](https://github.com/Versune/enerthya-host/issues/205)) ([5628b10](https://github.com/Versune/enerthya-host/commit/5628b104a67025c319f68b1c35a9c494cd8fd4e0))
+
+
+### Bug Fixes
+
+* **deps:** pin the transitive advisories flagged on main ([#206](https://github.com/Versune/enerthya-host/issues/206)) ([e2b19ea](https://github.com/Versune/enerthya-host/commit/e2b19eae2f9c1650ea7e7a4ed78c29423bf259e8))
+* **worker:** record an outcome when the queue reports a deploy job failed ([#207](https://github.com/Versune/enerthya-host/issues/207)) ([46c5914](https://github.com/Versune/enerthya-host/commit/46c59143cfb2101a2b2e85661d9cc39e6514ae62))
+
 ## [0.12.43](https://github.com/Versune/enerthya-host/compare/v0.12.42...v0.12.43) (2026-12-08)
 
 
