@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.12.45](https://github.com/Versune/enerthya-host/compare/v0.12.44...v0.12.45) (2026-12-11)
+
+
+### Features
+
+* **databases:** drop a restore by hand or after its TTL ([#221](https://github.com/Versune/enerthya-host/issues/221)) ([f7eff9e](https://github.com/Versune/enerthya-host/commit/f7eff9e3d024cc461306ef7a210dd3643b0f12a2))
+* **databases:** restore a backup into a database beside the managed one ([#219](https://github.com/Versune/enerthya-host/issues/219)) ([e5681af](https://github.com/Versune/enerthya-host/commit/e5681af444c781e39fbdfbcb9e8262bb3a6e737d))
+* **db:** keep the per-table counts a backup was taken with ([#218](https://github.com/Versune/enerthya-host/issues/218)) ([ee06cee](https://github.com/Versune/enerthya-host/commit/ee06cee957a909c5472119d4487969bd6a4b82db))
+* **worker:** verify a restore row for row, not table for table ([#216](https://github.com/Versune/enerthya-host/issues/216)) ([24dfa3d](https://github.com/Versune/enerthya-host/commit/24dfa3db8658785dfa6d6f43f4937fe56da4ec53))
+
 ## [0.12.44](https://github.com/Versune/enerthya-host/compare/v0.12.43...v0.12.44) (2026-12-11)
 
 
