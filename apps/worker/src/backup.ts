@@ -231,6 +231,7 @@ export async function runBackup(backupId: string): Promise<void> {
       storagePath,
       sizeBytes: dump.output.length,
       verifiedAt: new Date(),
+      tableCounts: sourceRows,
       finishedAt: new Date(),
       error: `sha256 ${checksum}; ${describeVerifiedRestore(sourceRows)}`,
     });

@@ -81,6 +81,7 @@ export async function updateBackup(
     storagePath?: string;
     sizeBytes?: number;
     verifiedAt?: Date;
+    tableCounts?: { table: string; rows: number }[];
     error?: string;
     startedAt?: Date;
     finishedAt?: Date;
