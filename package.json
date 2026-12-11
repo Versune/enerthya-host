@@ -25,9 +25,9 @@
     "db:studio": "pnpm --filter @enerthya/db studio"
   },
   "devDependencies": {
-    "@biomejs/biome": "2.6.9",
-    "@next/bundle-analyzer": "^16.4.6",
-    "playwright": "^1.65.1",
+    "@biomejs/biome": "2.6.10",
+    "@next/bundle-analyzer": "^16.5.0",
+    "playwright": "^1.65.2",
     "typescript": "5.9.3"
   }
 }
