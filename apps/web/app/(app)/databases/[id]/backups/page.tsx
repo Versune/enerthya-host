@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { z } from "zod";
+import { RestoreAction } from "@/components/databases/RestoreAction";
 import { PageHeader } from "@/components/shell/PageHeader";
 import { currentOrganization } from "@/lib/current-org";
 import { getDatabaseBackupHistory } from "@/lib/databases";
@@ -96,7 +97,16 @@ export default async function BackupHistoryPage({
                 {backup.error ? (
                   <span className="deployment__meta backup-history__note">{backup.error}</span>
                 ) : null}
+                {backup.restoreState ? (
+                  <span className="deployment__meta backup-history__note">
+                    {backup.restoreState === "succeeded"
+                      ? `Restored as ${backup.restoredDatabase}`
+                      : `Restore ${backup.restoreState}`}
+                    {backup.restoreNote ? ` · ${backup.restoreNote}` : null}
+                  </span>
+                ) : null}
               </div>
+              {backup.status === "succeeded" ? <RestoreAction backupId={backup.id} /> : null}
               <span
                 className={`env-chip backup-history__status${backup.status === "failed" ? " env-chip--failed" : ""}`}
               >

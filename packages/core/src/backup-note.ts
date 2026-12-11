@@ -47,3 +47,16 @@ export function compareTableRows(source: TableRows[], restored: TableRows[]): st
 export function describeRestoredTables(count: number): string {
   return `${count} ${count === 1 ? "table" : "tables"} restored`;
 }
+
+/**
+ * The database a restore check creates beside the managed one. Derived from the
+ * backup id, so restoring the same dump twice reuses the target instead of
+ * stacking copies — and the operator can name it from the panel.
+ */
+export function restoreDatabaseName(backupId: string): string {
+  const slug = backupId
+    .toLowerCase()
+    .replace(/[^a-z0-9]/g, "")
+    .slice(0, 8);
+  return `restore_${slug}`;
+}

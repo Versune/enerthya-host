@@ -9,6 +9,10 @@ export type BackupSummary = {
   destination: (typeof backups.$inferSelect)["destination"];
   sizeBytes: number | null;
   verifiedAt: Date | null;
+  restoreState: string | null;
+  restoredDatabase: string | null;
+  restoredAt: Date | null;
+  restoreNote: string | null;
   error: string | null;
   createdAt: Date;
 };
@@ -21,6 +25,10 @@ export type BackupJobRow = {
   version: string;
   volumeName: string;
   credentialsEncrypted: string;
+  status: (typeof backups.$inferSelect)["status"];
+  destination: (typeof backups.$inferSelect)["destination"];
+  storagePath: string | null;
+  tableCounts: { table: string; rows: number }[] | null;
 };
 
 const backupSummary = {
@@ -30,6 +38,10 @@ const backupSummary = {
   destination: backups.destination,
   sizeBytes: backups.sizeBytes,
   verifiedAt: backups.verifiedAt,
+  restoreState: backups.restoreState,
+  restoredDatabase: backups.restoredDatabase,
+  restoredAt: backups.restoredAt,
+  restoreNote: backups.restoreNote,
   error: backups.error,
   createdAt: backups.createdAt,
 };
@@ -82,6 +94,10 @@ export async function updateBackup(
     sizeBytes?: number;
     verifiedAt?: Date;
     tableCounts?: { table: string; rows: number }[];
+    restoreState?: string;
+    restoredDatabase?: string;
+    restoredAt?: Date;
+    restoreNote?: string;
     error?: string;
     startedAt?: Date;
     finishedAt?: Date;
@@ -141,6 +157,10 @@ export async function selectBackupJob(
       version: databases.version,
       volumeName: databases.volumeName,
       credentialsEncrypted: databases.credentialsEncrypted,
+      status: backups.status,
+      destination: backups.destination,
+      storagePath: backups.storagePath,
+      tableCounts: backups.tableCounts,
     })
     .from(backups)
     .innerJoin(databases, eq(backups.databaseId, databases.id))

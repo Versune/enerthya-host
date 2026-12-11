@@ -299,6 +299,11 @@ export const backups = pgTable(
      * against these, because the source has moved on by then.
      */
     tableCounts: jsonb("table_counts").$type<{ table: string; rows: number }[]>(),
+    /** The last restore check: which database it produced and how it went. */
+    restoreState: text("restore_state"),
+    restoredDatabase: text("restored_database"),
+    restoredAt: timestamp("restored_at", { withTimezone: true }),
+    restoreNote: text("restore_note"),
     error: text("error"),
     startedAt: timestamp("started_at", { withTimezone: true }),
     finishedAt: timestamp("finished_at", { withTimezone: true }),
