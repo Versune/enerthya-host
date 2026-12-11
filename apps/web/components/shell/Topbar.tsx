@@ -11,13 +11,13 @@ export function Topbar({
   user: { name: string; email: string };
 }) {
   return (
-    <header className="topbar sticky top-0 z-40">
+    <header className="topbar sticky top-0 z-40 border-b border-border">
       <GlassSurface
         width="100%"
-        height="4rem"
+        height="var(--header-h)"
         borderRadius={0}
-        backgroundOpacity={0.55}
-        blur={14}
+        backgroundOpacity={0.4}
+        blur={18}
         saturation={1.2}
         refraction={false}
         className="w-full [&>div:last-child]:p-0"

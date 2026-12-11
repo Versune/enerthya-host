@@ -13,7 +13,7 @@ const ORGANIZATION = `E2E Team ${STAMP}`;
  * five seconds, and a hydration wait that is too short fails the test, not the
  * page. */
 async function waitForHydration(page: Page) {
-  await expect(page.locator('form[data-hydrated="true"]')).toBeVisible({ timeout: 20_000 });
+  await expect(page.locator('form[data-hydrated="true"]')).toBeVisible({ timeout: 30_000 });
 }
 
 /** Every test gets a fresh context, so each signed-in test signs in itself. */
@@ -171,8 +171,8 @@ test.describe
     test("a project is born with production and staging", async ({ page }) => {
       await signIn(page);
       await page.goto("/projects");
-
-      await page.locator("summary", { hasText: "Create a project" }).click();
+      await page.getByRole("heading", { name: "0 projects." }).waitFor();
+      await page.locator("details.add-project").first().locator("summary").click();
       await expect(page.locator('form[data-hydrated="true"]')).toBeVisible();
 
       await page.getByLabel("Name", { exact: true }).fill("E2E Project");
@@ -190,7 +190,12 @@ test.describe
       await signIn(page);
 
       await page.goto("/projects");
-      await page.locator("summary", { hasText: "Create a project" }).click();
+      // The route can stream its fallback and its content while the dev server
+      // recompiles, which leaves two copies of the disclosure in the DOM long
+      // enough for a strict locator to fail. Wait for the page's own heading,
+      // then take the first disclosure.
+      await page.getByRole("heading", { name: "0 projects." }).waitFor();
+      await page.locator("details.add-project").first().locator("summary").click();
       await expect(page.locator('form[data-hydrated="true"]')).toBeVisible();
       await page.getByLabel("Name", { exact: true }).fill("App Project");
       await page.getByRole("button", { name: "Create project" }).click();
@@ -466,15 +471,15 @@ test("dashboard routes send anonymous visitors to sign-in", async ({ page }) => 
 });
 
 test.describe("appearance", () => {
-  test("dark is the default and the toggle survives a reload", async ({ page }) => {
+  test("light is the default and the toggle survives a reload", async ({ page }) => {
     await page.goto("/sign-in");
+    await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
+
+    await page.getByRole("button", { name: "Switch to dark theme" }).click();
     await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
 
-    await page.getByRole("button", { name: "Switch to light theme" }).click();
-    await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
-
     await page.reload();
-    await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
+    await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
   });
 });
 

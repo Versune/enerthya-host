@@ -41,6 +41,11 @@ export default defineConfig({
       // 32 bytes, base64; only the test database ever sees what it encrypts.
       ENCRYPTION_KEY: "MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=",
       BETTER_AUTH_URL: baseURL,
+      // No Redis and no worker in the suite: an empty REDIS_URL keeps project
+      // removal synchronous and turns every queue write into its recorded
+      // failure path, instead of leaving rows waiting for a worker that the
+      // test harness never starts.
+      REDIS_URL: "",
       DATABASE_URL:
         process.env.E2E_DATABASE_URL ?? "postgres://enerthya:enerthya@127.0.0.1:5432/enerthya_e2e",
     },
