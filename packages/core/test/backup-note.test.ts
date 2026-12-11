@@ -3,6 +3,7 @@ import {
   compareTableRows,
   describeRestoredTables,
   describeVerifiedRestore,
+  restoreDatabaseName,
 } from "../src/backup-note";
 
 describe("describeRestoredTables", () => {
@@ -61,5 +62,21 @@ describe("compareTableRows", () => {
     expect(compareTableRows(source, [...source, { table: "leftover", rows: 1 }])).toBe(
       "the restored copy has 1 table(s) the source does not: leftover",
     );
+  });
+});
+
+describe("restoreDatabaseName", () => {
+  it("uses the first eight alphanumeric characters, lowercased", () => {
+    expect(restoreDatabaseName("AbC-123-xyz-999")).toBe("restore_abc123xy");
+  });
+
+  it("is stable, so restoring the same dump twice reuses the target", () => {
+    expect(restoreDatabaseName("0f2c1a9e-1111-2222")).toBe(
+      restoreDatabaseName("0f2c1a9e-1111-2222"),
+    );
+  });
+
+  it("stays inside what Postgres accepts when the id starts with punctuation", () => {
+    expect(restoreDatabaseName("--ae12be34")).toBe("restore_ae12be34");
   });
 });

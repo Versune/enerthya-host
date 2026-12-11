@@ -1,9 +1,10 @@
 import { createHash, randomBytes } from "node:crypto";
-import { mkdir, rm, writeFile } from "node:fs/promises";
+import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import {
   compareTableRows,
   describeVerifiedRestore,
+  restoreDatabaseName,
   type TableRows,
 } from "@enerthya/core/backup-note";
 import { decryptSecret } from "@enerthya/core/crypto";
@@ -15,8 +16,14 @@ import {
   type RuntimeConnection,
   stopAndRemove,
 } from "@enerthya/core/runtime";
-import { putObject, s3ConfigFromEnv } from "@enerthya/core/s3";
-import { type Database, getDb, selectBackupJob, updateBackup } from "@enerthya/db";
+import { getObject, putObject, s3ConfigFromEnv } from "@enerthya/core/s3";
+import {
+  type BackupJobRow,
+  type Database,
+  getDb,
+  selectBackupJob,
+  updateBackup,
+} from "@enerthya/db";
 import tar from "tar-fs";
 import { logger } from "./log";
 
@@ -249,6 +256,133 @@ export async function runBackup(backupId: string): Promise<void> {
       await stopAndRemove(runtime.client, verificationId).catch(() => undefined);
     }
   }
+}
+
+/**
+ * Restores one verified backup into a database beside the managed one, on the
+ * same server, so the operator can open it with the credentials they already
+ * have. The target name is derived from the backup id: restoring twice reuses
+ * it instead of stacking copies.
+ *
+ * Verification compares against the counts recorded when the dump was taken —
+ * the source has moved on by now — and the row keeps the target and the note.
+ */
+export async function runRestore(backupId: string): Promise<void> {
+  const db = getDb();
+  const backup = await selectBackupJob(db, backupId);
+  if (!backup) return;
+
+  const target = restoreDatabaseName(backupId);
+
+  if (backup.status !== "succeeded" || !backup.storagePath) {
+    await updateBackup(db, backupId, {
+      restoreState: "failed",
+      restoreNote: "Only a finished backup with a stored dump can be restored.",
+      restoredAt: new Date(),
+    });
+    return;
+  }
+
+  await updateBackup(db, backupId, { restoreState: "running", restoreNote: "Restoring…" });
+
+  let runtime: RuntimeConnection | null = null;
+  let localPath: string | null = null;
+
+  try {
+    runtime = await connectRuntime();
+    if (!runtime) throw new Error("No container runtime answered.");
+
+    const credentials = JSON.parse(decryptSecret(backup.credentialsEncrypted)) as Credentials;
+
+    const [source] = await runtime.client.listContainers({
+      filters: { label: [`enerthya.database=${backup.databaseId}`] },
+    });
+    if (!source) throw new Error("The database container is not running.");
+
+    const dump = await readStoredDump(backup.storagePath, backup.destination);
+    await mkdir(BACKUP_DIR, { recursive: true });
+    const fileName = `restore-${backupId}.dump`;
+    localPath = join(BACKUP_DIR, fileName);
+    await writeFile(localPath, dump);
+
+    const archive = tar.pack(BACKUP_DIR, { entries: [fileName] });
+    await runtime.client.getContainer(source.Id).putArchive(archive, { path: "/tmp" });
+    const remote = `/tmp/${fileName}`;
+
+    await execInContainer(runtime.client, source.Id, [
+      "dropdb",
+      "-U",
+      credentials.username,
+      "--if-exists",
+      target,
+    ]);
+    const created = await execInContainer(runtime.client, source.Id, [
+      "createdb",
+      "-U",
+      credentials.username,
+      target,
+    ]);
+    if (created !== 0)
+      throw new Error("The database server refused to create the restore database.");
+
+    const restored = await execCapture(runtime.client, source.Id, [
+      "pg_restore",
+      "-U",
+      credentials.username,
+      "-d",
+      target,
+      "--no-owner",
+      "--no-acl",
+      remote,
+    ]);
+    if (restored.code !== 0) {
+      throw new Error(`pg_restore failed: ${restored.output.toString().slice(-300)}`);
+    }
+
+    const restoredRows = await tableRowCounts(runtime, source.Id, target, credentials.username);
+    if (backup.tableCounts) {
+      const mismatch = compareTableRows(backup.tableCounts, restoredRows);
+      if (mismatch) throw new Error(`Restore comparison failed: ${mismatch}`);
+    }
+
+    await updateBackup(db, backupId, {
+      restoreState: "succeeded",
+      restoredDatabase: target,
+      restoredAt: new Date(),
+      restoreNote: backup.tableCounts
+        ? describeVerifiedRestore(backup.tableCounts)
+        : `${describeVerifiedRestore(restoredRows)} (this backup has no recorded counts)`,
+    });
+  } catch (error) {
+    await updateBackup(db, backupId, {
+      restoreState: "failed",
+      restoredDatabase: target,
+      restoredAt: new Date(),
+      restoreNote: error instanceof Error ? error.message : "The restore failed.",
+    });
+    throw error;
+  } finally {
+    if (localPath) await rm(localPath, { force: true }).catch(() => undefined);
+  }
+}
+
+/** The dump, from the directory this worker writes or from the bucket it uploaded to. */
+async function readStoredDump(
+  storagePath: string,
+  destination: BackupJobRow["destination"],
+): Promise<Buffer> {
+  if (destination === "local") return readFile(storagePath);
+
+  const config = s3ConfigFromEnv();
+  if (!config) {
+    throw new Error(
+      "This backup lives in a bucket, and this host has no bucket credentials to read it back.",
+    );
+  }
+  const key = storagePath.startsWith(`s3://${config.bucket}/`)
+    ? storagePath.slice(`s3://${config.bucket}/`.length)
+    : storagePath.replace(/^s3:\/\/[^/]+\//, "");
+  return getObject(config, key);
 }
 
 /**
