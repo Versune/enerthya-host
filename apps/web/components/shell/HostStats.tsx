@@ -93,9 +93,14 @@ export function HostStats() {
     setHistory((current) => [...current, point].slice(-HISTORY));
   }, [data]);
 
-  if (error) return <p className="deployment__meta">{error.message}</p>;
+  if (error)
+    return (
+      <p className="deployment__meta">
+        {error.message}
+        {/worker/i.test(error.message) ? " Start the worker service to read this machine." : null}
+      </p>
+    );
   if (!data) return <p className="deployment__meta">Reading this machine…</p>;
-
   const memoryPercent = data.memoryTotal > 0 ? (data.memoryUsed / data.memoryTotal) * 100 : 0;
 
   return (
@@ -143,7 +148,8 @@ export function HostStats() {
                 contentStyle={{
                   background: "var(--paper)",
                   border: "1px solid var(--rule)",
-                  borderRadius: 2,
+                  borderRadius: 10,
+                  boxShadow: "var(--shadow-2)",
                   color: "var(--ink)",
                   fontFamily: "var(--font-mono)",
                   fontSize: 12,
@@ -156,8 +162,8 @@ export function HostStats() {
               <Line
                 type="monotone"
                 dataKey="cpu"
-                stroke="var(--ink)"
-                strokeWidth={1.5}
+                stroke="var(--accent)"
+                strokeWidth={2}
                 dot={false}
                 isAnimationActive={false}
               />

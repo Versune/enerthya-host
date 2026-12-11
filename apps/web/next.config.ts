@@ -32,6 +32,12 @@ const contentSecurityPolicy = [
 const nextConfig: NextConfig = {
   output: "standalone",
   outputFileTracingRoot: resolve(process.cwd(), "../.."),
+  // The dev server binds 127.0.0.1 and is opened through that address, not
+  // through "localhost": without this, Next blocks its own HMR/runtime chunks
+  // for the cross-origin host and the panel never hydrates (it renders the
+  // server HTML only, so every client query — host stats, palette — stays
+  // stuck). Local development only; production serves one origin.
+  allowedDevOrigins: ["127.0.0.1", "localhost"],
   transpilePackages: ["@enerthya/ui", "@enerthya/db", "@enerthya/core"],
   // ssh2 ships a native addon; it has to stay a runtime require instead of
   // being placed into a server chunk.

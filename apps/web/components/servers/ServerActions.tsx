@@ -63,14 +63,18 @@ export function ServerActions({
           {pending === "forget" ? "Forgetting…" : "Forget key"}
         </button>
       ) : null}
-      <button
-        className="btn btn--quiet"
-        type="button"
-        disabled={pending !== null}
-        onClick={() => run("delete")}
-      >
-        {pending === "delete" ? "Removing…" : "Remove"}
-      </button>
+      {/* The local host is the machine this panel runs on: it is not a row the
+          operator can drop, so the control is not drawn for it. */}
+      {isLocal ? null : (
+        <button
+          className="btn btn--quiet"
+          type="button"
+          disabled={pending !== null}
+          onClick={() => run("delete")}
+        >
+          {pending === "delete" ? "Removing…" : "Remove"}
+        </button>
+      )}
       {error ? (
         <span className="server__error" role="alert">
           {error}

@@ -46,36 +46,64 @@
 
 :root {
   /* ---- colour -----------------------------------------------------------
-     Paper and ink do the work. Mint is a semantic colour, not a brand wash:
-     it may only mark a verified equality (A = A), a passing checksum, or a
-     confirmed verification row. Never a button, heading, or background block.
-     Contrast measured against #ffffff / #0b0c0b and recorded in DESIGN.md.
+     Clean, and light by default: a soft lavender-tinted canvas, white
+     surfaces, one indigo accent that carries every interactive state.
+     Mint (--ok) is the semantic "it actually worked" colour; danger is
+     reserved for destructive controls and failed states.
+     Contrast measured against #ffffff / #16171f and recorded in DESIGN.md.
      ---------------------------------------------------------------------- */
+  --canvas: #f4f5fa;
+  --canvas-2: #eef0f8;
   --paper: #ffffff;
-  --scrim: rgb(0 0 0 / 55%);
-  --terminal-bg: #111111;
-  --paper-2: #f5f6f4;
-  --paper-3: #eceee9;
-  --ink: #0b0c0b;
-  --ink-80: #2b2e2b;
-  --ink-60: #5f6360;
-  --ink-45: #6f746f;
-  --rule: #dcdfd9;
-  --rule-strong: #b7bbb4;
+  --scrim: rgb(22 23 35 / 42%);
+  --terminal-bg: #12131a;
+  --paper-2: #f7f8fc;
+  --paper-3: #eef0f8;
+  --ink: #16171f;
+  --ink-80: #3a3d4b;
+  --ink-60: #6b6f7f;
+  --ink-45: #83879a;
+  --rule: #e8eaf3;
+  --rule-strong: #cfd4e3;
 
-  --mint-100: #e7f7f0;
-  --mint-300: #9bebcd;
+  /* The one accent: indigo. --accent is the fill, --accent-ink the readable
+     text step, --accent-soft the tinted surface behind an active nav item. */
+  --accent: #6c5ce7;
+  --accent-strong: #5a49d6;
+  --accent-ink: #4c3fc0;
+  --accent-soft: #efedfe;
+  --accent-soft-strong: #e4e0fd;
+  --accent-ring: rgb(108 92 231 / 20%);
+
+  --ok: #12a179;
+  --ok-soft: #e6f7f1;
+  --warn: #b9822a;
+  --warn-soft: #fdf4e3;
+  --danger: #d1463d;
+  --danger-soft: #fdeceb;
+
+  --mint-100: var(--ok-soft);
+  --mint-300: #8fe3c6;
   --mint-500: #34d399;
-  --mint-700: #06704d;
+  --mint-700: #0b7c5c;
   --mint-900: #04452f;
 
-  --inverse-bg: #0b0c0b;
-  --inverse-text: #f4f5f2;
-  --inverse-muted: #a8aca6;
-  --inverse-rule: #2a2d2a;
+  --inverse-bg: #16171f;
+  --inverse-text: #f6f7fb;
+  --inverse-muted: #a6a9b8;
+  --inverse-rule: #2a2d3a;
 
-  --focus: #0b0c0b;
-  --focus-inverse: #f4f5f2;
+  --focus: var(--accent);
+  --focus-inverse: #ffffff;
+
+  /* ---- elevation --------------------------------------------------------
+     Soft, never black: a 1px hairline plus a wide, low-opacity shadow is what
+     makes a card read as clean rather than boxed.
+     ---------------------------------------------------------------------- */
+  --shadow-1: 0 1px 2px rgb(22 23 35 / 4%);
+  --shadow-2: 0 2px 6px rgb(22 23 35 / 4%), 0 1px 2px rgb(22 23 35 / 4%);
+  --shadow-3: 0 18px 40px -22px rgb(22 23 35 / 28%), 0 2px 8px rgb(22 23 35 / 4%);
+  --shadow-accent: 0 10px 24px -12px rgb(108 92 231 / 55%);
 
   /* ---- type -------------------------------------------------------------
      Archivo for display and UI; IBM Plex Mono for labels, commands, data.
@@ -117,13 +145,16 @@
   --s-24: 6rem;
   --s-32: 8rem;
 
-  --shell: 76rem;                                  /* 1216 */
-  --gutter: clamp(1.25rem, 4vw, 3rem);
+  --shell: 78rem;                                  /* 1248 */
+  --gutter: clamp(1.25rem, 3.2vw, 2.75rem);
   --section-y: clamp(3.5rem, 7vw, 6.5rem);
-  --header-h: 4rem;
+  --header-h: 4.25rem;
+  --rail: 16.5rem;
 
-  --r-1: 2px;
-  --r-2: 3px;
+  --r-1: 10px;
+  --r-2: 14px;
+  --r-3: 18px;
+  --r-pill: 999px;
 
   /* ---- motion ----------------------------------------------------------- */
   --d-1: 140ms;
@@ -141,30 +172,29 @@
      system does not have. There is no dark scheme: the panel is paper and
      ink, and a dark variant would be a second visual world nobody asked for.
      ---------------------------------------------------------------------- */
-  --background: var(--paper);
+  --background: var(--canvas);
   --foreground: var(--ink);
   --card: var(--paper);
   --card-foreground: var(--ink);
   --popover: var(--paper);
   --popover-foreground: var(--ink);
-  --primary: var(--ink);
-  --primary-foreground: var(--paper);
+  --primary: var(--accent);
+  --primary-foreground: #ffffff;
   --secondary: var(--paper-3);
   --secondary-foreground: var(--ink);
   --muted: var(--paper-2);
   --muted-foreground: var(--ink-60);
-  --accent: var(--paper-3);
   --accent-foreground: var(--ink);
-  /* The system has no destructive colour: a refusal is wording, a status is a
-     receipt. A destructive action reads as the heaviest ink, not as red. */
-  --destructive: var(--ink);
+  /* Destructive is real red, but soft: a danger tint behind the label, never a
+     heavy fill. */
+  --destructive: var(--danger);
   --border: var(--rule);
-  --input: var(--rule);
-  --ring: var(--ink);
+  --input: var(--rule-strong);
+  --ring: var(--accent);
   --radius: var(--r-1);
 
-  /* Verified text: mint-700 clears 4.5:1 on paper and is the light-mode step. */
-  --verified-text: var(--mint-700);
+  /* Verified text: --ok clears 4.5:1 on paper and is the light-mode step. */
+  --verified-text: var(--ok);
 }
 
 /* ---- dark scheme ---------------------------------------------------------
@@ -176,15 +206,31 @@
    text uses a lighter step that clears 4.5:1 on the dark canvas.
    ------------------------------------------------------------------------ */
 [data-theme="dark"] {
-  --paper: #0e100f;
-  --paper-2: #141715;
-  --paper-3: #1b1f1c;
-  --ink: #f1f2ef;
-  --ink-80: #d3d7d0;
-  --ink-60: #a2a7a1;
-  --ink-45: #8a908a;
-  --rule: #242824;
-  --rule-strong: #3b403b;
+  --canvas: #0e0f15;
+  --canvas-2: #12141c;
+  --paper: #171922;
+  --paper-2: #1c1f29;
+  --paper-3: #232734;
+  --ink: #eef0f7;
+  --ink-80: #c6cad6;
+  --ink-60: #a4aaba;
+  --ink-45: #7d8394;
+  --rule: #2a2e3b;
+  --rule-strong: #3a3f4f;
+
+  --accent: #8b7bf5;
+  --accent-strong: #9d8ffa;
+  --accent-ink: #b3a8ff;
+  --accent-soft: #221f3c;
+  --accent-soft-strong: #2b2750;
+  --accent-ring: rgb(139 123 245 / 28%);
+
+  --ok: #37cfa2;
+  --ok-soft: #123029;
+  --warn: #e0b062;
+  --warn-soft: #302713;
+  --danger: #ef7b73;
+  --danger-soft: #33201f;
 
   --mint-100: #0b2a20;
   --mint-300: #9bebcd;
@@ -193,12 +239,21 @@
   --mint-900: #d7f7ea;
   --verified-text: #7fe7c0;
 
-  --inverse-bg: #f1f2ef;
-  --inverse-text: #0b0c0b;
+  --inverse-bg: #eef0f7;
+  --inverse-text: #16171f;
   --inverse-muted: #5f6360;
   --inverse-rule: #dcdfd9;
 
-  --focus: #f1f2ef;
+  --focus: var(--accent);
+  --focus-inverse: #0e0f15;
+
+  --shadow-1: 0 1px 2px rgb(0 0 0 / 32%);
+  --shadow-2: 0 2px 8px rgb(0 0 0 / 34%);
+  --shadow-3: 0 20px 44px -24px rgb(0 0 0 / 70%), 0 2px 8px rgb(0 0 0 / 30%);
+  --shadow-accent: 0 10px 24px -14px rgb(108 92 231 / 70%);
+
+  --terminal-bg: #0b0c11;
+  --scrim: rgb(0 0 0 / 62%);
 }
 
 @theme inline {
@@ -209,7 +264,7 @@
   --color-border: var(--border);
   --color-destructive: var(--destructive);
   --color-accent-foreground: var(--accent-foreground);
-  --color-accent: var(--accent);
+  --color-accent: var(--accent-soft);
   --color-muted-foreground: var(--muted-foreground);
   --color-muted: var(--muted);
   --color-secondary-foreground: var(--secondary-foreground);
@@ -222,13 +277,13 @@
   --color-card: var(--card);
   --color-foreground: var(--foreground);
   --color-background: var(--background);
-  --radius-sm: calc(var(--radius));
-  --radius-md: calc(var(--radius) * 1.5);
+  --radius-sm: calc(var(--radius) - 2px);
+  --radius-md: var(--r-1);
   --radius-lg: var(--r-2);
   --radius-xl: var(--r-2);
-  --radius-2xl: var(--r-2);
-  --radius-3xl: var(--r-2);
-  --radius-4xl: var(--r-2);
+  --radius-2xl: var(--r-3);
+  --radius-3xl: var(--r-3);
+  --radius-4xl: var(--r-3);
 }
 
 /* Only a border colour is set globally, so a primitive that forgets one still
