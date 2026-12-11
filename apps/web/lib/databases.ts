@@ -1,6 +1,11 @@
 import { randomBytes, randomUUID } from "node:crypto";
 import { decryptSecret, encryptSecret } from "@enerthya/core/crypto";
-import { enqueueBackupJob, enqueueDatabaseJob, enqueueRestoreJob } from "@enerthya/core/queue";
+import {
+  enqueueBackupJob,
+  enqueueDatabaseJob,
+  enqueueDropRestoreJob,
+  enqueueRestoreJob,
+} from "@enerthya/core/queue";
 import {
   type BackupSummary,
   countDatabases,
@@ -172,6 +177,30 @@ export async function requestRestore(organizationId: string, backupId: string): 
 
   await updateBackup(db, backupId, { restoreState: "queued", restoreNote: "Queued." });
   return backupId;
+}
+
+/** Queues the removal of the database a finished restore created. */
+export async function requestDropRestore(organizationId: string, backupId: string): Promise<void> {
+  const db = getDb();
+  const backup = await selectBackupJob(db, backupId);
+  if (!backup || !(await findManagedDatabase(db, organizationId, backup.databaseId))) {
+    throw new Error("Backup not found");
+  }
+  if (backup.restoreState !== "succeeded") {
+    throw new Error("There is no restore to drop");
+  }
+
+  const redisUrl = process.env.REDIS_URL;
+  try {
+    if (!redisUrl) throw new Error("REDIS_URL is not set in the panel's environment.");
+    await enqueueDropRestoreJob(redisUrl, backupId);
+  } catch (error) {
+    throw new QueueUnavailableError(
+      error instanceof Error ? error.message : "The queue is unreachable.",
+    );
+  }
+
+  await updateBackup(db, backupId, { restoreState: "dropping", restoreNote: "Dropping…" });
 }
 
 /** Queues a dump; the worker verifies it by restoring it before it counts. */

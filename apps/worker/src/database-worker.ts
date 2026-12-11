@@ -19,7 +19,7 @@ import {
   updateManagedDatabase,
 } from "@enerthya/db";
 import { Worker } from "bullmq";
-import { runBackup, runRestore } from "./backup";
+import { dropRestore, runBackup, runRestore } from "./backup";
 
 const READY_TIMEOUT_MS = 90_000;
 
@@ -139,6 +139,7 @@ export function startDatabaseWorker(redisUrl: string): Worker {
       const data = job.data as DatabaseJob;
       if (data.action === "backup") await runBackup(data.backupId);
       else if (data.action === "restore") await runRestore(data.backupId);
+      else if (data.action === "drop-restore") await dropRestore(data.backupId);
       else if (data.action === "provision") await provisionDatabase(data.databaseId);
       else await deprovisionDatabase(data.databaseId, data.organizationId);
     },
