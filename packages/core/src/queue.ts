@@ -16,7 +16,8 @@ export type DatabaseJob =
   | { databaseId: string; action: "provision"; organizationId?: never; backupId?: never }
   | { databaseId: string; action: "remove"; organizationId: string; backupId?: never }
   | { backupId: string; action: "backup"; databaseId?: never; organizationId?: never }
-  | { backupId: string; action: "restore"; databaseId?: never; organizationId?: never };
+  | { backupId: string; action: "restore"; databaseId?: never; organizationId?: never }
+  | { backupId: string; action: "drop-restore"; databaseId?: never; organizationId?: never };
 export type ApplicationJob = {
   applicationId: string;
   organizationId: string;
@@ -163,6 +164,14 @@ export async function enqueueRestoreJob(redisUrl: string, backupId: string): Pro
   await addDatabaseJob(redisUrl, `restore-${backupId}-${Date.now()}`, {
     backupId,
     action: "restore",
+  });
+}
+
+/** Queues the removal of a restore database; the id carries the attempt time. */
+export async function enqueueDropRestoreJob(redisUrl: string, backupId: string): Promise<void> {
+  await addDatabaseJob(redisUrl, `drop-restore-${backupId}-${Date.now()}`, {
+    backupId,
+    action: "drop-restore",
   });
 }
 

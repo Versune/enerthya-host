@@ -107,6 +107,9 @@ export default async function BackupHistoryPage({
                 ) : null}
               </div>
               {backup.status === "succeeded" ? <RestoreAction backupId={backup.id} /> : null}
+              {backup.restoreState === "succeeded" ? (
+                <RestoreAction backupId={backup.id} mode="drop" />
+              ) : null}
               <span
                 className={`env-chip backup-history__status${backup.status === "failed" ? " env-chip--failed" : ""}`}
               >

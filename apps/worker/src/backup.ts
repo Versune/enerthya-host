@@ -22,6 +22,7 @@ import {
   type Database,
   getDb,
   selectBackupJob,
+  selectExpiredRestores,
   updateBackup,
 } from "@enerthya/db";
 import tar from "tar-fs";
@@ -383,6 +384,59 @@ async function readStoredDump(
     ? storagePath.slice(`s3://${config.bucket}/`.length)
     : storagePath.replace(/^s3:\/\/[^/]+\//, "");
   return getObject(config, key);
+}
+
+/** How long a restore database stays before the sweep drops it. */
+export const RESTORE_TTL_HOURS = Number(process.env.ENERTHYA_RESTORE_TTL_HOURS ?? 168);
+
+/**
+ * Drops the database a restore created. Idempotent: a container that is gone
+ * already took the database with it, and a backup that never restored is left
+ * alone so an accidental click cannot point at the managed database.
+ */
+export async function dropRestore(backupId: string): Promise<void> {
+  const db = getDb();
+  const backup = await selectBackupJob(db, backupId);
+  if (!backup) return;
+  if (backup.restoreState !== "succeeded" && backup.restoreState !== "dropping") return;
+
+  const target = backup.restoredDatabase ?? restoreDatabaseName(backupId);
+
+  const runtime = await connectRuntime();
+  if (!runtime) throw new Error("No container runtime answered.");
+
+  const credentials = JSON.parse(decryptSecret(backup.credentialsEncrypted)) as Credentials;
+  const [source] = await runtime.client.listContainers({
+    filters: { label: [`enerthya.database=${backup.databaseId}`] },
+  });
+  if (!source) {
+    await updateBackup(db, backupId, {
+      restoreState: "dropped",
+      restoreNote: "The database server is gone; nothing was left to drop.",
+    });
+    return;
+  }
+
+  const code = await execInContainer(runtime.client, source.Id, [
+    "dropdb",
+    "-U",
+    credentials.username,
+    "--if-exists",
+    target,
+  ]);
+  if (code !== 0) throw new Error("The database server refused to drop the restore database.");
+
+  await updateBackup(db, backupId, {
+    restoreState: "dropped",
+    restoreNote: `Dropped ${target}.`,
+  });
+}
+
+/** Restore databases past the TTL; the worker queues a drop for each. */
+export async function expireRestores(now = new Date(), db: Database = getDb()): Promise<string[]> {
+  const cutoff = new Date(now.getTime() - RESTORE_TTL_HOURS * 3_600_000);
+  const rows = await selectExpiredRestores(db, cutoff);
+  return rows.map((row) => row.id);
 }
 
 /**

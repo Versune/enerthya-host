@@ -8,10 +8,17 @@ import { useState } from "react";
  * queues the work; the row shows the target and the result once the worker has
  * finished, because a restore outlives the request that started it.
  */
-export function RestoreAction({ backupId }: { backupId: string }) {
+export function RestoreAction({
+  backupId,
+  mode = "restore",
+}: {
+  backupId: string;
+  mode?: "restore" | "drop";
+}) {
   const router = useRouter();
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const drop = mode === "drop";
 
   return (
     <span className="project__actions">
@@ -23,7 +30,9 @@ export function RestoreAction({ backupId }: { backupId: string }) {
           setPending(true);
           setError(null);
           try {
-            const response = await fetch(`/api/backups/${backupId}/restore`, { method: "POST" });
+            const response = await fetch(`/api/backups/${backupId}/restore`, {
+              method: drop ? "DELETE" : "POST",
+            });
             const body = (await response.json().catch(() => ({}))) as { error?: string };
             if (!response.ok) {
               setError(body.error ?? `The panel answered ${response.status}.`);
@@ -35,7 +44,7 @@ export function RestoreAction({ backupId }: { backupId: string }) {
           }
         }}
       >
-        {pending ? "Queueing…" : "Restore"}
+        {pending ? (drop ? "Dropping…" : "Queueing…") : drop ? "Drop" : "Restore"}
       </button>
       {error ? (
         <span className="server__error" role="alert">

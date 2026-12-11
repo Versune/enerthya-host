@@ -29,6 +29,8 @@ export type BackupJobRow = {
   destination: (typeof backups.$inferSelect)["destination"];
   storagePath: string | null;
   tableCounts: { table: string; rows: number }[] | null;
+  restoreState: string | null;
+  restoredDatabase: string | null;
 };
 
 const backupSummary = {
@@ -161,6 +163,8 @@ export async function selectBackupJob(
       destination: backups.destination,
       storagePath: backups.storagePath,
       tableCounts: backups.tableCounts,
+      restoreState: backups.restoreState,
+      restoredDatabase: backups.restoredDatabase,
     })
     .from(backups)
     .innerJoin(databases, eq(backups.databaseId, databases.id))
@@ -283,4 +287,16 @@ export async function selectNewestSuccessfulBackupId(
 
 export async function deleteBackupRecord(db: Database, id: string): Promise<void> {
   await db.delete(backups).where(eq(backups.id, id));
+}
+
+/**
+ * Restore databases that are still on the server after the cutoff. Nothing else
+ * collects them: a restore is meant to be inspected and then dropped, by the
+ * operator or by the worker's sweep.
+ */
+export async function selectExpiredRestores(db: Database, before: Date): Promise<{ id: string }[]> {
+  return db
+    .select({ id: backups.id })
+    .from(backups)
+    .where(and(eq(backups.restoreState, "succeeded"), lt(backups.restoredAt, before)));
 }
