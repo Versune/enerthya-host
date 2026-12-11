@@ -30,7 +30,7 @@ import { sweepVerificationContainers } from "./backup";
 import { startBackupScheduler } from "./backup-scheduler";
 import { startDatabaseWorker } from "./database-worker";
 import { runDeployment } from "./deploy";
-import { expireQueuedDeployments } from "./deploy-recovery";
+import { expireQueuedDeployments, failDeploymentJob } from "./deploy-recovery";
 import { startEmailServer } from "./email-server";
 import { startExampleServer } from "./example-server";
 import { startHostStatsServer } from "./host-stats-server";
@@ -116,6 +116,21 @@ export function startWorker(redisUrl: string): Worker<DeployJob> {
 
   worker.on("failed", (job, error) => {
     logger.error({ jobId: job?.id, err: error.message }, "deployment job failed");
+    const deploymentId = job?.data?.deploymentId;
+    if (!deploymentId) return;
+    // The pipeline fails the row it owns; this covers the process that died
+    // before that path ran, so a failed job never leaves a deployment in
+    // flight with an open attempt.
+    void failDeploymentJob(deploymentId, `The deployment job failed: ${error.message}`, getDb())
+      .then((failed) => {
+        if (failed) logger.warn({ deploymentId }, "deployment failed by the queue");
+      })
+      .catch((recoveryError: unknown) =>
+        logger.error(
+          { deploymentId, err: recoveryError },
+          "could not record the failed deployment",
+        ),
+      );
   });
   worker.on("error", (error) => {
     logger.error({ err: error.message }, "queue error");
