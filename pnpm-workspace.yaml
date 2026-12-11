@@ -21,6 +21,12 @@ minimumReleaseAgeExclude:
 # Advisories on the default branch: esbuild <= 0.24.2 (dev server) and
 # minimatch < 11.0.7 (ReDoS, plus a quadratic-compile-time regression in
 # 11.0.0-11.0.6). Both arrive transitively, so they are pinned here.
+# cross-spawn < 7.1.1 (command injection through shadcn's execa),
+# ws < 8.23.0 (unbounded pong, via engine.io) and engine.io < 6.6.13
+# (memory exhaustion) are transitive too.
 overrides:
   "esbuild@<0.25.0": 0.25.12
   "minimatch@>=7.0.0 <11.0.1": 11.0.10
+  "cross-spawn@>=7.0.0 <7.1.1": 7.1.1
+  "ws@>=8.0.0 <8.23.2": 8.23.2
+  "engine.io@<6.6.13": 6.6.13
