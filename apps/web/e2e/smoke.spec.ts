@@ -466,15 +466,15 @@ test("dashboard routes send anonymous visitors to sign-in", async ({ page }) => 
 });
 
 test.describe("appearance", () => {
-  test("dark is the default and the toggle survives a reload", async ({ page }) => {
+  test("light is the default and the toggle survives a reload", async ({ page }) => {
     await page.goto("/sign-in");
+    await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
+
+    await page.getByRole("button", { name: "Switch to dark theme" }).click();
     await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
 
-    await page.getByRole("button", { name: "Switch to light theme" }).click();
-    await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
-
     await page.reload();
-    await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
+    await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
   });
 });
 
