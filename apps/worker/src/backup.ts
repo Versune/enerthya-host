@@ -1,7 +1,11 @@
 import { createHash, randomBytes } from "node:crypto";
 import { mkdir, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { describeRestoredTables } from "@enerthya/core/backup-note";
+import {
+  compareTableRows,
+  describeVerifiedRestore,
+  type TableRows,
+} from "@enerthya/core/backup-note";
 import { decryptSecret } from "@enerthya/core/crypto";
 import {
   connectRuntime,
@@ -52,28 +56,55 @@ async function waitReady(runtime: RuntimeConnection, containerId: string): Promi
   throw new Error("The verification server did not accept connections within 90s.");
 }
 
-async function tableCount(
+/**
+ * Row counts per table, in one round trip. A table count alone cannot see an
+ * empty copy that kept the schema; comparing the rows can. The `query_to_xml`
+ * trick runs one `count(*)` per table inside a single statement, so the panel
+ * pays one exec per side instead of one per table.
+ */
+async function tableRowCounts(
   runtime: RuntimeConnection,
   containerId: string,
   database: string,
-): Promise<number> {
+  user: string,
+): Promise<TableRows[]> {
+  const query = [
+    "select table_name,",
+    "(xpath('/row/c/text()', query_to_xml(format('select count(*) as c from %I.%I', table_schema, table_name), false, true, '')))[1]::text::bigint as rows",
+    "from information_schema.tables",
+    "where table_schema = 'public' and table_type = 'BASE TABLE'",
+    "order by table_name",
+  ].join(" ");
+
   const { code, output } = await execCapture(runtime.client, containerId, [
     "psql",
     "-U",
-    "postgres",
+    user,
     "-d",
     database,
-    "-tAc",
-    "select count(*) from information_schema.tables where table_schema = 'public'",
+    "-tA",
+    "-F",
+    "\t",
+    "-c",
+    query,
   ]);
-  if (code !== 0) throw new Error(`Counting tables failed: ${output.toString().slice(0, 200)}`);
-  return Number.parseInt(output.toString().trim(), 10) || 0;
+  if (code !== 0) throw new Error(`Counting rows failed: ${output.toString().slice(0, 300)}`);
+
+  return output
+    .toString()
+    .split("\n")
+    .map((line) => line.trim())
+    .filter((line) => line.length > 0)
+    .map((line) => {
+      const [table, rows] = line.split("\t");
+      return { table: table ?? line, rows: Number.parseInt(rows ?? "0", 10) || 0 };
+    });
 }
 
 /**
  * Dumps a managed database and then **restores it into a throwaway server**,
- * comparing the table count. A dump that was written is not a backup; one that
- * was restored is.
+ * comparing every table's row count. A dump that was written is not a backup;
+ * one that came back row for row is.
  *
  * The row is claimed before any work starts: a duplicate or re-delivered job
  * finds it out of `scheduled`, returns, and cannot overwrite the owner's
@@ -121,7 +152,12 @@ export async function runBackup(backupId: string): Promise<void> {
     dumpPath = join(BACKUP_DIR, `${backupId}.dump`);
     await writeFile(dumpPath, dump.output);
 
-    const sourceTables = await tableCount(runtime, source.Id, credentials.database);
+    const sourceRows = await tableRowCounts(
+      runtime,
+      source.Id,
+      credentials.database,
+      credentials.username,
+    );
 
     // A second server, nothing mounted, no published port: if the dump is
     // broken this is where it shows.
@@ -170,12 +206,9 @@ export async function runBackup(backupId: string): Promise<void> {
       throw new Error(`pg_restore failed: ${restored.output.toString().slice(-300)}`);
     }
 
-    const restoredTables = await tableCount(runtime, verification.id, "verify");
-    if (restoredTables !== sourceTables) {
-      throw new Error(
-        `Restore verification failed: the source has ${sourceTables} tables, the restored copy has ${restoredTables}.`,
-      );
-    }
+    const restoredRows = await tableRowCounts(runtime, verification.id, "verify", "postgres");
+    const mismatch = compareTableRows(sourceRows, restoredRows);
+    if (mismatch) throw new Error(`Restore verification failed: ${mismatch}`);
 
     // The dump is only worth keeping where losing this host cannot take it.
     // With a bucket configured it is uploaded and the local copy removed;
@@ -199,7 +232,7 @@ export async function runBackup(backupId: string): Promise<void> {
       sizeBytes: dump.output.length,
       verifiedAt: new Date(),
       finishedAt: new Date(),
-      error: `sha256 ${checksum}; ${describeRestoredTables(restoredTables)}`,
+      error: `sha256 ${checksum}; ${describeVerifiedRestore(sourceRows)}`,
     });
   } catch (error) {
     // A dump that could not be restored is not a backup; do not keep it.
