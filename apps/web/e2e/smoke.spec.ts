@@ -147,17 +147,18 @@ test.describe
       await signIn(page);
       await page.goto("/servers");
 
-      await page.locator("summary", { hasText: "Add a server" }).click();
-      await expect(page.locator('form[data-hydrated="true"]')).toBeVisible();
+      const serverForm = page.locator("details.add-server").first();
+      await serverForm.locator("summary").click();
+      await expect(serverForm.locator('form[data-hydrated="true"]')).toBeVisible();
 
-      await page.getByLabel("Name", { exact: true }).fill("E2E Box");
-      await page.getByLabel("Host", { exact: true }).fill("e2e.example.com");
-      await page.getByLabel("Port").fill("2222");
-      await page.getByLabel("SSH user").fill("deploy");
-      await page
+      await serverForm.getByLabel("Name", { exact: true }).fill("E2E Box");
+      await serverForm.getByLabel("Host", { exact: true }).fill("e2e.example.com");
+      await serverForm.getByLabel("Port").fill("2222");
+      await serverForm.getByLabel("SSH user").fill("deploy");
+      await serverForm
         .getByLabel("Private key")
         .fill("-----BEGIN OPENSSH PRIVATE KEY-----\ntest\n-----END-----");
-      await page.getByRole("button", { name: "Add server" }).click();
+      await serverForm.getByRole("button", { name: "Add server" }).click();
 
       const row = page.locator(".server", { hasText: "E2E Box" });
       await expect(row).toBeVisible();
@@ -172,11 +173,12 @@ test.describe
       await signIn(page);
       await page.goto("/projects");
       await page.getByRole("heading", { name: "0 projects." }).waitFor();
-      await page.locator("details.add-project").first().locator("summary").click();
-      await expect(page.locator('form[data-hydrated="true"]')).toBeVisible();
+      const disclosure = page.locator("details.add-project").first();
+      await disclosure.locator("summary").click();
+      await expect(disclosure.locator('form[data-hydrated="true"]')).toBeVisible();
 
-      await page.getByLabel("Name", { exact: true }).fill("E2E Project");
-      await page.getByRole("button", { name: "Create project" }).click();
+      await disclosure.getByLabel("Name", { exact: true }).fill("E2E Project");
+      await disclosure.getByRole("button", { name: "Create project" }).click();
 
       const row = page.locator(".project", { hasText: "E2E Project" });
       await expect(row).toBeVisible();
@@ -195,20 +197,24 @@ test.describe
       // enough for a strict locator to fail. Wait for the page's own heading,
       // then take the first disclosure.
       await page.getByRole("heading", { name: "0 projects." }).waitFor();
-      await page.locator("details.add-project").first().locator("summary").click();
-      await expect(page.locator('form[data-hydrated="true"]')).toBeVisible();
-      await page.getByLabel("Name", { exact: true }).fill("App Project");
-      await page.getByRole("button", { name: "Create project" }).click();
+      const projectForm = page.locator("details.add-project").first();
+      await projectForm.locator("summary").click();
+      await expect(projectForm.locator('form[data-hydrated="true"]')).toBeVisible();
+      await projectForm.getByLabel("Name", { exact: true }).fill("App Project");
+      await projectForm.getByRole("button", { name: "Create project" }).click();
       await expect(page.getByText("App Project")).toBeVisible();
 
       await page.goto("/applications");
-      await page.locator("summary", { hasText: "Create an application" }).click();
-      await expect(page.locator('form[data-hydrated="true"]')).toBeVisible();
+      const applicationForm = page.locator("details.add-project").first();
+      await applicationForm.locator("summary").click();
+      await expect(applicationForm.locator('form[data-hydrated="true"]')).toBeVisible();
 
-      await page.getByLabel("Name", { exact: true }).fill("E2E App");
-      await page.getByLabel("Environment").selectOption({ label: "App Project · production" });
-      await page.getByLabel("Repository").fill("https://github.com/example/app");
-      await page.getByRole("button", { name: "Create application" }).click();
+      await applicationForm.getByLabel("Name", { exact: true }).fill("E2E App");
+      await applicationForm
+        .getByLabel("Environment")
+        .selectOption({ label: "App Project · production" });
+      await applicationForm.getByLabel("Repository").fill("https://github.com/example/app");
+      await applicationForm.getByRole("button", { name: "Create application" }).click();
 
       const row = page.locator(".project", { hasText: "E2E App" });
       await expect(row).toBeVisible();
