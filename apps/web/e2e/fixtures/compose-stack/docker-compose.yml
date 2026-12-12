@@ -1,0 +1,28 @@
+# The stack docs/compose-example.md documents, committed as a deployable
+# repository: one entry that publishes a port, one private service behind a
+# health-gated depends_on, and a named volume.
+services:
+  web:
+    image: nginx:1.29-alpine
+    ports:
+      - "8080:80"
+    environment:
+      GREETING: hello
+    depends_on:
+      cache:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1/"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+      start_period: 5s
+
+  cache:
+    image: redis:7-alpine
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      retries: 3

@@ -10,7 +10,7 @@ export default defineConfig({
   testDir: "./e2e",
   // The installer suite drives an installed panel (see
   // playwright.installer.config.ts), not this dev server.
-  testIgnore: /installer\.spec\.ts/,
+  testIgnore: /(installer|compose-deploy)\.spec\.ts/,
   fullyParallel: false,
   forbidOnly: Boolean(process.env.CI),
   retries: process.env.CI ? 2 : 0,
