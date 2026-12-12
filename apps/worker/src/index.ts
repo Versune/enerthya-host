@@ -13,6 +13,7 @@ import {
   DEPLOY_QUEUE,
   type DeployJob,
   enqueueDeployment,
+  enqueueDropRestoreJob,
   ORGANIZATION_QUEUE,
   PROJECT_QUEUE,
   redisConnection,
@@ -26,7 +27,7 @@ import {
 } from "@enerthya/db";
 import { Worker } from "bullmq";
 import { startApplicationWorker } from "./application-worker";
-import { sweepVerificationContainers } from "./backup";
+import { expireRestores, sweepVerificationContainers } from "./backup";
 import { startBackupScheduler } from "./backup-scheduler";
 import { startDatabaseWorker } from "./database-worker";
 import { runDeployment } from "./deploy";
@@ -160,6 +161,25 @@ if (redisUrl) {
       );
   }, 5 * 60_000);
   deadline.unref();
+
+  // A restore exists to be looked at. Without this it stays on the operator's
+  // disk forever, so the sweep drops it after the TTL.
+  const restoreSweep = setInterval(() => {
+    void expireRestores()
+      .then(async (ids) => {
+        for (const id of ids) {
+          await enqueueDropRestoreJob(redisUrl, id).catch((error: unknown) =>
+            logger.error({ backupId: id, err: error }, "could not queue the restore drop"),
+          );
+        }
+        if (ids.length > 0) logger.warn({ backupIds: ids }, "restore databases expired");
+      })
+      .catch((error: unknown) =>
+        logger.error({ err: error }, "could not look for expired restores"),
+      );
+  }, 30 * 60_000);
+  restoreSweep.unref();
+
   void reconcileOrganizationTeardowns(redisUrl);
   logger.info(
     {
