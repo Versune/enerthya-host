@@ -69,9 +69,10 @@ path.
   inspects the name, adopts it when it is running, removes it when it is a corpse, and after a
   successful swap stops every other container carrying the application label. A drop costs one failed
   deployment and one retry, not a duplicated stack.
-- The reconciler (`selectStaleDeployments` and `enqueueDeployment(..., { resume: true })`, with the
-  30-second attempt heartbeat) resumes the run at its first unfinished step; the `deployment_step`
-  rows are what make that safe.
+- The reconciler marks a stale attempt failed (`selectStaleDeployments`) and re-enqueues the
+  deployment (`selectInFlightDeployments` → `enqueueDeployment(..., { resume: true })`), with the
+  30-second attempt heartbeat; the resumed run continues at its first unfinished step, and the
+  `deployment_step` rows are what make that safe.
 - The worker does not retry inside a step: it cannot know whether `create` or `start` reached the
   daemon. It evicts the dead client, reconnects on the next call, and re-verifies the host key — a
   changed key is a refusal, not a retry.
