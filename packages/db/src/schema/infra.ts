@@ -20,6 +20,7 @@ import {
   buildType,
   databaseEngine,
   databaseStatus,
+  deploymentServiceStatus,
   deploymentStatus,
   deploymentStepName,
   deploymentStepStatus,
@@ -221,6 +222,34 @@ export const deploymentAttempts = pgTable(
   ],
 );
 
+/**
+ * One row per service of a Compose deployment. The status on `deployment` says
+ * whether the stack came up; this says which service did not, so the panel can
+ * name the failing service instead of the whole stack.
+ *
+ * The id is the (deployment, service) pair, so re-planning a stack updates the
+ * rows it already has instead of duplicating them.
+ */
+export const deploymentServices = pgTable(
+  "deployment_service",
+  {
+    id: text("id").primaryKey(),
+    deploymentId: text("deployment_id")
+      .notNull()
+      .references(() => deployments.id, { onDelete: "cascade" }),
+    /** Service name as written in the Compose file. */
+    service: text("service").notNull(),
+    containerId: text("container_id"),
+    status: deploymentServiceStatus("status").notNull().default("pending"),
+    /** Set when the compose file declares a healthcheck for this service. */
+    healthcheckUrl: text("healthcheck_url"),
+    error: text("error"),
+    startedAt: timestamp("started_at", { withTimezone: true }),
+    finishedAt: timestamp("finished_at", { withTimezone: true }),
+  },
+  (table) => [uniqueIndex("deployment_service_key_idx").on(table.deploymentId, table.service)],
+);
+
 export const domains = pgTable(
   "domain",
   {
@@ -364,7 +393,7 @@ export const applicationsRelations = relations(applications, ({ one, many }) => 
   variables: many(environmentVariables),
 }));
 
-export const deploymentsRelations = relations(deployments, ({ one }) => ({
+export const deploymentsRelations = relations(deployments, ({ one, many }) => ({
   application: one(applications, {
     fields: [deployments.applicationId],
     references: [applications.id],
@@ -373,6 +402,14 @@ export const deploymentsRelations = relations(deployments, ({ one }) => ({
     fields: [deployments.rollbackOfId],
     references: [deployments.id],
     relationName: "rollback",
+  }),
+  services: many(deploymentServices),
+}));
+
+export const deploymentServicesRelations = relations(deploymentServices, ({ one }) => ({
+  deployment: one(deployments, {
+    fields: [deploymentServices.deploymentId],
+    references: [deployments.id],
   }),
 }));
 
