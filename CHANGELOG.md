@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.12.47](https://github.com/Versune/enerthya-host/compare/v0.12.46...v0.12.47) (2026-12-12)
+
+
+### Features
+
+* **db:** add deployment_service table for Compose stacks ([#226](https://github.com/Versune/enerthya-host/issues/226)) ([2b5090e](https://github.com/Versune/enerthya-host/commit/2b5090ed0bcee06cf74cc5a75e121f009eb4d696))
+* **web:** accept and show a compose application kind ([#227](https://github.com/Versune/enerthya-host/issues/227)) ([d10873d](https://github.com/Versune/enerthya-host/commit/d10873d5c2271cfb3cc2944446cda8f8b6e87d51))
+
 ## [0.12.46](https://github.com/Versune/enerthya-host/compare/v0.12.45...v0.12.46) (2026-12-12)
 
 
