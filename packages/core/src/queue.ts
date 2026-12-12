@@ -15,7 +15,9 @@ export type DeployJob = { deploymentId: string; resume?: boolean };
 export type DatabaseJob =
   | { databaseId: string; action: "provision"; organizationId?: never; backupId?: never }
   | { databaseId: string; action: "remove"; organizationId: string; backupId?: never }
-  | { backupId: string; action: "backup"; databaseId?: never; organizationId?: never };
+  | { backupId: string; action: "backup"; databaseId?: never; organizationId?: never }
+  | { backupId: string; action: "restore"; databaseId?: never; organizationId?: never }
+  | { backupId: string; action: "drop-restore"; databaseId?: never; organizationId?: never };
 export type ApplicationJob = {
   applicationId: string;
   organizationId: string;
@@ -151,6 +153,26 @@ export async function enqueueDatabaseJob(
 /** Queues one backup; the id pairs the job with the backup row. */
 export async function enqueueBackupJob(redisUrl: string, backupId: string): Promise<void> {
   await addDatabaseJob(redisUrl, `backup-${backupId}`, { backupId, action: "backup" });
+}
+
+/**
+ * Queues a restore check for one backup. The job id carries a timestamp: the
+ * same dump can be restored again after a failure, and BullMQ drops a duplicate
+ * id instead of running it.
+ */
+export async function enqueueRestoreJob(redisUrl: string, backupId: string): Promise<void> {
+  await addDatabaseJob(redisUrl, `restore-${backupId}-${Date.now()}`, {
+    backupId,
+    action: "restore",
+  });
+}
+
+/** Queues the removal of a restore database; the id carries the attempt time. */
+export async function enqueueDropRestoreJob(redisUrl: string, backupId: string): Promise<void> {
+  await addDatabaseJob(redisUrl, `drop-restore-${backupId}-${Date.now()}`, {
+    backupId,
+    action: "drop-restore",
+  });
 }
 
 async function addDatabaseJob(redisUrl: string, jobId: string, data: DatabaseJob): Promise<void> {

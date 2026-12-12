@@ -294,6 +294,16 @@ export const backups = pgTable(
     sizeBytes: bigint("size_bytes", { mode: "number" }),
     /** Set only after the dump was restored into a throwaway server. */
     verifiedAt: timestamp("verified_at", { withTimezone: true }),
+    /**
+     * Per-table row counts taken at dump time. A restore made later compares
+     * against these, because the source has moved on by then.
+     */
+    tableCounts: jsonb("table_counts").$type<{ table: string; rows: number }[]>(),
+    /** The last restore check: which database it produced and how it went. */
+    restoreState: text("restore_state"),
+    restoredDatabase: text("restored_database"),
+    restoredAt: timestamp("restored_at", { withTimezone: true }),
+    restoreNote: text("restore_note"),
     error: text("error"),
     startedAt: timestamp("started_at", { withTimezone: true }),
     finishedAt: timestamp("finished_at", { withTimezone: true }),
