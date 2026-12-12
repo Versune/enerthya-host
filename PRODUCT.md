@@ -37,9 +37,10 @@ operator can use the guided NGINX deployment to check the worker and the HTTP pa
 ## Positioning
 
 A managed Postgres backup earns its successful status after the worker restores the dump into an
-isolated instance and compares the count of tables in the public schema. The worker records the
-dump checksum and the result. Each managed database shows its backup history in the panel. A
-workflow to restore into a separate database is next.
+isolated instance and compares every table's row count with the source. The worker records the dump
+checksum and the result. Each managed database shows its backup history in the panel, and a finished
+backup can be restored into a database beside the managed one — `restore_<backup id>` on the same
+server — with the target and the outcome recorded on the row.
 
 ## Operating Context
 
@@ -65,12 +66,13 @@ attempt, and the backup record to describe the dump and its verification.
 ## Brand Commitments
 
 - The name is Enerthya Host, developed under Versune. Copy is English.
-- The existing visual system is binding: white and near-black, Archivo for display and UI, IBM
-  Plex Mono for labels, commands and data, hairline rules, sharp 2px corners, no shadows, no
-  gradients, no glass. Two exceptions: a colourless card spotlight and a frosted sticky topbar;
-  both are pointer enhancements and fall back to a plain surface for touch or reduced motion.
-- Mint is a semantic colour, not a brand wash: it may only mark a verified equality (`A = A`), a
-  passing checksum or a confirmed verification row. It is never a button, heading or background.
+- The existing visual system is binding: a soft lavender canvas, white cards with a hairline and a
+  low shadow, 10/14/18px radii, and one indigo accent for the action and the current location.
+  Archivo carries display and UI; IBM Plex Mono is reserved for machine data (logs, terminal,
+  addresses, fingerprints). The topbar is the only glass surface in the product.
+- Mint (`--ok`) is a semantic colour, not a brand wash: it may only mark a verified equality
+  (`A = A`), a passing checksum or a confirmed verification row. It is never a button, heading or
+  background.
 - Honesty is part of the brand: no invented metrics, no fabricated output, no disabled control
   pretending to be a feature.
 

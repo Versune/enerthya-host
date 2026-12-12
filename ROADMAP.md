@@ -33,6 +33,9 @@ See the [latest published release](https://github.com/Versune/enerthya-host/rele
 | Web terminal | a shell inside the running container, opened from the panel, run as a TTY exec in the worker and carried over Postgres channels |
 | Scheduled backups | an interval and a retention window per database, with the upload to S3/R2/MinIO and the restore check done by a sweep in the worker |
 | Backup history | per-database records with timestamps, destination, restore verification and recorded checksums |
+| Verified restore | the dump is restored into a throwaway server and compared table by table, not just by table count; the per-table counts are stored with the backup |
+| Restore into a database | a finished backup is restored into `restore_<backup id>` beside the managed database, compared against the recorded counts, and recorded on the row |
+| Restore cleanup | `Drop` on the row removes that database on request, and a 30-minute sweep drops any restore older than `ENERTHYA_RESTORE_TTL_HOURS` (168h) |
 | Host metrics | CPU, memory, disk and uptime from the machine, polled by the panel over a channel |
 | Email | deployment failures rendered with react-email and sent through SMTP by the worker |
 | Team | members and invitations with owner/admin/member roles, the invitation link accepted by the invitee |
@@ -41,10 +44,7 @@ See the [latest published release](https://github.com/Versune/enerthya-host/rele
 
 1. Add real Docker installer coverage to CI. Exercise dependency readiness, upgrade, rollback,
    and the first-deploy preview with Postgres and Redis running in Compose.
-2. Recover queued deploys and interrupted backups safely. Each attempt needs a recorded outcome
-   after the worker or queue restarts.
-3. Restore a managed Postgres backup into a separate database with a verified result.
-4. Support Docker Compose workloads after the single-app deploy and recovery flows are covered.
+2. Support Docker Compose workloads after the single-app deploy and recovery flows are covered.
 
 ## Later
 

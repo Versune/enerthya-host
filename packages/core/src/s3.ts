@@ -44,6 +44,11 @@ export function signDeleteObject(config: S3Config, key: string, now = new Date()
   return signRequest(config, "DELETE", key, sha256Hex(Buffer.alloc(0)), now);
 }
 
+/** AWS Signature V4 for a GET; the payload hash is the empty-body digest. */
+export function signGetObject(config: S3Config, key: string, now = new Date()): SignedRequest {
+  return signRequest(config, "GET", key, sha256Hex(Buffer.alloc(0)), now);
+}
+
 function signRequest(
   config: S3Config,
   method: string,
@@ -128,6 +133,22 @@ export async function deleteObject(config: S3Config, key: string): Promise<void>
       `The bucket refused the delete (${response.status}): ${(await response.text()).slice(0, 200)}`,
     );
   }
+}
+
+/** Downloads one object. Throws with the service's message when it refuses. */
+export async function getObject(config: S3Config, key: string): Promise<Buffer> {
+  const request = signGetObject(config, key);
+  const response = await fetch(request.url, {
+    method: "GET",
+    headers: request.headers,
+    signal: AbortSignal.timeout(120_000),
+  });
+  if (!response.ok) {
+    throw new Error(
+      `The bucket refused the download (${response.status}): ${(await response.text()).slice(0, 200)}`,
+    );
+  }
+  return Buffer.from(await response.arrayBuffer());
 }
 
 /** Reads the destination from the install's environment, or null when unset. */

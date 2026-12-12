@@ -1,6 +1,11 @@
 import { randomBytes, randomUUID } from "node:crypto";
 import { decryptSecret, encryptSecret } from "@enerthya/core/crypto";
-import { enqueueBackupJob, enqueueDatabaseJob } from "@enerthya/core/queue";
+import {
+  enqueueBackupJob,
+  enqueueDatabaseJob,
+  enqueueDropRestoreJob,
+  enqueueRestoreJob,
+} from "@enerthya/core/queue";
 import {
   type BackupSummary,
   countDatabases,
@@ -10,11 +15,13 @@ import {
   insertBackup,
   insertManagedDatabase,
   type ManagedDatabaseSummary,
+  selectBackupJob,
   selectDatabaseBackups,
   selectLatestBackups,
   selectManagedDatabaseCredentials,
   selectManagedDatabases,
   setBackupSchedule,
+  updateBackup,
 } from "@enerthya/db";
 import { MAX_DATABASES_PER_ORGANIZATION, QuotaExceededError } from "./quota";
 
@@ -141,6 +148,59 @@ export async function getDatabaseBackupHistory(
 
   const backups = await selectDatabaseBackups(db, organizationId, databaseId, limit + 1, offset);
   return { database, backups: backups.slice(0, limit), hasOlder: backups.length > limit };
+}
+
+/**
+ * Queues a restore check for one backup. Ownership is proved through the
+ * database the backup belongs to: a backup id from another organization's
+ * install resolves to no database here and is reported as not found.
+ */
+export async function requestRestore(organizationId: string, backupId: string): Promise<string> {
+  const db = getDb();
+  const backup = await selectBackupJob(db, backupId);
+  if (!backup || !(await findManagedDatabase(db, organizationId, backup.databaseId))) {
+    throw new Error("Backup not found");
+  }
+  if (backup.status !== "succeeded") {
+    throw new Error("Only a finished backup can be restored");
+  }
+
+  const redisUrl = process.env.REDIS_URL;
+  try {
+    if (!redisUrl) throw new Error("REDIS_URL is not set in the panel's environment.");
+    await enqueueRestoreJob(redisUrl, backupId);
+  } catch (error) {
+    throw new QueueUnavailableError(
+      error instanceof Error ? error.message : "The queue is unreachable.",
+    );
+  }
+
+  await updateBackup(db, backupId, { restoreState: "queued", restoreNote: "Queued." });
+  return backupId;
+}
+
+/** Queues the removal of the database a finished restore created. */
+export async function requestDropRestore(organizationId: string, backupId: string): Promise<void> {
+  const db = getDb();
+  const backup = await selectBackupJob(db, backupId);
+  if (!backup || !(await findManagedDatabase(db, organizationId, backup.databaseId))) {
+    throw new Error("Backup not found");
+  }
+  if (backup.restoreState !== "succeeded") {
+    throw new Error("There is no restore to drop");
+  }
+
+  const redisUrl = process.env.REDIS_URL;
+  try {
+    if (!redisUrl) throw new Error("REDIS_URL is not set in the panel's environment.");
+    await enqueueDropRestoreJob(redisUrl, backupId);
+  } catch (error) {
+    throw new QueueUnavailableError(
+      error instanceof Error ? error.message : "The queue is unreachable.",
+    );
+  }
+
+  await updateBackup(db, backupId, { restoreState: "dropping", restoreNote: "Dropping…" });
 }
 
 /** Queues a dump; the worker verifies it by restoring it before it counts. */
