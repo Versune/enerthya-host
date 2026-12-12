@@ -111,11 +111,19 @@ jobs:
           set -euo pipefail
           sudo bash install.sh --version v0.0.0-ci-a --bind 127.0.0.1 --port 8420 --url http://127.0.0.1:8420 --with-runtime
           curl -fsS --noproxy '*' http://127.0.0.1:8420/api/ready
-      - name: First deploy through the real worker
+      - name: Deploy the example and the compose stack through the real worker
         run: |
           set -euo pipefail
+          # The compose spec reads deployment_service itself. The panel container
+          # already holds the database URL in its environment; swap its Compose
+          # hostname for the host port the install publishes.
+          PANEL_ENV="$(sudo docker inspect enerthya-panel-1 --format '{{range .Config.Env}}{{println .}}{{end}}')"
+          export INSTALLER_DATABASE_URL="$(printf '%s\n' "$PANEL_ENV" | grep '^DATABASE_URL=' | cut -d= -f2- | sed 's/@postgres:5432/@127.0.0.1:5432/')"
           pnpm --filter @enerthya/web exec playwright install --with-deps chromium
-          INSTALLER_URL=http://127.0.0.1:8420 pnpm --filter @enerthya/web exec playwright test --config=playwright.installer.config.ts
+          # The example card is only offered while the organization has no
+          # deployments, so the installer spec runs before the compose stack.
+          INSTALLER_URL=http://127.0.0.1:8420 pnpm --filter @enerthya/web exec playwright test --config=playwright.installer.config.ts e2e/installer.spec.ts
+          INSTALLER_URL=http://127.0.0.1:8420 pnpm --filter @enerthya/web exec playwright test --config=playwright.installer.config.ts e2e/compose-deploy.spec.ts
       - name: Upgrade keeps the install state
         run: |
           set -euo pipefail

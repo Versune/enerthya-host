@@ -3,6 +3,11 @@
 # is needed there.
 FROM node:24-alpine
 
+# The worker clones git repositories with the `git` binary and connects with
+# `ssh` when the application has a deploy key; the Node base image ships
+# neither, so a git-backed deployment fails at the clone step without this.
+RUN apk add --no-cache git openssh-client
+
 WORKDIR /app
 ENV NODE_ENV=production \
     PORT=8420 \

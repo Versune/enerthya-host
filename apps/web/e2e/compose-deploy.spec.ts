@@ -1,0 +1,118 @@
+import { createDb, selectDeploymentServices } from "@enerthya/db";
+import { expect, test } from "@playwright/test";
+import { signInToInstall } from "./support/install-auth";
+
+/**
+ * The documented nginx + redis stack, deployed through the installed panel and
+ * its real worker: clone from a real git remote, both images, the health-gated
+ * `depends_on`, the entry's HTTP check and the published port.
+ *
+ * The git remote is a bare repository built from e2e/fixtures/compose-stack and
+ * served over smart HTTP by e2e/support/compose-fixture-server.mjs; the worker
+ * refuses file:// URLs, so the fixture has to arrive through the same clone
+ * path a real repository does.
+ */
+const DATABASE_URL = process.env.INSTALLER_DATABASE_URL ?? process.env.E2E_DATABASE_URL;
+const FIXTURE_URL = process.env.COMPOSE_FIXTURE_URL ?? "http://127.0.0.1:8931/compose-stack.git";
+
+const DEPLOY_TIMEOUT_MS = 6 * 60_000;
+
+function database() {
+  if (!DATABASE_URL) {
+    throw new Error(
+      "Set INSTALLER_DATABASE_URL to the installed panel's Postgres URL so the spec can read deployment_service.",
+    );
+  }
+  return createDb(DATABASE_URL);
+}
+
+test("the compose example reaches healthy services and answers on its entry port", async ({
+  page,
+  request,
+}) => {
+  test.setTimeout(DEPLOY_TIMEOUT_MS + 120_000);
+  await signInToInstall(page);
+
+  const db = database();
+  try {
+    const project = await page.request.post("/api/projects", {
+      data: { name: `Compose ${Date.now().toString(36)}` },
+    });
+    expect(project.status()).toBe(201);
+    const { id: projectId } = (await project.json()) as { id: string };
+
+    const environment = await db.query.environments.findFirst({
+      where: (table, { and, eq }) =>
+        and(eq(table.projectId, projectId), eq(table.slug, "production")),
+    });
+    expect(environment, "the new project has a production environment").toBeTruthy();
+
+    const application = await page.request.post("/api/applications", {
+      data: {
+        name: "Compose Example",
+        environmentId: environment?.id,
+        sourceType: "git",
+        kind: "compose",
+        gitUrl: FIXTURE_URL,
+        gitBranch: "main",
+        port: 80,
+        healthcheckPath: "/",
+      },
+    });
+    expect(application.status()).toBe(201);
+    const { id: applicationId } = (await application.json()) as { id: string };
+
+    const queued = await page.request.post(`/api/applications/${applicationId}/deploy`);
+    expect(queued.status()).toBe(202);
+    const { id: deploymentId } = (await queued.json()) as { id: string };
+
+    // The worker owns the states; poll the row it writes instead of the panel,
+    // and report the worker's own error and log when it fails.
+    let deployment = await db.query.deployments.findFirst({
+      where: (table, { eq }) => eq(table.id, deploymentId),
+    });
+    const deadline = Date.now() + DEPLOY_TIMEOUT_MS;
+    while (deployment?.status !== "running" && deployment?.status !== "failed") {
+      if (Date.now() > deadline) {
+        throw new Error(
+          `Deployment ${deploymentId} was still ${deployment?.status ?? "missing"} after ${DEPLOY_TIMEOUT_MS / 60_000} minutes.`,
+        );
+      }
+      await new Promise((resolve) => setTimeout(resolve, 2_000));
+      deployment = await db.query.deployments.findFirst({
+        where: (table, { eq }) => eq(table.id, deploymentId),
+      });
+    }
+
+    if (deployment?.status === "failed") {
+      const services = await selectDeploymentServices(db, deploymentId);
+      throw new Error(
+        `Deployment failed: ${deployment.error ?? "no error recorded"}\n` +
+          `Services: ${JSON.stringify(services, null, 2)}\nLog:\n${deployment.log ?? ""}`,
+      );
+    }
+
+    expect(deployment?.status).toBe("running");
+    expect(deployment?.hostPort, "the entry published a host port").toBeTruthy();
+
+    const services = await selectDeploymentServices(db, deploymentId);
+    expect(services.map((service) => service.service)).toEqual(["cache", "web"]);
+    expect(services.map((service) => service.status)).toEqual(["healthy", "healthy"]);
+
+    // Health-gated depends_on, proven by the rows: the cache was healthy before
+    // the entry began starting, and the log names the wait it performed.
+    const cache = services.find((service) => service.service === "cache");
+    const web = services.find((service) => service.service === "web");
+    expect(cache?.finishedAt, "cache finished its health check").toBeTruthy();
+    expect(web?.startedAt, "web recorded its start").toBeTruthy();
+    expect(cache?.finishedAt?.getTime()).toBeLessThanOrEqual(web?.startedAt?.getTime() ?? 0);
+    expect(deployment?.log).toContain("Waiting for cache to be healthy.");
+    expect(deployment?.log).toContain("Service cache is healthy.");
+
+    const entry = await request.get(`http://127.0.0.1:${deployment?.hostPort}/`);
+    expect(entry.status()).toBe(200);
+    expect(await entry.text()).toContain("Welcome to nginx!");
+  } finally {
+    await db.$client.end();
+  }
+});
