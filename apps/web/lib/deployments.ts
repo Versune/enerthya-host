@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { enqueueDeployment } from "@enerthya/core/queue";
+import { targetRefusal } from "@enerthya/core/target";
 import {
   applicationInOrganization,
   countInFlightDeployments,
@@ -11,9 +12,11 @@ import {
   getDb,
   insertDeployment,
   type RollbackCandidate,
+  selectApplicationServer,
   selectDeploymentDetails,
   selectDeploymentServices,
   selectDeployments,
+  selectDeployServer,
   selectRollbackCandidate,
   selectRollbackCandidates,
   transitionDeployment,
@@ -31,7 +34,37 @@ export class RollbackUnavailableError extends Error {}
 /** The organization already has a deployment in flight. */
 export class DeploymentQuotaError extends Error {}
 
+/** The server an application is placed on cannot receive a deployment now. */
+export class TargetUnavailableError extends Error {}
+
 const MAX_IN_FLIGHT_DEPLOYMENTS = 1;
+
+/**
+ * Where a deployment goes, checked right before the row is written. The
+ * application's placement is re-read here, not trusted from the request: a
+ * probe goes stale, and a queued job that cannot connect would fail after a
+ * build instead of now with a sentence.
+ */
+async function placementFor(
+  db: Database,
+  applicationId: string,
+  serverIdOverride?: string | null,
+): Promise<string | null> {
+  if (serverIdOverride !== undefined) {
+    if (!serverIdOverride) return null;
+    const override = await selectDeployServer(db, serverIdOverride);
+    if (!override) throw new TargetUnavailableError("That server no longer exists.");
+    const refusal = targetRefusal(override);
+    if (refusal) throw new TargetUnavailableError(refusal);
+    return override.id;
+  }
+
+  const server = await selectApplicationServer(db, applicationId);
+  if (!server) return null;
+  const refusal = targetRefusal(server);
+  if (refusal) throw new TargetUnavailableError(refusal);
+  return server.id;
+}
 
 /**
  * One deployment at a time per organization, checked under an advisory lock so
@@ -106,7 +139,13 @@ export function listRollbackCandidates(organizationId: string): Promise<Rollback
  */
 async function recordAndEnqueue(
   db: Database,
-  input: { id: string; applicationId: string; imageTag?: string; rollbackOfId?: string },
+  input: {
+    id: string;
+    applicationId: string;
+    imageTag?: string;
+    rollbackOfId?: string;
+    serverId: string | null;
+  },
 ): Promise<string> {
   await insertDeployment(db, input);
 
@@ -134,9 +173,10 @@ export async function startDeployment(
   if (!(await applicationInOrganization(db, organizationId, applicationId))) {
     throw new Error("Application not found");
   }
-  return withDeploymentAdmission(db, organizationId, () =>
-    recordAndEnqueue(db, { id: randomUUID(), applicationId }),
-  );
+  return withDeploymentAdmission(db, organizationId, async () => {
+    const serverId = await placementFor(db, applicationId);
+    return recordAndEnqueue(db, { id: randomUUID(), applicationId, serverId });
+  });
 }
 
 /**
@@ -159,12 +199,17 @@ export async function startRollback(
     );
   }
 
-  return withDeploymentAdmission(db, organizationId, () =>
-    recordAndEnqueue(db, {
+  // The image exists on the host that served it, so the rollback is placed
+  // there — not where the application points now. The worker refuses a
+  // mismatch if the two ever disagree.
+  return withDeploymentAdmission(db, organizationId, async () => {
+    const serverId = await placementFor(db, applicationId, candidate.serverId);
+    return recordAndEnqueue(db, {
       id: randomUUID(),
       applicationId,
       imageTag: candidate.imageTag,
       rollbackOfId: candidate.deploymentId,
-    }),
-  );
+      serverId,
+    });
+  });
 }

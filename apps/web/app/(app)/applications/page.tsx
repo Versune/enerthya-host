@@ -11,6 +11,7 @@ import { listApplications } from "@/lib/applications";
 import { currentOrganization } from "@/lib/current-org";
 import { listRollbackCandidates } from "@/lib/deployments";
 import { listProjects } from "@/lib/projects";
+import { ensureLocalServer, listServers } from "@/lib/servers";
 
 export const dynamic = "force-dynamic";
 
@@ -22,10 +23,14 @@ export default async function ApplicationsPage() {
   const context = await currentOrganization();
   if (!context) redirect("/sign-in");
 
-  const [applications, projects, rollbackCandidates] = await Promise.all([
+  // The server picker needs the local row to exist, and only a server that
+  // passed a connection test can be chosen; the local row is always allowed.
+  await ensureLocalServer(context.organization.id);
+  const [applications, projects, rollbackCandidates, servers] = await Promise.all([
     listApplications(context.organization.id),
     listProjects(context.organization.id),
     listRollbackCandidates(context.organization.id),
+    listServers(context.organization.id),
   ]);
   const rollbackable = new Set(rollbackCandidates.map((candidate) => candidate.applicationId));
   const canWrite = roleAtLeast(context.role, "admin");
@@ -102,7 +107,17 @@ export default async function ApplicationsPage() {
             <Plus size={16} strokeWidth={1.75} aria-hidden />
             Create an application
           </summary>
-          <ApplicationForm environments={environments} />
+          <ApplicationForm
+            environments={environments}
+            servers={servers
+              .filter((server) => server.isLocal || server.status === "ready")
+              .map((server) => ({
+                id: server.id,
+                name: server.name,
+                host: server.host,
+                isLocal: server.isLocal,
+              }))}
+          />
         </details>
       ) : null}
       {!canWrite ? (

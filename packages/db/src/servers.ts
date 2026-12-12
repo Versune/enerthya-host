@@ -1,6 +1,6 @@
 import { and, asc, eq } from "drizzle-orm";
 import type { Database } from "./client";
-import { servers } from "./schema";
+import { applications, servers } from "./schema";
 
 /**
  * Server queries live in the db package so the web app never imports
@@ -97,6 +97,64 @@ export async function insertServerIfMissing(
     .onConflictDoNothing()
     .returning(SERVER_SUMMARY);
   return row ?? null;
+}
+
+export type DeployServer = {
+  id: string;
+  name: string;
+  host: string;
+  port: number;
+  username: string;
+  isLocal: boolean;
+  status: "pending" | "ready" | "unreachable";
+  runtime: string | null;
+  socketPath: string | null;
+  lastProbeAt: Date | null;
+  dockerVersion: string | null;
+  hostKeyFingerprint: string | null;
+  /** Decrypted by the worker for this connection only; never leaves it. */
+  privateKeyEncrypted: string | null;
+};
+
+/**
+ * What the worker needs to open a deployment's transport. This is the only
+ * query that reads the encrypted key; it is imported by server-side code that
+ * opens the connection, and no API route returns the row.
+ */
+export async function selectDeployServer(db: Database, id: string): Promise<DeployServer | null> {
+  const [row] = await db
+    .select({
+      id: servers.id,
+      name: servers.name,
+      host: servers.host,
+      port: servers.port,
+      username: servers.username,
+      isLocal: servers.isLocal,
+      status: servers.status,
+      runtime: servers.runtime,
+      socketPath: servers.socketPath,
+      lastProbeAt: servers.lastProbeAt,
+      dockerVersion: servers.dockerVersion,
+      hostKeyFingerprint: servers.hostKeyFingerprint,
+      privateKeyEncrypted: servers.privateKeyEncrypted,
+    })
+    .from(servers)
+    .where(eq(servers.id, id))
+    .limit(1);
+  return row ?? null;
+}
+
+/** The server an application is placed on, as the deploy path sees it. */
+export async function selectApplicationServer(
+  db: Database,
+  applicationId: string,
+): Promise<DeployServer | null> {
+  const [row] = await db
+    .select({ serverId: applications.serverId })
+    .from(applications)
+    .where(eq(applications.id, applicationId))
+    .limit(1);
+  return row?.serverId ? selectDeployServer(db, row.serverId) : null;
 }
 
 export async function removeServer(

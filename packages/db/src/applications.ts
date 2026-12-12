@@ -1,6 +1,6 @@
 import { and, asc, count, eq, inArray } from "drizzle-orm";
 import type { Database } from "./client";
-import { applications, environments, projects } from "./schema";
+import { applications, environments, projects, servers } from "./schema";
 
 export type ApplicationSummary = {
   id: string;
@@ -19,6 +19,10 @@ export type ApplicationSummary = {
   environmentSlug: string;
   projectId: string;
   projectName: string;
+  /** The host the application is placed on; null means this machine. */
+  serverId: string | null;
+  serverName: string | null;
+  serverIsLocal: boolean | null;
 };
 
 export async function selectApplications(
@@ -43,10 +47,14 @@ export async function selectApplications(
       environmentSlug: environments.slug,
       projectId: projects.id,
       projectName: projects.name,
+      serverId: applications.serverId,
+      serverName: servers.name,
+      serverIsLocal: servers.isLocal,
     })
     .from(applications)
     .innerJoin(environments, eq(applications.environmentId, environments.id))
     .innerJoin(projects, eq(environments.projectId, projects.id))
+    .leftJoin(servers, eq(applications.serverId, servers.id))
     .where(eq(projects.organizationId, organizationId))
     .orderBy(asc(projects.name), asc(environments.slug), asc(applications.name));
 }
@@ -74,10 +82,14 @@ export async function selectApplication(
       environmentSlug: environments.slug,
       projectId: projects.id,
       projectName: projects.name,
+      serverId: applications.serverId,
+      serverName: servers.name,
+      serverIsLocal: servers.isLocal,
     })
     .from(applications)
     .innerJoin(environments, eq(applications.environmentId, environments.id))
     .innerJoin(projects, eq(environments.projectId, projects.id))
+    .leftJoin(servers, eq(applications.serverId, servers.id))
     .where(and(eq(applications.id, applicationId), eq(projects.organizationId, organizationId)))
     .limit(1);
   return row ?? null;
