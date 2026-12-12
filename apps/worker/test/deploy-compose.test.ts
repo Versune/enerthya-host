@@ -1,5 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+type Deferred = { promise: Promise<void>; resolve: () => void };
+
 const state = vi.hoisted(() => ({
   compose: "",
   calls: [] as string[],
@@ -13,6 +15,20 @@ const state = vi.hoisted(() => ({
     error?: string | null;
   }>,
   createSpecs: [] as Array<Record<string, unknown>>,
+  previous: [] as Array<{ id: string; state: string; labels?: Record<string, string> }>,
+  /** Containers this run created, so an inspect by name finds them. */
+  containers: {} as Record<
+    string,
+    {
+      Id: string;
+      State: { Running: boolean; Status: string; Restarting: boolean };
+      NetworkSettings: { Ports: Record<string, Array<{ HostPort: string }>> };
+    }
+  >,
+  /** Suffix of a container name `createAndStart` must refuse. */
+  failService: null as string | null,
+  /** When set, every container health wait blocks until it resolves. */
+  gate: null as Deferred | null,
 }));
 
 const target = {
@@ -59,13 +75,35 @@ vi.mock("@enerthya/core/runtime", () => ({
   connectRuntime: async () => ({
     kind: "docker",
     address: "/var/run/docker.sock",
-    client: { getContainer: () => ({ inspect: async () => null }) },
+    client: {
+      getContainer: (key: string) => ({
+        inspect: async () =>
+          state.containers[key] ??
+          Object.values(state.containers).find((entry) => entry.Id === key) ??
+          state.previous.find((entry) => entry.id === key) ??
+          null,
+      }),
+    },
   }),
   containerName: (slug: string, id: string) => `enerthya-${slug}-${id.slice(0, 8)}`,
   createAndStart: async (_client: unknown, spec: Record<string, unknown>) => {
+    const name = spec.name as string;
+    if (state.failService && name.endsWith(state.failService)) {
+      throw new Error(`the runtime refused ${name}`);
+    }
+    state.calls.push(`create:${name}`);
     state.createSpecs.push(spec);
-    state.calls.push("create");
-    return { id: "new-container", hostPort: 8080 };
+    state.containers[name] = {
+      Id: `new-${name}`,
+      State: { Running: true, Status: "running", Restarting: false },
+      NetworkSettings: {
+        Ports:
+          spec.publishPort === false
+            ? {}
+            : { [`${spec.containerPort}/tcp`]: [{ HostPort: "8080" }] },
+      },
+    };
+    return { id: `new-${name}`, hostPort: 8080 };
   },
   imageExists: async () => false,
   pullImage: async (_client: unknown, reference: string) => {
@@ -80,17 +118,23 @@ vi.mock("@enerthya/core/runtime", () => ({
   ensureVolume: async (_client: unknown, name: string) => {
     state.calls.push(`volume:${name}`);
   },
-  removeNetwork: async () => undefined,
-  listApplicationContainers: async () => [],
+  removeNetwork: async (_client: unknown, name: string) => {
+    state.calls.push(`network-removed:${name}`);
+  },
+  removeVolume: async (_client: unknown, name: string) => {
+    state.calls.push(`volume-removed:${name}`);
+  },
+  listApplicationContainers: async () => state.previous,
   missingRuntimeMessage: () => "no runtime",
   stopAndRemove: async (_client: unknown, id: string) => {
     state.calls.push(`stop:${id}`);
   },
   waitForHealthy: async () => {
-    state.calls.push("healthy");
+    state.calls.push("http-healthy");
   },
-  waitForContainerHealthy: async () => {
-    state.calls.push("container-healthy");
+  waitForContainerHealthy: async (_client: unknown, id: string) => {
+    state.calls.push(`health:${id}`);
+    if (state.gate) await state.gate.promise;
   },
 }));
 
@@ -161,13 +205,42 @@ function failureMessage(): string | undefined {
   return state.transitions.find((transition) => transition.to === "failed")?.error;
 }
 
-describe("runDeployment — a single-service compose stack", () => {
+function serviceRow(service: string): {
+  service: string;
+  status: string;
+  healthcheckUrl?: string | null;
+  error?: string | null;
+} {
+  const row = state.services.filter((entry) => entry.service === service).at(-1);
+  if (!row) throw new Error(`no row for ${service}`);
+  return row;
+}
+
+function createOrder(): string[] {
+  return state.calls.filter((call) => call.startsWith("create:")).map((call) => call.slice(7));
+}
+
+function deferred(): Deferred {
+  let resolve!: () => void;
+  const promise = new Promise<void>((done) => {
+    resolve = done;
+  });
+  return { promise, resolve };
+}
+
+const network = "enerthya-app-storefront-dep_1";
+
+describe("runDeployment — a multi-service compose stack", () => {
   beforeEach(() => {
     state.calls.length = 0;
     state.transitions.length = 0;
     state.inserted.length = 0;
     state.services.length = 0;
     state.createSpecs.length = 0;
+    state.previous.length = 0;
+    state.containers = {};
+    state.failService = null;
+    state.gate = null;
     state.compose = "";
     publishRoutes.mockReset();
     publishRoutes.mockResolvedValue(undefined);
@@ -182,25 +255,6 @@ services:
     ports: ["8080:80"]
     deploy:
       replicas: 2
-`;
-
-    await runDeployment("dep_1");
-
-    const message = failureMessage();
-    expect(message).toContain("services.web.deploy");
-    expect(message).toContain("swarm deployment settings are not supported");
-    expect(state.calls).not.toContain("create");
-    expect(state.calls.some((call) => call.startsWith("network:"))).toBe(false);
-    expect(state.inserted).toEqual([]);
-    expect(state.services).toEqual([]);
-  });
-
-  it("refuses a multi-service stack with the next-milestone message", async () => {
-    state.compose = `
-services:
-  web:
-    image: nginx:1.29-alpine
-    ports: ["8080:80"]
   cache:
     image: redis:7-alpine
 `;
@@ -208,12 +262,234 @@ services:
     await runDeployment("dep_1");
 
     const message = failureMessage();
-    expect(message).toMatch(/multi-service stacks arrive in the next milestone/);
-    expect(state.calls).not.toContain("create");
+    expect(message).toContain("services.web.deploy");
+    expect(message).toContain("swarm deployment settings are not supported");
+    expect(createOrder()).toEqual([]);
+    expect(state.calls.some((call) => call.startsWith("network:"))).toBe(false);
     expect(state.inserted).toEqual([]);
+    expect(state.services).toEqual([]);
   });
 
-  it("starts the entry on its network, waits for both health checks and records the rows", async () => {
+  it("creates the network and every volume before the first container", async () => {
+    state.compose = `
+services:
+  web:
+    image: nginx:1.29-alpine
+    ports: ["8080:80"]
+    volumes:
+      - site-data:/usr/share/nginx/html
+  cache:
+    image: redis:7-alpine
+    volumes:
+      - cache-data:/data
+`;
+
+    await runDeployment("dep_1");
+
+    const firstCreate = state.calls.findIndex((call) => call.startsWith("create:"));
+    expect(firstCreate).toBeGreaterThanOrEqual(0);
+    for (const call of [
+      `network:${network}`,
+      "volume:enerthya-storefront-cache-data",
+      "volume:enerthya-storefront-site-data",
+    ]) {
+      const at = state.calls.indexOf(call);
+      expect(at).toBeGreaterThanOrEqual(0);
+      expect(at).toBeLessThan(firstCreate);
+    }
+  });
+
+  it("starts services in dependency order and keeps a healthcheck-less service at starting", async () => {
+    state.compose = `
+services:
+  web:
+    image: nginx:1.29-alpine
+    ports:
+      - "8080:80"
+    depends_on: [api]
+  api:
+    image: node:24-alpine
+    depends_on: [cache]
+  cache:
+    image: redis:7-alpine
+`;
+
+    await runDeployment("dep_1");
+
+    expect(createOrder()).toEqual([
+      "enerthya-storefront-dep_1-cache",
+      "enerthya-storefront-dep_1-api",
+      "enerthya-storefront-dep_1-web",
+    ]);
+    expect(state.inserted.map((row) => row.service).sort()).toEqual(["api", "cache", "web"]);
+
+    // Two services without a health check only ever report "starting"; the
+    // entry reports healthy once its HTTP check passes.
+    expect(serviceRow("cache").status).toBe("starting");
+    expect(serviceRow("api").status).toBe("starting");
+    expect(serviceRow("web").status).toBe("healthy");
+    expect(serviceRow("web").healthcheckUrl).toBe("http://127.0.0.1:8080/");
+
+    const specs = state.createSpecs as Array<{
+      name: string;
+      image: string;
+      network: string;
+      networkAliases: string[];
+      publishPort: boolean;
+      labels: Record<string, string>;
+    }>;
+    expect(specs.map((spec) => spec.image)).toEqual([
+      "redis:7-alpine",
+      "node:24-alpine",
+      "nginx:1.29-alpine",
+    ]);
+    for (const spec of specs) {
+      expect(spec.network).toBe(network);
+      expect(spec.labels["enerthya.deployment"]).toBe("dep_1");
+    }
+    expect(specs[0]?.networkAliases).toEqual(["cache"]);
+    expect(specs[0]?.publishPort).toBe(false);
+    expect(specs[2]?.publishPort).toBe(true);
+
+    expect(publishRoutes).toHaveBeenCalledTimes(1);
+    expect(state.transitions.map((transition) => transition.to)).toContain("running");
+  });
+
+  it("builds a tag per service when more than one service builds", async () => {
+    state.compose = `
+services:
+  api:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile
+    ports: ["8080:3000"]
+    environment:
+      NODE_ENV: production
+  worker:
+    build: ./worker
+    depends_on: [api]
+`;
+
+    await runDeployment("dep_1");
+
+    expect(state.calls).toContain("build:storefront:dep_1-api");
+    expect(state.calls).toContain("build:storefront:dep_1-worker");
+    const specs = state.createSpecs as Array<{ image: string; env: string[] }>;
+    expect(specs.map((spec) => spec.image)).toEqual([
+      "storefront:dep_1-api",
+      "storefront:dep_1-worker",
+    ]);
+    expect(specs[0]?.env).toContain("NODE_ENV=production");
+    // Both services built: the row records that before it starts.
+    expect(serviceRow("api").status).toBe("healthy");
+    expect(
+      state.services.some((row) => row.service === "worker" && row.status === "building"),
+    ).toBe(true);
+  });
+
+  it("waits for a healthy-gated dependency before starting the dependent", async () => {
+    state.compose = `
+services:
+  api:
+    image: node:24-alpine
+    ports: ["8080:3000"]
+    depends_on:
+      db:
+        condition: service_healthy
+  db:
+    image: postgres:17-alpine
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 2s
+      retries: 5
+`;
+
+    state.gate = deferred();
+    const run = runDeployment("dep_1");
+
+    await vi.waitFor(() => {
+      expect(state.calls).toContain("health:new-enerthya-storefront-dep_1-db");
+    });
+    // The dependent's container does not exist while the health check is
+    // still pending.
+    expect(createOrder()).not.toContain("enerthya-storefront-dep_1-api");
+    expect(state.services.some((row) => row.service === "db" && row.status === "healthy")).toBe(
+      false,
+    );
+
+    state.gate.resolve();
+    await run;
+
+    expect(createOrder()).toEqual([
+      "enerthya-storefront-dep_1-db",
+      "enerthya-storefront-dep_1-api",
+    ]);
+    expect(serviceRow("db").status).toBe("healthy");
+    expect(serviceRow("api").status).toBe("healthy");
+    expect(publishRoutes).toHaveBeenCalledTimes(1);
+  });
+
+  it("stops the started services in reverse order and removes the network when one fails", async () => {
+    state.compose = `
+services:
+  web:
+    image: nginx:1.29-alpine
+    ports: ["8080:80"]
+    volumes:
+      - site-data:/usr/share/nginx/html
+  worker:
+    image: busybox:1.36
+    depends_on: [web]
+`;
+    state.failService = "-worker";
+
+    await runDeployment("dep_1");
+
+    expect(createOrder()).toEqual(["enerthya-storefront-dep_1-web"]);
+    expect(state.calls).toContain("stop:new-enerthya-storefront-dep_1-web");
+    expect(state.calls).toContain(`network-removed:${network}`);
+    // Named volumes are data: a failed stack must not remove them.
+    expect(state.calls.some((call) => call.startsWith("volume-removed:"))).toBe(false);
+
+    expect(serviceRow("worker").status).toBe("failed");
+    expect(serviceRow("worker").error).toContain("the runtime refused");
+    expect(serviceRow("web").status).toBe("stopped");
+
+    expect(failureMessage()).toContain("the runtime refused");
+    expect(publishRoutes).not.toHaveBeenCalled();
+  });
+
+  it("stops the previous deployment's containers in reverse start order after the swap", async () => {
+    state.compose = `
+services:
+  web:
+    image: nginx:1.29-alpine
+    ports: ["8080:80"]
+    depends_on: [api]
+  api:
+    image: node:24-alpine
+    depends_on: [cache]
+  cache:
+    image: redis:7-alpine
+`;
+    state.previous = [
+      { id: "old-web", state: "running", labels: { "enerthya.service": "web" } },
+      { id: "old-api", state: "running", labels: { "enerthya.service": "api" } },
+      { id: "old-cache", state: "running", labels: { "enerthya.service": "cache" } },
+    ];
+
+    await runDeployment("dep_1");
+
+    const stopped = state.calls
+      .filter((call) => call.startsWith("stop:"))
+      .map((call) => call.slice(5));
+    expect(stopped).toEqual(["old-web", "old-api", "old-cache"]);
+    expect(state.calls.indexOf("transition:running")).toBeLessThan(
+      state.calls.indexOf("stop:old-web"),
+    );
+  });
+
+  it("starts a single-service stack on its network and records starting then healthy", async () => {
     state.compose = `
 services:
   web:
@@ -234,13 +510,15 @@ services:
     await runDeployment("dep_1");
 
     expect(state.inserted).toEqual([{ service: "web" }]);
-    expect(state.services.map((row) => row.status)).toEqual(["building", "starting", "healthy"]);
+    expect(state.services.map((row) => row.status)).toEqual(["starting", "healthy"]);
     expect(state.services.at(-1)?.healthcheckUrl).toBe("http://127.0.0.1:8080/");
 
     expect(state.calls).toContain("pull:nginx:1.29-alpine");
-    expect(state.calls).toContain("network:enerthya-app-storefront-dep_1");
+    expect(state.calls).toContain(`network:${network}`);
     expect(state.calls).toContain("volume:enerthya-storefront-site-data");
-    expect(state.calls.indexOf("container-healthy")).toBeLessThan(state.calls.indexOf("healthy"));
+    expect(state.calls.indexOf("health:new-enerthya-storefront-dep_1-web")).toBeLessThan(
+      state.calls.indexOf("http-healthy"),
+    );
 
     const spec = state.createSpecs[0] as {
       name: string;
@@ -255,7 +533,7 @@ services:
     };
     expect(spec.name).toBe("enerthya-storefront-dep_1-web");
     expect(spec.containerPort).toBe(80);
-    expect(spec.network).toBe("enerthya-app-storefront-dep_1");
+    expect(spec.network).toBe(network);
     expect(spec.networkAliases).toEqual(["web"]);
     expect(spec.command).toEqual(["/bin/sh", "-c", 'nginx -g "daemon off;"']);
     expect(spec.env).toContain("GREETING=hello");
@@ -268,23 +546,5 @@ services:
 
     expect(state.transitions.map((transition) => transition.to)).toContain("running");
     expect(publishRoutes).toHaveBeenCalledTimes(1);
-  });
-
-  it("builds the entry when the service declares a build context", async () => {
-    state.compose = `
-services:
-  web:
-    build:
-      context: .
-      dockerfile: docker/Dockerfile
-    ports: ["8080:80"]
-`;
-
-    await runDeployment("dep_1");
-
-    expect(state.calls).toContain("build:storefront:dep_1");
-    const spec = state.createSpecs[0] as { image: string; containerPort: number };
-    expect(spec.image).toBe("storefront:dep_1");
-    expect(spec.containerPort).toBe(80);
   });
 });

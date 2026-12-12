@@ -41,8 +41,7 @@ export function composeIssueMessage(issue: ComposeIssue): string {
 
 /**
  * Reads the stack this deployment will run. A file with issues fails before
- * anything is created; a stack with more than one service is refused until the
- * multi-service milestone, because half-starting one is worse than saying so.
+ * anything is created, so a rejected file never leaves half a stack behind.
  */
 export async function readComposeStack(dir: string): Promise<{
   stack: ComposeStack;
@@ -65,21 +64,7 @@ export async function readComposeStack(dir: string): Promise<{
     );
   }
 
-  if (stack.services.length > 1) {
-    const names = stack.services.map((service) => service.name).join(", ");
-    throw new Error(
-      `This stack declares ${stack.services.length} services (${names}); multi-service stacks arrive in the next milestone. Only a single-service stack can be deployed today.`,
-    );
-  }
-
   return { stack, file };
-}
-
-/** The one service a milestone-2 stack may contain. */
-export function singleService(stack: ComposeStack): ComposeService {
-  const service = stack.services[0];
-  if (!service) throw new Error("The compose file declares no service.");
-  return service;
 }
 
 /** The mount the service's short `name:/path` entry becomes in Docker. */
