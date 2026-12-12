@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.12.46](https://github.com/Versune/enerthya-host/compare/v0.12.45...v0.12.46) (2026-12-12)
+
+
+### Features
+
+* **core:** read and plan a Compose stack ([#223](https://github.com/Versune/enerthya-host/issues/223)) ([c16be8e](https://github.com/Versune/enerthya-host/commit/c16be8e39906be00e9a2d978e5098c839b32f046))
+
 ## [0.12.45](https://github.com/Versune/enerthya-host/compare/v0.12.44...v0.12.45) (2026-12-11)
 
 
