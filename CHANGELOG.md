@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.12.48](https://github.com/Versune/enerthya-host/compare/v0.12.47...v0.12.48) (2026-12-12)
+
+
+### Features
+
+* **web:** list compose services per application and deployment ([#232](https://github.com/Versune/enerthya-host/issues/232)) ([71ba96c](https://github.com/Versune/enerthya-host/commit/71ba96cc43578ece672bfa09d6bf2c08e00d0758))
+* **worker:** deploy a single-service compose stack ([#229](https://github.com/Versune/enerthya-host/issues/229)) ([6789b63](https://github.com/Versune/enerthya-host/commit/6789b6368ecb7890c2c618a261e5cb15ea5439c0))
+* **worker:** deploy multi-service compose stacks ([#231](https://github.com/Versune/enerthya-host/issues/231)) ([a9a914c](https://github.com/Versune/enerthya-host/commit/a9a914cf8824e7cebd8db9b0bc689d2ea512a89c))
+
 ## [0.12.47](https://github.com/Versune/enerthya-host/compare/v0.12.46...v0.12.47) (2026-12-12)
 
 
