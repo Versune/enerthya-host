@@ -6,6 +6,14 @@ export {
   retentionCutoff,
   selectExpiredBackups,
 } from "./backup-schedule";
+export {
+  type ComposeIssue,
+  type ComposePlan,
+  type ComposeService,
+  type ComposeStack,
+  parseCompose,
+  planStack,
+} from "./compose";
 export { decryptSecret, encryptSecret } from "./crypto";
 export { type DeployKey, generateDeployKey, publicKeyFromPrivate } from "./deploy-key";
 export { isAcceptableRepositoryUrl } from "./git-url";
