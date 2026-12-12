@@ -11,8 +11,12 @@ export const applicationSchema = z
       .max(60, "Use at most 60 characters."),
     environmentId: z.string().min(1, "Choose an environment."),
     sourceType: z.enum(["git", "image"]),
-    /** web answers HTTP; service is a background process with no port. */
-    kind: z.enum(["web", "service"]).default("web"),
+    /**
+     * web answers HTTP; service is a background process with no port; compose
+     * is a stack read from the repository's docker-compose.yml, where exactly
+     * one service publishes a port.
+     */
+    kind: z.enum(["web", "service", "compose"]).default("web"),
     /**
      * Files a service reads from the host, mounted into the container. Kept
      * absolute and free of "..": the worker runs as root on the host, so a
@@ -65,6 +69,10 @@ export const applicationSchema = z
       ),
     dockerImage: z.string().trim().max(255).optional().or(z.literal("")),
     gitBranch: z.string().trim().min(1).max(120).default("main"),
+    /**
+     * A Compose stack builds each service from its own build key, so the form
+     * does not ask for one; the row records the stack's strategy instead.
+     */
     buildType: z.enum(["dockerfile", "nixpacks", "docker-compose"]).default("dockerfile"),
     port: z.coerce
       .number()
@@ -93,6 +101,18 @@ export const applicationSchema = z
         message: "Enter the image reference.",
       });
     }
-  });
+    // The stack is the repository's docker-compose.yml, so there is no image
+    // reference to pull and no build type to choose.
+    if (value.kind === "compose" && value.sourceType !== "git") {
+      context.addIssue({
+        code: "custom",
+        path: ["sourceType"],
+        message: "A Compose stack is read from the repository; choose the Git source.",
+      });
+    }
+  })
+  .transform((value) =>
+    value.kind === "compose" ? { ...value, buildType: "docker-compose" as const } : value,
+  );
 
 export type ApplicationInput = z.infer<typeof applicationSchema>;

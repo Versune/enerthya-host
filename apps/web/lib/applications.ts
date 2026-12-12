@@ -49,7 +49,7 @@ export async function createApplication(
     name: string;
     environmentId: string;
     sourceType: "git" | "image";
-    kind: "web" | "service";
+    kind: "web" | "service" | "compose";
     volumes: { source: string; target: string }[];
     gitUrl?: string;
     dockerImage?: string;

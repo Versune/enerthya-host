@@ -7,7 +7,7 @@ export type ApplicationSummary = {
   name: string;
   slug: string;
   sourceType: "git" | "image";
-  kind: "web" | "service";
+  kind: "web" | "service" | "compose";
   gitUrl: string | null;
   gitBranch: string;
   dockerImage: string | null;

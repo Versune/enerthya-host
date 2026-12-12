@@ -69,3 +69,44 @@ describe("applicationSchema — a background service", () => {
     });
   }
 });
+
+describe("applicationSchema — a Compose stack", () => {
+  const stack = {
+    name: "Tickets stack",
+    environmentId: "env_1",
+    sourceType: "git" as const,
+    gitUrl: "https://github.com/example/tickets",
+    gitBranch: "main",
+    kind: "compose" as const,
+    port: 3000,
+    healthcheckPath: "/",
+  };
+
+  it("accepts a compose stack without a build type", () => {
+    const parsed = applicationSchema.safeParse(stack);
+    expect(parsed.success).toBe(true);
+    if (parsed.success) {
+      expect(parsed.data.kind).toBe("compose");
+      // The stack builds per service; the row records the stack's strategy.
+      expect(parsed.data.buildType).toBe("docker-compose");
+    }
+  });
+
+  it("replaces a build type sent for a compose stack", () => {
+    const parsed = applicationSchema.safeParse({ ...stack, buildType: "dockerfile" });
+    expect(parsed.success).toBe(true);
+    if (parsed.success) expect(parsed.data.buildType).toBe("docker-compose");
+  });
+
+  it("refuses a compose stack that is not a repository", () => {
+    const parsed = applicationSchema.safeParse({
+      ...stack,
+      sourceType: "image",
+      dockerImage: "ghcr.io/example/tickets:latest",
+    });
+    expect(parsed.success).toBe(false);
+    if (!parsed.success) {
+      expect(parsed.error.issues.map((issue) => issue.path[0])).toContain("sourceType");
+    }
+  });
+});

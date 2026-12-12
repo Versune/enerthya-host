@@ -76,9 +76,14 @@ export default async function ApplicationsPage() {
                   </span>
                   <span className="project__description">
                     {application.projectName} · {application.environmentSlug} ·{" "}
-                    {application.buildType} · :{application.port}
+                    {application.kind === "compose"
+                      ? "docker-compose.yml"
+                      : `${application.buildType} · :${application.port}`}
                   </span>
                 </div>
+                <ul className="env-chips" aria-label="Kind">
+                  <li className="env-chip">{application.kind}</li>
+                </ul>
                 {canWrite ? (
                   <ApplicationActions
                     id={application.id}

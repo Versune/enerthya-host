@@ -23,7 +23,7 @@ export function ApplicationForm({ environments }: { environments: EnvironmentOpt
 
   const [name, setName] = useState("");
   const [environmentId, setEnvironmentId] = useState(environments[0]?.id ?? "");
-  const [kind, setKind] = useState<"web" | "service">("web");
+  const [kind, setKind] = useState<"web" | "service" | "compose">("web");
   const [sourceType, setSourceType] = useState<"git" | "image">("git");
   const [gitUrl, setGitUrl] = useState("");
   const [dockerImage, setDockerImage] = useState("");
@@ -136,11 +136,23 @@ export function ApplicationForm({ environments }: { environments: EnvironmentOpt
           className="field__input"
           id={ids.kind}
           value={kind}
-          onChange={(event) => setKind(event.target.value as "web" | "service")}
+          onChange={(event) => {
+            const next = event.target.value as "web" | "service" | "compose";
+            setKind(next);
+            // A Compose stack is read from the repository, never an image.
+            if (next === "compose") setSourceType("git");
+          }}
         >
           <option value="web">Web application: answers HTTP on a port</option>
           <option value="service">Background service: a process, no port</option>
+          <option value="compose">Compose stack: services from docker-compose.yml</option>
         </select>
+        {kind === "compose" ? (
+          <p className="field__hint">
+            The repository must contain a docker-compose.yml at its root, and only one service may
+            publish a port; the parser enforces both later.
+          </p>
+        ) : null}
       </div>
 
       <div className="server-form__row">
@@ -155,7 +167,9 @@ export function ApplicationForm({ environments }: { environments: EnvironmentOpt
             onChange={(event) => setSourceType(event.target.value as "git" | "image")}
           >
             <option value="git">Git repository</option>
-            <option value="image">Docker image</option>
+            <option value="image" disabled={kind === "compose"}>
+              Docker image
+            </option>
           </select>
         </div>
 
@@ -207,50 +221,49 @@ export function ApplicationForm({ environments }: { environments: EnvironmentOpt
         ) : null}
       </div>
 
-      <div className="server-form__row">
-        <div className="field">
-          <label className="field__label" htmlFor={ids.build}>
-            Build
-          </label>
-          <select
-            className="field__input"
-            id={ids.build}
-            value={buildType}
-            onChange={(event) =>
-              setBuildType(event.target.value as "dockerfile" | "nixpacks" | "docker-compose")
-            }
-          >
-            <option value="dockerfile">Dockerfile</option>
-            <option value="nixpacks" disabled>
-              Nixpacks: not supported yet
-            </option>
-            <option value="docker-compose" disabled>
-              docker-compose: not supported yet
-            </option>
-          </select>
-          <p className="field__hint">
-            The pipeline builds the repository&apos;s Dockerfile today. Nixpacks and compose are
-            refused with a reason instead of failing silently.
-          </p>
-        </div>
-
-        {kind === "web" ? (
+      {kind === "compose" ? null : (
+        <div className="server-form__row">
           <div className="field">
-            <label className="field__label" htmlFor={ids.port}>
-              Port
+            <label className="field__label" htmlFor={ids.build}>
+              Build
             </label>
-            <input
+            <select
               className="field__input"
-              id={ids.port}
-              type="number"
-              min={1}
-              max={65535}
-              value={port}
-              onChange={(event) => setPort(event.target.value)}
-            />
+              id={ids.build}
+              value={buildType}
+              onChange={(event) =>
+                setBuildType(event.target.value as "dockerfile" | "nixpacks" | "docker-compose")
+              }
+            >
+              <option value="dockerfile">Dockerfile</option>
+              <option value="nixpacks" disabled>
+                Nixpacks: not supported yet
+              </option>
+            </select>
+            <p className="field__hint">
+              The pipeline builds the repository&apos;s Dockerfile today. Nixpacks is refused with a
+              reason instead of failing silently.
+            </p>
           </div>
-        ) : null}
-      </div>
+
+          {kind === "web" ? (
+            <div className="field">
+              <label className="field__label" htmlFor={ids.port}>
+                Port
+              </label>
+              <input
+                className="field__input"
+                id={ids.port}
+                type="number"
+                min={1}
+                max={65535}
+                value={port}
+                onChange={(event) => setPort(event.target.value)}
+              />
+            </div>
+          ) : null}
+        </div>
+      )}
 
       {kind === "service" ? (
         <div className="field">
