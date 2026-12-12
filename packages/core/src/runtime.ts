@@ -288,12 +288,18 @@ export async function stopAndRemove(client: Docker, id: string): Promise<void> {
 export async function listApplicationContainers(
   client: Docker,
   applicationId: string,
-): Promise<{ id: string; state: string }[]> {
+): Promise<{ id: string; state: string; labels: Record<string, string> }[]> {
   const containers = await client.listContainers({
     all: true,
     filters: { label: [`enerthya.application=${applicationId}`] },
   });
-  return containers.map((container) => ({ id: container.Id, state: container.State }));
+  return containers.map((container) => ({
+    id: container.Id,
+    state: container.State,
+    // The labels name the deployment and the service, which is how a swap
+    // tells this stack's containers from the previous one's.
+    labels: container.Labels ?? {},
+  }));
 }
 
 /** Only 2xx is healthy: a 404 or a redirect means the application is not

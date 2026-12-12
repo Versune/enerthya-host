@@ -48,7 +48,7 @@ describe("the compose file at the repository root", () => {
     await expect(readComposeStack(empty)).rejects.toThrow(/No compose file was found/);
   });
 
-  it("reads a single-service stack and refuses a second service", async () => {
+  it("reads a multi-service stack and names its entry service", async () => {
     const single = await checkout({ "compose.yaml": stack });
     const parsed = await readComposeStack(single);
     expect(parsed.stack.services.map((service) => service.name)).toEqual(["web"]);
@@ -59,12 +59,15 @@ services:
   web:
     image: nginx:1.29-alpine
     ports: ["8080:80"]
+    depends_on: [cache]
   cache:
     image: redis:7-alpine
 `,
     });
-    await expect(readComposeStack(multi)).rejects.toThrow(
-      /multi-service stacks arrive in the next milestone/,
-    );
+    const { stack: read, file } = await readComposeStack(multi);
+    expect(file).toBe(join(multi, "compose.yaml"));
+    expect(read.services.map((service) => service.name)).toEqual(["web", "cache"]);
+    expect(read.entry).toBe("web");
+    expect(read.services[0]?.dependsOn).toEqual([{ service: "cache", healthy: false }]);
   });
 });
