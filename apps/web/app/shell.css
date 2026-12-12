@@ -538,13 +538,6 @@
   font-size: var(--text-xs);
 }
 
-/* A failed deployment is a tinted chip, not a red block. */
-.env-chip--failed {
-  border-color: color-mix(in srgb, var(--danger) 30%, transparent);
-  background: var(--danger-soft);
-  color: var(--danger);
-}
-
 .env-chips {
   display: flex;
   flex-wrap: wrap;
@@ -565,11 +558,25 @@
   font-weight: 500;
 }
 
+/* A failed deployment is a tinted chip, not a red block. Defined after the base
+   rule: same specificity, so source order decides. */
+.env-chip--failed {
+  border-color: color-mix(in srgb, var(--danger) 30%, transparent);
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+
 .deployment__error {
   max-width: 56ch;
   color: var(--danger);
   font-size: 0.8125rem;
   line-height: 1.5;
+}
+
+/* A failed service's error takes the whole row and wraps inside it. */
+.project__detail.deployment__error {
+  margin: var(--s-1) 0 0;
+  overflow-wrap: anywhere;
 }
 
 .deployment__meta {

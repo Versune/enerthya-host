@@ -4,15 +4,21 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { DeploymentLog } from "@/components/deployments/DeploymentLog";
+import { DeploymentServiceList } from "@/components/deployments/DeploymentServiceList";
 import { PageHeader } from "@/components/shell/PageHeader";
 import { StatusDot } from "@/components/shell/StatusDot";
+import { getApplication } from "@/lib/applications";
 import { currentOrganization } from "@/lib/current-org";
 import {
   type DeploymentSearchParams,
   deploymentHistoryQuery,
   deploymentHistorySearch,
 } from "@/lib/deployment-history";
-import { formatDeploymentTimestamp, getDeploymentDetails } from "@/lib/deployments";
+import {
+  formatDeploymentTimestamp,
+  getDeploymentDetails,
+  listDeploymentServices,
+} from "@/lib/deployments";
 import "../deployments.css";
 
 export const dynamic = "force-dynamic";
@@ -34,6 +40,9 @@ export default async function DeploymentDetailsPage({
   const [{ id }, search] = await Promise.all([params, searchParams]);
   const attempt = await getDeploymentDetails(context.organization.id, id);
   if (!attempt) notFound();
+
+  const application = await getApplication(context.organization.id, attempt.applicationId);
+  const services = application?.kind === "compose" ? await listDeploymentServices(attempt.id) : [];
 
   const query = deploymentHistoryQuery(deploymentHistorySearch.parse(search));
   const created = attempt.startedAt ?? attempt.createdAt;
@@ -109,6 +118,13 @@ export default async function DeploymentDetailsPage({
         <section className="deployment-history__failure" aria-labelledby="deployment-failure">
           <h2 id="deployment-failure">Failure reason</h2>
           <p>{attempt.error}</p>
+        </section>
+      ) : null}
+
+      {services.length > 0 ? (
+        <section className="deployment-history__services" aria-labelledby="deployment-services">
+          <h2 id="deployment-services">Services</h2>
+          <DeploymentServiceList services={services} />
         </section>
       ) : null}
 

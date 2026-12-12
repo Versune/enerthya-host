@@ -194,6 +194,11 @@
   white-space: pre-wrap;
 }
 
+/* The service rows sit as close to their heading as the log does. */
+.deployment-history__services .projects {
+  margin-top: var(--s-2);
+}
+
 @media (max-width: 760px) {
   .deployment-history__filters {
     grid-template-columns: repeat(2, minmax(0, 1fr));
