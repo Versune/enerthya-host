@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.12.49](https://github.com/Versune/enerthya-host/compare/v0.12.48...v0.12.49) (2026-12-12)
+
+
+### Features
+
+* **servers:** probe the container daemon and record it per server ([#235](https://github.com/Versune/enerthya-host/issues/235)) ([636854b](https://github.com/Versune/enerthya-host/commit/636854b7dd1898707ff6185f5abd320c22d5ce0e))
+
 ## [0.12.48](https://github.com/Versune/enerthya-host/compare/v0.12.47...v0.12.48) (2026-12-12)
 
 
