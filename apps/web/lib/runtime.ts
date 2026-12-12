@@ -1,4 +1,5 @@
 import { execFile } from "node:child_process";
+import { access } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 
@@ -178,4 +179,31 @@ export async function detectRuntimes(): Promise<RuntimeReport> {
 
 export function stateDir(): string {
   return path.resolve(process.env.ENERTHYA_STATE_DIR || ".enerthya-state");
+}
+
+/**
+ * The socket `connectRuntime` would pick for the local row. The local runtime
+ * is detected by running the binary, which never reports a path; recording the
+ * candidate that exists is what lets the Servers page show the local socket
+ * the same way it shows a remote one.
+ */
+export async function localRuntimeSocket(
+  runtime: "docker" | "podman" | null,
+): Promise<string | null> {
+  if (!runtime) return null;
+  const runtimeDir = process.env.XDG_RUNTIME_DIR ?? `/run/user/${process.getuid?.() ?? 1000}`;
+  const candidates =
+    runtime === "podman"
+      ? [`${runtimeDir}/podman/podman.sock`, "/run/podman/podman.sock"]
+      : ["/var/run/docker.sock"];
+
+  for (const candidate of candidates) {
+    try {
+      await access(candidate);
+      return candidate;
+    } catch {
+      // Try the next candidate; the rootless socket is not always the one in use.
+    }
+  }
+  return null;
 }

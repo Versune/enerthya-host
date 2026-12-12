@@ -139,7 +139,8 @@ export function ServerForm() {
           spellCheck={false}
         />
         <p className="field__hint">
-          Stored encrypted with AES-256-GCM. It is never returned by the API.
+          Required: a remote server is reached with this key. Stored encrypted with AES-256-GCM and
+          never returned by the API.
         </p>
       </div>
 

@@ -29,7 +29,6 @@ export async function POST(request: Request) {
     const server = await createServer({
       organizationId: context.organization.id,
       ...parsed.data,
-      privateKey: parsed.data.privateKey || undefined,
     });
     return Response.json({ server }, { status: 201 });
   } catch (error) {

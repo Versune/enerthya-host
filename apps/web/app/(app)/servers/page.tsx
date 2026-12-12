@@ -1,4 +1,5 @@
 import { roleAtLeast } from "@enerthya/core/roles";
+import { formatDistanceToNow } from "date-fns";
 import { Plus, Server } from "lucide-react";
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
@@ -6,7 +7,7 @@ import { ServerActions } from "@/components/servers/ServerActions";
 import { ServerForm } from "@/components/servers/ServerForm";
 import { PageHeader } from "@/components/shell/PageHeader";
 import { currentOrganization } from "@/lib/current-org";
-import { ensureLocalServer, listServers } from "@/lib/servers";
+import { ensureLocalServer, listServers, type ServerRow } from "@/lib/servers";
 
 export const dynamic = "force-dynamic";
 
@@ -19,6 +20,22 @@ const STATUS_LABEL = {
   pending: "not tested",
   unreachable: "unreachable",
 } as const;
+
+const dateTime = new Intl.DateTimeFormat("en-GB", {
+  dateStyle: "medium",
+  timeStyle: "short",
+  timeZone: "UTC",
+});
+
+/**
+ * `docker --version` prints the client's version whether or not the daemon is
+ * running, so the row names the daemon only when the probe heard from it.
+ */
+function runtimeLabel(server: ServerRow): string {
+  if (!server.runtime) return "no runtime";
+  if (!server.dockerVersion) return `${server.runtime}, no daemon`;
+  return `${server.runtime} ${server.dockerVersion}`;
+}
 
 export default async function ServersPage() {
   const context = await currentOrganization();
@@ -38,7 +55,8 @@ export default async function ServersPage() {
         icon={<Server size={22} strokeWidth={1.75} aria-hidden />}
       >
         A server is a machine this install can reach over SSH. The local host is always first; add
-        remote machines with a key, then test the connection before anything is deployed there.
+        remote machines with a key, then test the connection before anything is deployed there. A
+        test checks that the container daemon answers, not only that SSH does.
       </PageHeader>
 
       <ul className="servers">
@@ -49,11 +67,32 @@ export default async function ServersPage() {
               <span className="server__addr">
                 {server.username}@{server.host}:{server.port}
               </span>
+              {server.lastProbeError ? (
+                <span className="server__error">{server.lastProbeError}</span>
+              ) : null}
+              <span className="server__note">
+                {server.lastProbeAt ? (
+                  <time
+                    dateTime={server.lastProbeAt.toISOString()}
+                    title={`${dateTime.format(server.lastProbeAt)} UTC`}
+                  >
+                    probed {formatDistanceToNow(server.lastProbeAt, { addSuffix: true })}
+                  </time>
+                ) : (
+                  "never probed"
+                )}
+              </span>
             </div>
             <div className="server__meta">
               <span className={`status-dot status-dot--${server.status}`} aria-hidden="true" />
               <span className="server__state">{STATUS_LABEL[server.status]}</span>
-              <span className="server__runtime">{server.dockerVersion ?? "no runtime"}</span>
+              <span className="server__runtime">{runtimeLabel(server)}</span>
+              <span
+                className="server__socket"
+                title={server.socketPath ?? "The probe found no daemon socket"}
+              >
+                {server.socketPath ?? "no socket"}
+              </span>
               {!server.isLocal ? (
                 <span
                   className="server__fingerprint"

@@ -54,6 +54,14 @@ export const servers = pgTable(
     isLocal: boolean("is_local").notNull().default(false),
     status: serverStatus("status").notNull().default("pending"),
     dockerVersion: text("docker_version"),
+    /** The runtime the probe found: "docker" or "podman". */
+    runtime: text("runtime"),
+    /** The daemon socket the probe found, so a deploy does not have to guess. */
+    socketPath: text("socket_path"),
+    /** The last probe attempt, successful or not. */
+    lastProbeAt: timestamp("last_probe_at", { withTimezone: true }),
+    /** Why the last probe failed; kept so the panel can show it. */
+    lastProbeError: text("last_probe_error"),
     // SHA256 base64 of the host key, pinned on first successful probe.
     hostKeyFingerprint: text("host_key_fingerprint"),
     lastSeenAt: timestamp("last_seen_at", { withTimezone: true }),

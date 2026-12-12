@@ -75,7 +75,8 @@ export {
   checkHostKey,
   hostKeyFingerprint,
   type ProbeResult,
-  parseRuntimeOutput,
+  type ProbeSummary,
+  parseProbeOutput,
   probeServer,
   type SshTarget,
 } from "./ssh";
