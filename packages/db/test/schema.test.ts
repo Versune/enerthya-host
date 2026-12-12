@@ -1,5 +1,5 @@
 import { getTableColumns, getTableName, isTable } from "drizzle-orm";
-import type { PgTable } from "drizzle-orm/pg-core";
+import { getTableConfig, type PgTable } from "drizzle-orm/pg-core";
 import { describe, expect, it } from "vitest";
 import * as schema from "../src/schema";
 
@@ -10,6 +10,7 @@ const EXPECTED_TABLES = [
   "database",
   "deployment",
   "deployment_attempt",
+  "deployment_service",
   "deployment_step",
   "domain",
   "environment",
@@ -83,5 +84,39 @@ describe("schema", () => {
       "cancelled",
       "rolled_back",
     ]);
+    expect(schema.deploymentServiceStatus.enumValues).toEqual([
+      "pending",
+      "building",
+      "starting",
+      "healthy",
+      "failed",
+      "stopped",
+    ]);
+  });
+
+  it("names a Compose service once per deployment and drops it with the deployment", () => {
+    const config = getTableConfig(schema.deploymentServices);
+    const columns = getTableColumns(schema.deploymentServices);
+
+    expect(columns.service.notNull).toBe(true);
+    expect(columns.status.notNull).toBe(true);
+    expect(columns.status.default).toBe("pending");
+    expect(columns.containerId.notNull).toBe(false);
+    expect(columns.healthcheckUrl.notNull).toBe(false);
+    expect(columns.error.notNull).toBe(false);
+    expect(columns.startedAt.getSQLType()).toBe("timestamp with time zone");
+    expect(columns.finishedAt.getSQLType()).toBe("timestamp with time zone");
+
+    const [key] = config.indexes;
+    expect(key?.config.unique).toBe(true);
+    expect(key?.config.columns.map((column) => (column as { name?: string }).name)).toEqual([
+      "deployment_id",
+      "service",
+    ]);
+
+    const [foreignKey] = config.foreignKeys;
+    expect(foreignKey?.onDelete).toBe("cascade");
+    expect(foreignKey?.reference().foreignTable).toBe(schema.deployments);
+    expect(foreignKey?.reference().columns.map((column) => column.name)).toEqual(["deployment_id"]);
   });
 });

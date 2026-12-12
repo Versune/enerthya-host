@@ -5,6 +5,7 @@ import { type ChannelListener, listenToChannel } from "./listen";
 import {
   applications,
   deploymentAttempts,
+  deploymentServices,
   deploymentSteps,
   deployments,
   environments,
@@ -317,6 +318,125 @@ export async function selectSteps(
     .select({ name: deploymentSteps.name, status: deploymentSteps.status })
     .from(deploymentSteps)
     .where(eq(deploymentSteps.deploymentId, deploymentId));
+}
+
+export type DeploymentServiceStatus = (typeof deploymentServices.$inferSelect)["status"];
+
+export type DeploymentServiceRow = {
+  service: string;
+  containerId: string | null;
+  status: DeploymentServiceStatus;
+  healthcheckUrl: string | null;
+  error: string | null;
+  startedAt: Date | null;
+  finishedAt: Date | null;
+};
+
+/** A service in one of these has stopped moving; anything else is still on its way. */
+const FINISHED_SERVICE_STATUSES: DeploymentServiceStatus[] = ["healthy", "failed", "stopped"];
+
+/** One row per (deployment, service): the pair is the id, so a retry updates it. */
+function serviceRowId(deploymentId: string, service: string): string {
+  return `${deploymentId}:${service}`;
+}
+
+/**
+ * Writes the plan of a Compose deployment: one `pending` row per service, before
+ * any container exists. A retried plan keeps the rows it already has, so a
+ * resumed deployment does not lose the progress it recorded.
+ */
+export async function insertDeploymentServices(
+  db: Database,
+  deploymentId: string,
+  services: { service: string; healthcheckUrl?: string | null }[],
+): Promise<void> {
+  if (services.length === 0) return;
+  await db
+    .insert(deploymentServices)
+    .values(
+      services.map((entry) => ({
+        id: serviceRowId(deploymentId, entry.service),
+        deploymentId,
+        service: entry.service,
+        healthcheckUrl: entry.healthcheckUrl ?? null,
+      })),
+    )
+    .onConflictDoNothing();
+}
+
+/**
+ * Records where one service of a stack is. Like `recordStep` the row is keyed by
+ * the pair it describes, so a retried start or health check updates the row the
+ * plan created instead of inserting a second one.
+ */
+export async function recordDeploymentService(
+  db: Database,
+  deploymentId: string,
+  service: string,
+  status: DeploymentServiceStatus,
+  patch: {
+    containerId?: string | null;
+    healthcheckUrl?: string | null;
+    error?: string | null;
+    startedAt?: Date;
+    finishedAt?: Date;
+  } = {},
+): Promise<void> {
+  const now = new Date();
+  const finished = FINISHED_SERVICE_STATUSES.includes(status);
+  const finishedAt = patch.finishedAt ?? (finished ? now : null);
+  // A planned row has no start yet; the first transition away from pending stamps it.
+  const startedAt = patch.startedAt ?? (status === "pending" ? null : now);
+
+  await db
+    .insert(deploymentServices)
+    .values({
+      id: serviceRowId(deploymentId, service),
+      deploymentId,
+      service,
+      status,
+      containerId: patch.containerId ?? null,
+      healthcheckUrl: patch.healthcheckUrl ?? null,
+      error: patch.error ?? null,
+      startedAt,
+      finishedAt,
+    })
+    .onConflictDoUpdate({
+      target: deploymentServices.id,
+      set: {
+        status,
+        containerId: patch.containerId === undefined ? undefined : patch.containerId,
+        healthcheckUrl: patch.healthcheckUrl === undefined ? undefined : patch.healthcheckUrl,
+        error: patch.error ?? null,
+        // Keep the first start time when the row already has one.
+        startedAt:
+          patch.startedAt ??
+          (status === "pending"
+            ? undefined
+            : sql`coalesce(${deploymentServices.startedAt}, ${now.toISOString()}::timestamptz)`),
+        finishedAt,
+      },
+    });
+}
+
+/** The services of one deployment, in name order: what the panel lists. */
+export async function selectDeploymentServices(
+  db: Database,
+  deploymentId: string,
+): Promise<DeploymentServiceRow[]> {
+  return db
+    .select({
+      service: deploymentServices.service,
+      containerId: deploymentServices.containerId,
+      status: deploymentServices.status,
+      healthcheckUrl: deploymentServices.healthcheckUrl,
+      error: deploymentServices.error,
+      startedAt: deploymentServices.startedAt,
+      finishedAt: deploymentServices.finishedAt,
+    })
+    .from(deploymentServices)
+    .where(eq(deploymentServices.deploymentId, deploymentId))
+    .orderBy(deploymentServices.service);
 }
 
 /**

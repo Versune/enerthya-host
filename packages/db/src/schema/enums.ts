@@ -59,3 +59,13 @@ export const deploymentStepName = pgEnum("deployment_step_name", [
 ]);
 
 export const deploymentStepStatus = pgEnum("deployment_step_status", ["pending", "done", "failed"]);
+
+/** One service of a Compose deployment: the unit the panel names when a stack fails. */
+export const deploymentServiceStatus = pgEnum("deployment_service_status", [
+  "pending",
+  "building",
+  "starting",
+  "healthy",
+  "failed",
+  "stopped",
+]);
