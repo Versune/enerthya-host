@@ -480,6 +480,7 @@
 
 .server__meta {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--s-2);
   padding: 0.25rem 0.6rem;
@@ -521,7 +522,8 @@
   font-size: var(--text-xs);
 }
 
-.server__fingerprint {
+.server__fingerprint,
+.server__socket {
   overflow: hidden;
   max-width: 18rem;
   color: var(--ink-45);

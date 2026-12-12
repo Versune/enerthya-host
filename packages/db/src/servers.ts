@@ -17,6 +17,10 @@ export const SERVER_SUMMARY = {
   isLocal: servers.isLocal,
   status: servers.status,
   dockerVersion: servers.dockerVersion,
+  runtime: servers.runtime,
+  socketPath: servers.socketPath,
+  lastProbeAt: servers.lastProbeAt,
+  lastProbeError: servers.lastProbeError,
   hostKeyFingerprint: servers.hostKeyFingerprint,
   lastSeenAt: servers.lastSeenAt,
 };
@@ -30,6 +34,10 @@ export type ServerSummary = {
   isLocal: boolean;
   status: "pending" | "ready" | "unreachable";
   dockerVersion: string | null;
+  runtime: string | null;
+  socketPath: string | null;
+  lastProbeAt: Date | null;
+  lastProbeError: string | null;
   hostKeyFingerprint: string | null;
   lastSeenAt: Date | null;
 };
@@ -51,6 +59,20 @@ export async function hasServers(db: Database, organizationId: string): Promise<
   return rows.length > 0;
 }
 
+/**
+ * Whether the organization already owns the row for the machine this panel
+ * runs on. `hasServers` is not the same question: an organization whose first
+ * server is remote has rows and still needs its local one.
+ */
+export async function hasLocalServer(db: Database, organizationId: string): Promise<boolean> {
+  const rows = await db
+    .select({ id: servers.id })
+    .from(servers)
+    .where(and(eq(servers.organizationId, organizationId), eq(servers.isLocal, true)))
+    .limit(1);
+  return rows.length > 0;
+}
+
 export async function insertServer(
   db: Database,
   values: typeof servers.$inferInsert,
@@ -58,6 +80,23 @@ export async function insertServer(
   const [row] = await db.insert(servers).values(values).returning(SERVER_SUMMARY);
   if (!row) throw new Error("The server could not be stored");
   return row;
+}
+
+/**
+ * Inserts the local row without racing another page load. `on conflict do
+ * nothing` covers the organization/name index too: an operator who named a
+ * remote server "This machine" gets no duplicate, not a 500 on the page.
+ */
+export async function insertServerIfMissing(
+  db: Database,
+  values: typeof servers.$inferInsert,
+): Promise<ServerSummary | null> {
+  const [row] = await db
+    .insert(servers)
+    .values(values)
+    .onConflictDoNothing()
+    .returning(SERVER_SUMMARY);
+  return row ?? null;
 }
 
 export async function removeServer(

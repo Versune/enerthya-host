@@ -25,9 +25,9 @@ export const serverSchema = z.object({
     .regex(/^[a-z_][a-z0-9_-]*$/i, "Use a valid Unix user name."),
   privateKey: z
     .string()
-    .max(16384, "That key is larger than an SSH key should be.")
-    .optional()
-    .or(z.literal("")),
+    .trim()
+    .min(1, "Paste the private key for this server.")
+    .max(16384, "That key is larger than an SSH key should be."),
 });
 
 export type ServerInput = z.infer<typeof serverSchema>;
