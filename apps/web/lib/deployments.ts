@@ -6,11 +6,13 @@ import {
   type Database,
   type DeploymentDetails,
   type DeploymentFilters,
+  type DeploymentServiceRow,
   type DeploymentSummary,
   getDb,
   insertDeployment,
   type RollbackCandidate,
   selectDeploymentDetails,
+  selectDeploymentServices,
   selectDeployments,
   selectRollbackCandidate,
   selectRollbackCandidates,
@@ -72,6 +74,20 @@ export function getDeploymentDetails(
   id: string,
 ): Promise<DeploymentDetails | null> {
   return selectDeploymentDetails(getDb(), organizationId, id);
+}
+
+/** The newest attempt for one application: what its detail page summarises. */
+export async function latestDeployment(
+  organizationId: string,
+  applicationId: string,
+): Promise<DeploymentRow | null> {
+  const [row] = await selectDeployments(getDb(), organizationId, 1, { applicationId });
+  return row ?? null;
+}
+
+/** The per-service rows of one Compose deployment, in name order. */
+export function listDeploymentServices(deploymentId: string): Promise<DeploymentServiceRow[]> {
+  return selectDeploymentServices(getDb(), deploymentId);
 }
 
 export function formatDeploymentTimestamp(date: Date): string {

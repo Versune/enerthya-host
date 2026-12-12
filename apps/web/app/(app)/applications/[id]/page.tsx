@@ -11,6 +11,7 @@ import { EnvVarActions } from "@/components/applications/EnvVarActions";
 import { EnvVarForm } from "@/components/applications/EnvVarForm";
 import { RotateWebhookSecret } from "@/components/applications/RotateWebhookSecret";
 import { TerminalPanel } from "@/components/applications/TerminalPanel";
+import { DeploymentServiceList } from "@/components/deployments/DeploymentServiceList";
 import { PageHeader } from "@/components/shell/PageHeader";
 import {
   getApplication,
@@ -19,6 +20,7 @@ import {
   webhookSecretFor,
 } from "@/lib/applications";
 import { currentOrganization } from "@/lib/current-org";
+import { latestDeployment, listDeploymentServices } from "@/lib/deployments";
 import { listDomains } from "@/lib/domains";
 import { listEnvVars } from "@/lib/env-vars";
 
@@ -49,6 +51,12 @@ export default async function ApplicationPage({ params }: { params: Promise<{ id
     application.sourceType === "git"
       ? `${application.gitUrl} · ${application.gitBranch}`
       : (application.dockerImage ?? "image");
+  // Only a Compose application has per-service rows; a single container has none.
+  const lastDeployment =
+    application.kind === "compose"
+      ? await latestDeployment(context.organization.id, application.id)
+      : null;
+  const services = lastDeployment ? await listDeploymentServices(lastDeployment.id) : [];
 
   return (
     <>
@@ -79,6 +87,17 @@ export default async function ApplicationPage({ params }: { params: Promise<{ id
         <ContainerLogs applicationId={application.id} />
         {canWrite ? <TerminalPanel applicationId={application.id} /> : null}
       </section>
+
+      {application.kind === "compose" && services.length > 0 ? (
+        <section className="page__section">
+          <h2 className="label">Services</h2>
+          <p className="page__lede">
+            The services of the last deployment, each with the status the worker recorded. A failed
+            service names its own error; the rest of the stack keeps its status.
+          </p>
+          <DeploymentServiceList services={services} />
+        </section>
+      ) : null}
 
       {application.kind !== "service" ? (
         <section className="page__section">
