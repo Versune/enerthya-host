@@ -79,6 +79,29 @@ path.
   request `timeout` on the dockerode client, so a black-holed connection fails in seconds instead of
   holding a BullMQ slot forever.
 
+## Scope: the supported subset
+
+A server row can host deployments when all of these are true. Anything else is refused with a message
+naming the reason, not attempted halfway.
+
+| Supported | Notes |
+|---|---|
+| Docker on Linux over OpenSSH, key auth | the probe records the daemon version and socket; Docker 24 or newer |
+| `web`, `service` and `compose` applications | the same pipeline, labels and health gate as the local host |
+| named volumes | created on that host by the worker; the data stays there |
+| domains | served by a Caddy the worker installs on that host |
+| logs, container stats, terminal, host stats | over the same SSH connection |
+| managed Postgres (last milestone) | provision, backup and restore verification on that host |
+
+Refused in v1, deliberately:
+
+- host bind mounts (`application.volumes`) on a remote application;
+- privileged containers, host networking for tenant containers, a mounted Docker socket;
+- Podman on a remote host — the socket path and API parity are untested;
+- password or ssh-agent authentication — only the stored key;
+- moving an application's volumes between hosts;
+- two Enerthya installs sharing one Docker host.
+
 ## Trust boundary
 
 The existing ones stay: the key is AES-256-GCM encrypted, the host key is pinned trust-on-first-use,
