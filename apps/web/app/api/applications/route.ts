@@ -1,5 +1,5 @@
 import { roleAtLeast } from "@enerthya/core/roles";
-import { createApplication, listApplications } from "@/lib/applications";
+import { createApplication, listApplications, PlacementError } from "@/lib/applications";
 import { currentOrganization } from "@/lib/current-org";
 import { QuotaExceededError } from "@/lib/quota";
 import { applicationSchema } from "@/lib/validation/application";
@@ -34,6 +34,9 @@ export async function POST(request: Request) {
   } catch (error) {
     if (error instanceof QuotaExceededError) {
       return Response.json({ error: error.message }, { status: 409 });
+    }
+    if (error instanceof PlacementError) {
+      return Response.json({ error: error.message }, { status: 400 });
     }
     return Response.json(
       { error: error instanceof Error ? error.message : "The application could not be stored" },

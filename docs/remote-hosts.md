@@ -1,6 +1,7 @@
 # Remote hosts — plan
 
-Status: milestone 1 (probe, record, show) landed; milestones 2–5 not started. This is the last item
+Status: milestones 1 (probe, record, show) and 2 (one container on a remote host, no proxy) landed;
+milestones 3–5 not started. This is the last item
 under `Later` in [ROADMAP.md](../ROADMAP.md). Written after
 reading `packages/core/src/ssh.ts`, `runtime.ts`, `proxy.ts` and `mounts.ts`, the Servers page and its
 API routes, `apps/worker/src/deploy.ts`, `database-worker.ts`, `log-server.ts`, `stats-server.ts`,

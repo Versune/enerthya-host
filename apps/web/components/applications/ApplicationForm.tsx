@@ -7,11 +7,25 @@ import { firstIssue } from "@/lib/validation/auth";
 
 type EnvironmentOption = { id: string; label: string };
 
-export function ApplicationForm({ environments }: { environments: EnvironmentOption[] }) {
+type ServerOption = {
+  id: string;
+  name: string;
+  host: string;
+  isLocal: boolean;
+};
+
+export function ApplicationForm({
+  environments,
+  servers,
+}: {
+  environments: EnvironmentOption[];
+  servers: ServerOption[];
+}) {
   const router = useRouter();
   const ids = {
     name: useId(),
     environment: useId(),
+    server: useId(),
     source: useId(),
     repo: useId(),
     branch: useId(),
@@ -23,6 +37,11 @@ export function ApplicationForm({ environments }: { environments: EnvironmentOpt
 
   const [name, setName] = useState("");
   const [environmentId, setEnvironmentId] = useState(environments[0]?.id ?? "");
+  // This machine is the default and the only row that needs no key.
+  const [serverId, setServerId] = useState(
+    () => servers.find((server) => server.isLocal)?.id ?? "",
+  );
+  const selectedServer = servers.find((server) => server.id === serverId) ?? null;
   const [kind, setKind] = useState<"web" | "service" | "compose">("web");
   const [sourceType, setSourceType] = useState<"git" | "image">("git");
   const [gitUrl, setGitUrl] = useState("");
@@ -54,6 +73,7 @@ export function ApplicationForm({ environments }: { environments: EnvironmentOpt
     const parsed = applicationSchema.safeParse({
       name,
       environmentId,
+      serverId,
       sourceType,
       kind,
       volumes,
@@ -126,6 +146,37 @@ export function ApplicationForm({ environments }: { environments: EnvironmentOpt
             </option>
           ))}
         </select>
+      </div>
+
+      <div className="field">
+        <label className="field__label" htmlFor={ids.server}>
+          Server
+        </label>
+        <select
+          className="field__input"
+          id={ids.server}
+          value={serverId}
+          onChange={(event) => setServerId(event.target.value)}
+        >
+          {servers.length === 0 ? <option value="">This machine</option> : null}
+          {servers.map((server) => (
+            <option key={server.id} value={server.id}>
+              {server.isLocal ? "This machine" : `${server.name} (${server.host})`}
+            </option>
+          ))}
+        </select>
+        {selectedServer && !selectedServer.isLocal ? (
+          <p className="field__hint">
+            The container runs on {selectedServer.name}. This release installs no proxy on a remote
+            host, so the application has no domain or public URL yet: it is reachable only on that
+            host's loopback.
+          </p>
+        ) : (
+          <p className="field__hint">
+            Remote servers must pass a connection test before they can be chosen. The deploy starts
+            the container on the host selected here.
+          </p>
+        )}
       </div>
 
       <div className="field">

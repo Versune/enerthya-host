@@ -1,6 +1,11 @@
 import { roleAtLeast } from "@enerthya/core/roles";
 import { currentOrganization } from "@/lib/current-org";
-import { DeploymentQuotaError, QueueUnavailableError, startDeployment } from "@/lib/deployments";
+import {
+  DeploymentQuotaError,
+  QueueUnavailableError,
+  startDeployment,
+  TargetUnavailableError,
+} from "@/lib/deployments";
 
 export const dynamic = "force-dynamic";
 
@@ -18,6 +23,9 @@ export async function POST(_request: Request, { params }: { params: Promise<{ id
   } catch (error) {
     if (error instanceof DeploymentQuotaError) {
       return Response.json({ error: error.message }, { status: 429 });
+    }
+    if (error instanceof TargetUnavailableError) {
+      return Response.json({ error: error.message }, { status: 409 });
     }
     if (error instanceof QueueUnavailableError) {
       return Response.json(

@@ -159,6 +159,12 @@ export const deployments = pgTable(
     applicationId: text("application_id")
       .notNull()
       .references(() => applications.id, { onDelete: "cascade" }),
+    /**
+     * The server this deployment ran on, copied from the application when the
+     * row is created. An application can move between hosts, and a rollback,
+     * a teardown or a log read must go where the container actually is.
+     */
+    serverId: text("server_id").references(() => servers.id, { onDelete: "set null" }),
     status: deploymentStatus("status").notNull().default("queued"),
     commitSha: text("commit_sha"),
     imageTag: text("image_tag"),
@@ -179,6 +185,7 @@ export const deployments = pgTable(
   (table) => [
     index("deployment_application_idx").on(table.applicationId, table.createdAt),
     index("deployment_status_idx").on(table.status),
+    index("deployment_server_idx").on(table.serverId),
   ],
 );
 

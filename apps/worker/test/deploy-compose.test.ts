@@ -71,8 +71,8 @@ vi.mock("@enerthya/core/proxy", () => ({
   publishRoutes: (...args: unknown[]) => publishRoutes(...args),
 }));
 
-vi.mock("@enerthya/core/runtime", () => ({
-  connectRuntime: async () => ({
+vi.mock("@enerthya/core/transport", () => ({
+  connectServerRuntime: async () => ({
     kind: "docker",
     address: "/var/run/docker.sock",
     client: {
@@ -85,6 +85,14 @@ vi.mock("@enerthya/core/runtime", () => ({
       }),
     },
   }),
+  closeServerRuntime: async () => undefined,
+  openHealthcheckTunnel: async (_target: unknown, port: number) => ({
+    url: `http://127.0.0.1:${port}`,
+    close: async () => undefined,
+  }),
+}));
+
+vi.mock("@enerthya/core/runtime", () => ({
   containerName: (slug: string, id: string) => `enerthya-${slug}-${id.slice(0, 8)}`,
   createAndStart: async (_client: unknown, spec: Record<string, unknown>) => {
     const name = spec.name as string;
@@ -141,6 +149,7 @@ vi.mock("@enerthya/core/runtime", () => ({
 vi.mock("@enerthya/db", () => ({
   getDb: () => ({}),
   selectDeploymentTarget: async () => target,
+  selectDeployServer: async () => null,
   selectSteps: async () => [],
   selectEncryptedEnvVars: async () => [],
   transitionDeployment: async (

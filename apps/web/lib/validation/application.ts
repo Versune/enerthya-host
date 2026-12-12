@@ -10,6 +10,15 @@ export const applicationSchema = z
       .min(2, "Use at least 2 characters.")
       .max(60, "Use at most 60 characters."),
     environmentId: z.string().min(1, "Choose an environment."),
+    /**
+     * The server the container runs on. Empty or absent means this machine,
+     * which is what every row created before the picker existed means.
+     */
+    serverId: z
+      .string()
+      .trim()
+      .optional()
+      .transform((value) => (value ? value : null)),
     sourceType: z.enum(["git", "image"]),
     /**
      * web answers HTTP; service is a background process with no port; compose

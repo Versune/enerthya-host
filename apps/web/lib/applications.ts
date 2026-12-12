@@ -3,6 +3,7 @@ import { decryptSecret, encryptSecret } from "@enerthya/core/crypto";
 import { generateDeployKey, publicKeyFromPrivate } from "@enerthya/core/deploy-key";
 import { enqueueApplicationRemoval } from "@enerthya/core/queue";
 import { toSlug } from "@enerthya/core/slug";
+import { bindMountRefusal, targetRefusal } from "@enerthya/core/target";
 import {
   type ApplicationSummary,
   applicationInOrganization,
@@ -10,6 +11,7 @@ import {
   countApplications,
   type DeployHook,
   environmentBelongsTo,
+  findServer,
   getDb,
   insertApplication,
   removeApplication,
@@ -22,6 +24,9 @@ import { QueueUnavailableError } from "./databases";
 import { MAX_APPLICATIONS_PER_ORGANIZATION, QuotaExceededError } from "./quota";
 
 export type ApplicationRow = ApplicationSummary;
+
+/** The chosen server is not one this application can be placed on. */
+export class PlacementError extends Error {}
 
 export function listApplications(organizationId: string): Promise<ApplicationRow[]> {
   return selectApplications(getDb(), organizationId);
@@ -48,6 +53,8 @@ export async function createApplication(
   input: {
     name: string;
     environmentId: string;
+    /** The host to run on; null or absent means this machine. */
+    serverId?: string | null;
     sourceType: "git" | "image";
     kind: "web" | "service" | "compose";
     volumes: { source: string; target: string }[];
@@ -69,9 +76,24 @@ export async function createApplication(
     );
   }
 
+  // The posted id is never trusted: it must be a row of this organization,
+  // and a remote row must carry a recent successful probe. The worker repeats
+  // the connection itself; this only refuses a choice that cannot work.
+  let serverId: string | null = null;
+  if (input.serverId) {
+    const server = await findServer(db, organizationId, input.serverId);
+    if (!server) throw new PlacementError("That server is not part of this organization");
+    const refusal = targetRefusal(server);
+    if (refusal) throw new PlacementError(refusal);
+    const mountRefusal = bindMountRefusal(input.volumes, !server.isLocal);
+    if (mountRefusal) throw new PlacementError(mountRefusal);
+    serverId = server.id;
+  }
+
   return insertApplication(db, {
     id: randomUUID(),
     environmentId: input.environmentId,
+    serverId,
     name: input.name,
     slug: await uniqueSlug(input.environmentId, input.name),
     sourceType: input.sourceType,
