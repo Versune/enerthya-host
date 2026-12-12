@@ -11,6 +11,7 @@ export {
   type ComposePlan,
   type ComposeService,
   type ComposeStack,
+  composeVolumeName,
   parseCompose,
   planStack,
 } from "./compose";
@@ -39,7 +40,9 @@ export {
   connectRuntime,
   containerName,
   createAndStart,
+  createNetwork,
   describeRuntime,
+  ensureNetwork,
   ensureVolume,
   execCapture,
   execInContainer,
@@ -50,10 +53,12 @@ export {
   type RuntimeConnection,
   type RuntimeKind,
   readContainerStats,
+  removeNetwork,
   removeVolume,
   stopAndRemove,
   streamContainerLogs,
   type TerminalSession,
+  waitForContainerHealthy,
   waitForHealthy,
 } from "./runtime";
 export {

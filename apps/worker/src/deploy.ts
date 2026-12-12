@@ -1,6 +1,7 @@
 import { mkdtemp, realpath, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, resolve, sep } from "node:path";
+import { type ComposePlan, type ComposeService, planStack } from "@enerthya/core/compose";
 import { decryptSecret } from "@enerthya/core/crypto";
 import { isPermittedMountSource } from "@enerthya/core/mounts";
 import { publishRoutes } from "@enerthya/core/proxy";
@@ -10,12 +11,16 @@ import {
   connectRuntime,
   containerName,
   createAndStart,
+  ensureNetwork,
+  ensureVolume,
   imageExists,
   listApplicationContainers,
   missingRuntimeMessage,
   pullImage,
   type RuntimeConnection,
+  removeNetwork,
   stopAndRemove,
+  waitForContainerHealthy,
   waitForHealthy,
 } from "@enerthya/core/runtime";
 import {
@@ -26,6 +31,8 @@ import {
   finishDeploymentAttempt,
   getDb,
   heartbeatDeploymentAttempt,
+  insertDeploymentServices,
+  recordDeploymentService,
   recordStep,
   selectDeploymentStatus,
   selectDeploymentTarget,
@@ -40,6 +47,12 @@ import {
   withApplicationLock,
 } from "@enerthya/db";
 import { execa } from "execa";
+import {
+  composeVolumeMounts,
+  mergeServiceEnvironment,
+  readComposeStack,
+  singleService,
+} from "./compose";
 import { isStepDone } from "./deploy-steps";
 import { imageTagFor } from "./naming";
 import { notifyFailure } from "./notify";
@@ -230,6 +243,9 @@ async function executeDeployment(
 
   let contextDir: string | null = null;
   let containerId: string | null = null;
+  // Filled when a compose stack is read: the names the plan chose and the one
+  // service this milestone can start. Null for every other kind.
+  let compose: ComposeDeployment | null = null;
   // The step this run is in, so a failure records which one broke.
   let currentStep: "image" | "container" | "health" | "swap" = "image";
 
@@ -243,7 +259,27 @@ async function executeDeployment(
 
     currentStep = "image";
     let image: string;
-    if (isStepDone(steps, "image") && target.presetImage) {
+    if (target.kind === "compose") {
+      // The file decides the image and the container, so it is read before the
+      // image step: a rejected stack fails here, with nothing created.
+      const checkout = await checkoutCompose(target, deploymentId, log, (dir) => {
+        contextDir = dir;
+      });
+      // Set before the image is built, so a build failure still names the
+      // service in its row.
+      compose = checkout.deployment;
+      image = await prepareComposeEntryImage(
+        runtime,
+        target,
+        deploymentId,
+        checkout.dir,
+        compose,
+        variables.build,
+      );
+      await setDeploymentRuntime(db, deploymentId, { imageTag: image });
+      await recordStep(db, deploymentId, "image", "done");
+      await log(`Image ready: ${image}.`);
+    } else if (isStepDone(steps, "image") && target.presetImage) {
       // The bundle that survived the interruption is the one this deployment
       // builds; cloning and building again would produce a second image and a
       // second wait for nothing.
@@ -279,13 +315,16 @@ async function executeDeployment(
     // The name is deterministic for a deployment, so whatever survived an
     // interruption is found by name — reused when it is still alive, removed
     // when it is a corpse, instead of colliding with it on create.
-    const name = containerName(target.applicationSlug, deploymentId);
+    const name = compose
+      ? compose.container.name
+      : containerName(target.applicationSlug, deploymentId);
+    const containerPort = compose?.service.containerPorts[0] ?? target.port;
     const existing = await runtime.client
       .getContainer(name)
       .inspect()
       .catch(() => null);
     if (existing) {
-      const published = existing.NetworkSettings?.Ports?.[`${target.port}/tcp`]?.[0]?.HostPort;
+      const published = existing.NetworkSettings?.Ports?.[`${containerPort}/tcp`]?.[0]?.HostPort;
       const service = target.kind === "service";
       const reusable = existing.State?.Running && (service || !!published);
       if (reusable) {
@@ -298,6 +337,15 @@ async function executeDeployment(
       }
     }
     if (!containerId) {
+      if (compose) {
+        // The network is per deployment and the volumes per application: a new
+        // stack starts beside the old one, and its data outlives both.
+        const labels = { "enerthya.managed": "true", "enerthya.application": target.applicationId };
+        await ensureNetwork(runtime.client, compose.plan.network, labels);
+        for (const volume of compose.plan.volumes) {
+          await ensureVolume(runtime.client, volume, labels);
+        }
+      }
       // Re-check every bind source at the point of use. The panel validated
       // the shape, but the worker knows the application id and can resolve
       // symlinks, so a stored row cannot reach the install .env or the host.
@@ -317,37 +365,59 @@ async function executeDeployment(
       const started = await createAndStart(runtime.client, {
         name,
         image,
-        containerPort: target.port,
+        containerPort,
         publishPort: !service,
         memoryMb: 512,
         nanoCpus: 1_000_000_000,
         pidsLimit: 512,
-        volumes: target.volumes ?? undefined,
+        volumes: compose
+          ? composeVolumeMounts(target.applicationSlug, compose.service)
+          : (target.volumes ?? undefined),
+        command: compose?.service.command ? ["/bin/sh", "-c", compose.service.command] : undefined,
+        network: compose?.plan.network,
+        networkAliases: compose ? [compose.service.name] : undefined,
+        healthcheck: compose?.service.healthcheck ?? undefined,
         labels: {
           "enerthya.managed": "true",
           "enerthya.application": target.applicationId,
           "enerthya.environment": target.environmentId,
           "enerthya.deployment": deploymentId,
+          ...(compose ? { "enerthya.service": compose.service.name } : {}),
         },
-        env: variables.runtime,
+        env: compose
+          ? mergeServiceEnvironment(variables.runtime, compose.service.environment)
+          : variables.runtime,
       });
       containerId = started.id;
       hostPort = started.hostPort;
       await setDeploymentRuntime(db, deploymentId, { containerId, hostPort });
       await recordStep(db, deploymentId, "container", "done");
       await log(
-        service
-          ? `Service container started: ${containerId.slice(0, 12)}.`
-          : `Container started on host port ${hostPort}.`,
+        compose
+          ? `Service ${compose.service.name} started: ${containerId.slice(0, 12)}.`
+          : service
+            ? `Service container started: ${containerId.slice(0, 12)}.`
+            : `Container started on host port ${hostPort}.`,
       );
+    }
+    if (compose && containerId) {
+      await recordDeploymentService(db, deploymentId, compose.service.name, "starting", {
+        containerId,
+      });
     }
 
     if (!(await transitionDeployment(db, deploymentId, ["deploying"], "healthcheck")))
       throw new Error("The deployment left deploying before its health check.");
 
     currentStep = "health";
+    const healthcheckUrl = `http://127.0.0.1:${hostPort}${target.healthcheckPath}`;
     if (isStepDone(steps, "health")) {
       await log("Health check already passed.");
+      if (compose) {
+        await recordDeploymentService(db, deploymentId, compose.service.name, "healthy", {
+          healthcheckUrl,
+        });
+      }
     } else if (target.kind === "service") {
       // A background process has no HTTP surface: "healthy" means it is still
       // running a moment after start, not that it answers a path.
@@ -356,9 +426,23 @@ async function executeDeployment(
       await waitForRunning(runtime.client, containerId, 20_000);
       await recordStep(db, deploymentId, "health", "done");
     } else {
+      if (compose?.service.healthcheck) {
+        // The file asked for a health check, so the container's own probe is
+        // waited for before the HTTP poll: passing one is not passing both.
+        if (!containerId) throw new Error("The compose container is missing.");
+        await log(`Container health check: ${compose.service.healthcheck.test.join(" ")}.`);
+        await waitForContainerHealthy(runtime.client, containerId, {
+          timeoutMs: composeHealthTimeoutMs(compose.service),
+        });
+      }
       await log(`Health check: ${target.healthcheckPath} on port ${hostPort}.`);
-      await waitForHealthy(`http://127.0.0.1:${hostPort}${target.healthcheckPath}`);
+      await waitForHealthy(healthcheckUrl);
       await recordStep(db, deploymentId, "health", "done");
+      if (compose) {
+        await recordDeploymentService(db, deploymentId, compose.service.name, "healthy", {
+          healthcheckUrl,
+        });
+      }
     }
 
     await log(target.kind === "service" ? "Service is up." : "Health check passed.");
@@ -375,7 +459,10 @@ async function executeDeployment(
     if (!promoted)
       throw new Error("The deployment left the health check before it could be promoted.");
 
-    if (target.kind === "web" && (await applicationHasDomains(db, target.applicationId))) {
+    if (
+      (target.kind === "web" || target.kind === "compose") &&
+      (await applicationHasDomains(db, target.applicationId))
+    ) {
       await publishDomainRoutes({ strict: true });
       await log("Traffic moved to the new container.");
     }
@@ -403,11 +490,21 @@ async function executeDeployment(
       );
     }
   } catch (error) {
+    const failedContainerId = containerId;
     if (containerId) {
       await stopAndRemove(runtime.client, containerId).catch(() => undefined);
       containerId = null;
     }
     const message = error instanceof Error ? error.message : "The deployment failed.";
+    if (compose) {
+      // The stack never got started, so its service row is the one that says
+      // why. The network goes with it; the named volumes are data and stay.
+      await recordDeploymentService(db, deploymentId, compose.service.name, "failed", {
+        containerId: failedContainerId,
+        error: message,
+      }).catch(() => undefined);
+      await removeNetwork(runtime.client, compose.plan.network);
+    }
     await recordStep(db, deploymentId, currentStep, "failed", { error: message }).catch(
       () => undefined,
     );
@@ -546,4 +643,101 @@ async function prepareImage(
   const image = imageTagFor(target.applicationSlug, deploymentId);
   await buildImage(runtime.client, dir, image, "Dockerfile", buildArgs);
   return image;
+}
+
+/** What the worker learned from the compose file for this deployment. */
+type ComposeDeployment = {
+  plan: ComposePlan;
+  service: ComposeService;
+  container: { service: string; name: string; entry: boolean };
+  file: string;
+};
+
+/**
+ * Clones the repository, reads its Compose file and writes the plan. Nothing
+ * has been created at this point: a file with issues or a multi-service stack
+ * fails here, before a network or a container exists.
+ */
+async function checkoutCompose(
+  target: DeploymentTarget,
+  deploymentId: string,
+  log: (line: string) => Promise<unknown>,
+  onContext: (dir: string) => void,
+): Promise<{ dir: string; deployment: ComposeDeployment }> {
+  if (!target.gitUrl) throw new Error("A compose application needs a repository URL.");
+  const dir = await mkdtemp(join(tmpdir(), "enerthya-compose-"));
+  onContext(dir);
+  const privateKey = target.deployKeyEncrypted
+    ? decryptSecret(target.deployKeyEncrypted)
+    : undefined;
+  const commitSha = await cloneRepository(target.gitUrl, target.gitBranch, dir, privateKey);
+  await setDeploymentSource(getDb(), deploymentId, { commitSha });
+
+  const { stack, file } = await readComposeStack(dir);
+  const service = singleService(stack);
+  const plan = planStack(stack, { slug: target.applicationSlug, deploymentId });
+  const container = plan.containers.find((entry) => entry.entry) ?? plan.containers[0];
+  if (!container) throw new Error("The compose plan produced no container.");
+
+  await insertDeploymentServices(getDb(), deploymentId, [{ service: service.name }]);
+  await recordDeploymentService(getDb(), deploymentId, service.name, "building");
+  await log(`Compose file: ${file} (service ${service.name}).`);
+  return { dir, deployment: { plan, service, container, file } };
+}
+
+/**
+ * The image the entry service runs: built from its `build` context, or pulled
+ * when it only names an `image`. A rollback or a resumed image step already
+ * chose the image tag, so neither is redone.
+ */
+async function prepareComposeEntryImage(
+  runtime: RuntimeConnection,
+  target: DeploymentTarget,
+  deploymentId: string,
+  checkoutDir: string,
+  deployment: ComposeDeployment,
+  buildArgs: Record<string, string> = {},
+): Promise<string> {
+  if (target.presetImage) {
+    if (!(await imageExists(runtime.client, target.presetImage))) {
+      await pullImage(runtime.client, target.presetImage);
+    }
+    return target.presetImage;
+  }
+
+  const service = deployment.service;
+  if (service.build) {
+    const root = resolve(checkoutDir);
+    const contextDir = resolve(root, service.build.context);
+    if (contextDir !== root && !contextDir.startsWith(`${root}${sep}`)) {
+      throw new Error(`The build context for ${service.name} is outside the repository.`);
+    }
+    const image = imageTagFor(target.applicationSlug, deploymentId);
+    await buildImage(
+      runtime.client,
+      contextDir,
+      image,
+      service.build.dockerfile ?? "Dockerfile",
+      buildArgs,
+    );
+    return image;
+  }
+
+  if (!service.image) {
+    throw new Error(`The compose service ${service.name} has neither an image nor a build.`);
+  }
+  // There is no "pull unless present" helper beyond this pair, so the compose
+  // path uses the same imageExists + pullImage an image-backed app takes.
+  if (!(await imageExists(runtime.client, service.image))) {
+    await pullImage(runtime.client, service.image);
+  }
+  return service.image;
+}
+
+/** How long the file's own health check may take: start period plus retries. */
+function composeHealthTimeoutMs(service: ComposeService): number {
+  const health = service.healthcheck;
+  if (!health) return 120_000;
+  const seconds = health.startPeriodSeconds + health.intervalSeconds * health.retries + 15;
+  return Math.min(10 * 60_000, Math.max(30_000, seconds * 1000));
 }

@@ -34,6 +34,7 @@ describe("parseCompose", () => {
 
     const web = stack?.services.find((service) => service.name === "web");
     expect(web?.ports).toEqual([8080]);
+    expect(web?.containerPorts).toEqual([80]);
     expect(web?.environment).toEqual({ GREETING: "hello", PORT: "80" });
     expect(web?.dependsOn).toEqual([{ service: "cache", healthy: true }]);
     expect(web?.healthcheck?.intervalSeconds).toBe(10);

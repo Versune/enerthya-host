@@ -27,7 +27,10 @@ export type ComposeService = {
   dependsOn: { service: string; healthy: boolean }[];
   volumes: { name: string; target: string }[];
   healthcheck: ComposeHealthcheck | null;
+  /** Published host ports, used to pick the entry service. */
   ports: number[];
+  /** The container-side ports from the same `ports` entries. */
+  containerPorts: number[];
 };
 
 export type ComposeStack = { services: ComposeService[]; entry: string };
@@ -161,10 +164,14 @@ function parseHealthcheck(
   };
 }
 
-/** `8080:80`, `80`, `127.0.0.1:8080:80/udp`. Returns the published host port. */
-function parsePort(value: unknown, path: string, issues: ComposeIssue[]): number | null {
+/** `8080:80`, `80`, `127.0.0.1:8080:80/udp`. Returns both sides of the mapping. */
+function parsePort(
+  value: unknown,
+  path: string,
+  issues: ComposeIssue[],
+): { published: number; container: number } | null {
   if (typeof value === "number" && Number.isInteger(value) && value > 0 && value < 65_536) {
-    return value;
+    return { published: value, container: value };
   }
   if (typeof value !== "string") {
     issues.push({ path, message: "expected a port such as 8080:80" });
@@ -177,16 +184,18 @@ function parsePort(value: unknown, path: string, issues: ComposeIssue[]): number
     return null;
   }
   const published = parts.length === 1 ? parts[0] : parts[parts.length - 2];
-  if (!/^\d+$/.test(published ?? "")) {
+  const container = parts[parts.length - 1];
+  if (!/^\d+$/.test(published ?? "") || !/^\d+$/.test(container ?? "")) {
     issues.push({ path, message: `the port "${value}" does not publish a host port` });
     return null;
   }
-  const port = Number(published);
-  if (port < 1 || port > 65_535) {
-    issues.push({ path, message: `the port ${port} is out of range` });
+  const publishedPort = Number(published);
+  const containerPort = Number(container);
+  if (publishedPort < 1 || publishedPort > 65_535 || containerPort < 1 || containerPort > 65_535) {
+    issues.push({ path, message: `the port "${value}" is out of range` });
     return null;
   }
-  return port;
+  return { published: publishedPort, container: containerPort };
 }
 
 function parseVolumes(
@@ -346,13 +355,17 @@ function parseService(name: string, raw: unknown, issues: ComposeIssue[]): Compo
   }
 
   const ports: number[] = [];
+  const containerPorts: number[] = [];
   if (raw.ports !== undefined) {
     if (!Array.isArray(raw.ports)) {
       issues.push({ path: `${path}.ports`, message: "expected a list of ports" });
     } else {
       for (const [index, entry] of raw.ports.entries()) {
         const port = parsePort(entry, `${path}.ports[${index}]`, issues);
-        if (port !== null) ports.push(port);
+        if (port !== null) {
+          ports.push(port.published);
+          containerPorts.push(port.container);
+        }
       }
       if (ports.length > 1) {
         issues.push({
@@ -379,6 +392,7 @@ function parseService(name: string, raw: unknown, issues: ComposeIssue[]): Compo
         ? null
         : parseHealthcheck(raw.healthcheck, `${path}.healthcheck`, issues),
     ports,
+    containerPorts,
   };
 }
 
@@ -490,6 +504,14 @@ function slugOf(slug: string): string {
 }
 
 /**
+ * The Docker volume a named Compose volume becomes: scoped to the application,
+ * so the data outlives a deployment and a second stack cannot read it.
+ */
+export function composeVolumeName(slug: string, name: string): string {
+  return `enerthya-${slugOf(slug)}-${name}`;
+}
+
+/**
  * Turns a parsed stack into the names the worker creates. Networks are scoped to
  * the deployment so the previous stack keeps serving during a swap; volumes are
  * scoped to the application so data outlives a deploy.
@@ -504,7 +526,7 @@ export function planStack(
     ...new Set(stack.services.flatMap((service) => service.volumes.map((volume) => volume.name))),
   ]
     .sort()
-    .map((name) => `enerthya-${slug}-${name}`);
+    .map((name) => composeVolumeName(slug, name));
 
   return {
     network: `enerthya-app-${slug}-${suffix}`,
