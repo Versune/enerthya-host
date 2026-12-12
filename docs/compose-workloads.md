@@ -1,6 +1,8 @@
 # Compose workloads — plan
 
-Status: plan, not shipped. This is the only item left in `ROADMAP.md` under **Next**.
+Status: milestones 1–2 shipped. Milestone 1 (parser and planner) is `packages/core/src/compose.ts`;
+milestone 2 (a single-service stack deploys end to end) is `apps/worker/src/compose.ts` plus the
+`kind = compose` branch in `deploy.ts`. Milestones 3–5 are open.
 Written after reading the current pipeline (`apps/worker/src/deploy.ts`, `packages/core/src/runtime.ts`,
 `packages/core/src/mounts.ts`, `packages/core/src/proxy.ts`) so the steps below fit what exists.
 

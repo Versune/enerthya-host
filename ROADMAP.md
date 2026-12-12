@@ -43,7 +43,8 @@ See the [latest published release](https://github.com/Versune/enerthya-host/rele
 
 ## Next
 
-1. Support Docker Compose workloads after the single-app deploy and recovery flows are covered.
+1. Support Docker Compose workloads. A single-service stack deploys end to end today; what is left
+   is the multi-service stack (network ordering, per-service rows in the panel) and the example.
 
 ## Later
 
