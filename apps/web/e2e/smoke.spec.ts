@@ -260,7 +260,11 @@ test.describe
         await expect(page.getByRole("heading", { name: "Failure reason" })).toBeVisible({
           timeout: 20_000,
         });
-        await expect(page.getByText(/could not be queued/)).toBeVisible({ timeout: 20_000 });
+        // The panel shows the queue failure twice — inline and in the summary —
+        // so the locator has to say which one it means.
+        await expect(page.getByText(/could not be queued/).first()).toBeVisible({
+          timeout: 20_000,
+        });
       }
       await page.getByRole("link", { name: "Deployment history" }).click();
       await expect(page.getByLabel("Environment")).toHaveValue("production");
