@@ -12,8 +12,9 @@ See the [latest published release](https://github.com/Versune/enerthya-host/rele
 |---|---|
 | Foundation | pnpm monorepo, Drizzle schema (18 tables), Biome, Vitest, Playwright, release automation |
 | Install | container-first installer: Docker, Postgres, Redis, panel, migrations, healthcheck; `--with-runtime` adds the deploy worker |
+| Installer CI | the workflow stages a release, installs it with Compose, deploys through the real worker, upgrades, and proves a failed upgrade rolls back |
 | Auth | better-auth email/password, organizations, sessions, 2FA-capable schema |
-| Dashboard | shell with sidebar, ⌘K palette, dark by default |
+| Dashboard | shell with sidebar, ⌘K palette, light by default with a dark scheme |
 | First deploy | guided NGINX example on the Overview, worker preflight, live progress and an authenticated preview |
 | Servers | local-first registry, AES-256-GCM SSH keys, runtime probe, host-key pinning |
 | Projects | projects with production/staging environments; writes gated by owner/admin |
@@ -42,9 +43,7 @@ See the [latest published release](https://github.com/Versune/enerthya-host/rele
 
 ## Next
 
-1. Add real Docker installer coverage to CI. Exercise dependency readiness, upgrade, rollback,
-   and the first-deploy preview with Postgres and Redis running in Compose.
-2. Support Docker Compose workloads after the single-app deploy and recovery flows are covered.
+1. Support Docker Compose workloads after the single-app deploy and recovery flows are covered.
 
 ## Later
 
