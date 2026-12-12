@@ -30,6 +30,20 @@ export type CreateContainerSpec = {
   env?: string[];
   /** Host paths or named volumes mounted into the container. */
   volumes?: { source: string; target: string }[];
+  /** Overrides the image's CMD, in exec form. */
+  command?: string[];
+  /** A user-defined network to join; the container is attached to it alone. */
+  network?: string;
+  /** Names the container answers to on that network. */
+  networkAliases?: string[];
+  /** Docker health check, already parsed from the Compose file. */
+  healthcheck?: {
+    test: string[];
+    intervalSeconds: number;
+    timeoutSeconds: number;
+    retries: number;
+    startPeriodSeconds: number;
+  };
   /** Hard memory ceiling in MiB; swap is disabled at the same value. */
   memoryMb?: number;
   /** CPU limit in nano-CPUs (1e9 = one core). */
@@ -204,7 +218,28 @@ export async function createAndStart(
     Image: spec.image,
     Labels: spec.labels,
     Env: spec.env,
+    ...(spec.command ? { Cmd: spec.command } : {}),
+    ...(spec.healthcheck
+      ? {
+          Healthcheck: {
+            Test: spec.healthcheck.test,
+            Interval: spec.healthcheck.intervalSeconds * 1_000_000_000,
+            Timeout: spec.healthcheck.timeoutSeconds * 1_000_000_000,
+            Retries: spec.healthcheck.retries,
+            StartPeriod: spec.healthcheck.startPeriodSeconds * 1_000_000_000,
+          },
+        }
+      : {}),
     ...(publish ? { ExposedPorts: { [portKey]: {} } } : {}),
+    ...(spec.network
+      ? {
+          NetworkingConfig: {
+            EndpointsConfig: {
+              [spec.network]: spec.networkAliases?.length ? { Aliases: spec.networkAliases } : {},
+            },
+          },
+        }
+      : {}),
     HostConfig: {
       ...(publish ? { PortBindings: portBindings(spec.containerPort) } : {}),
       RestartPolicy: { Name: spec.restartPolicy ?? "unless-stopped" },
@@ -292,6 +327,40 @@ export async function waitForHealthy(
   }
   throw new Error(
     `The health check at ${url} did not pass within ${Math.round(timeoutMs / 1000)}s (last: ${last}).`,
+  );
+}
+
+/**
+ * Waits for the health check Docker runs inside the container, the one a
+ * Compose file declares. It is a different signal from the HTTP poll: a
+ * service can answer before its dependencies are ready, and a file that asked
+ * for `healthcheck` gets the answer it asked for.
+ */
+export async function waitForContainerHealthy(
+  client: Docker,
+  containerId: string,
+  { timeoutMs = 120_000, intervalMs = 2_000 }: { timeoutMs?: number; intervalMs?: number } = {},
+): Promise<void> {
+  const deadline = Date.now() + timeoutMs;
+  let last = "no health status";
+  while (Date.now() < deadline) {
+    const info = await client.getContainer(containerId).inspect();
+    const health = info.State?.Health;
+    if (health?.Status === "healthy") return;
+    last = health?.Status ?? "no health status";
+    if (health?.Status === "unhealthy") {
+      const output = health.Log.at(-1)?.Output?.trim();
+      throw new Error(
+        `The container health check failed${output ? `: ${output.slice(0, 300)}` : "."}`,
+      );
+    }
+    if (!info.State?.Running) {
+      throw new Error(`The container stopped before its health check passed (${last}).`);
+    }
+    await new Promise((resolve) => setTimeout(resolve, intervalMs));
+  }
+  throw new Error(
+    `The container health check did not pass within ${Math.round(timeoutMs / 1000)}s (last: ${last}).`,
   );
 }
 
@@ -408,13 +477,59 @@ export function streamContainerLogs(
   };
 }
 
-export async function ensureVolume(client: Docker, name: string): Promise<void> {
+export async function ensureVolume(
+  client: Docker,
+  name: string,
+  labels: Record<string, string> = {},
+): Promise<void> {
   try {
-    await client.createVolume({ Name: name });
+    await client.createVolume({
+      Name: name,
+      ...(Object.keys(labels).length ? { Labels: labels } : {}),
+    });
   } catch (error) {
     // An existing volume is the normal case when a provisioning job is retried.
     const message = error instanceof Error ? error.message : String(error);
     if (!/already exists/i.test(message)) throw error;
+  }
+}
+
+/**
+ * Creates a user-defined network. A stack gets one per deployment so a new
+ * stack's containers can start beside the old ones without name collisions,
+ * and the label is what lets the orphan sweep tell the two apart.
+ */
+export async function createNetwork(
+  client: Docker,
+  name: string,
+  labels: Record<string, string> = {},
+): Promise<void> {
+  await client.createNetwork({
+    Name: name,
+    ...(Object.keys(labels).length ? { Labels: labels } : {}),
+  });
+}
+
+/** Creates the network unless a container, a retry or a previous run made it. */
+export async function ensureNetwork(
+  client: Docker,
+  name: string,
+  labels: Record<string, string> = {},
+): Promise<void> {
+  try {
+    await createNetwork(client, name, labels);
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    if (!/already exists/i.test(message)) throw error;
+  }
+}
+
+/** Removes a stack's network; a missing or in-use network is left alone. */
+export async function removeNetwork(client: Docker, name: string): Promise<void> {
+  try {
+    await client.getNetwork(name).remove();
+  } catch {
+    // Already gone, or a container is still attached: not a failure here.
   }
 }
 
