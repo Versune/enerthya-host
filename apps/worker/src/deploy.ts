@@ -8,7 +8,6 @@ import { publishRoutes } from "@enerthya/core/proxy";
 import { redactCredentials } from "@enerthya/core/redact";
 import {
   buildImage,
-  connectRuntime,
   containerName,
   createAndStart,
   ensureNetwork,
@@ -23,11 +22,19 @@ import {
   waitForContainerHealthy,
   waitForHealthy,
 } from "@enerthya/core/runtime";
+import { bindMountRefusal, rollbackRefusal } from "@enerthya/core/target";
+import {
+  closeServerRuntime,
+  connectServerRuntime,
+  openHealthcheckTunnel,
+  type ServerTarget,
+} from "@enerthya/core/transport";
 import {
   appendDeploymentLog,
   applicationHasDomains,
   type Database,
   type DeploymentTarget,
+  type DeployServer,
   finishDeploymentAttempt,
   getDb,
   heartbeatDeploymentAttempt,
@@ -36,6 +43,7 @@ import {
   recordStep,
   selectDeploymentStatus,
   selectDeploymentTarget,
+  selectDeployServer,
   selectDomainRoutes,
   selectEncryptedEnvVars,
   selectSteps,
@@ -216,22 +224,53 @@ async function executeDeployment(
   // has to hand the route back, not only mark the deployment failed.
   let promoted = false;
 
+  // The host this deployment runs on. The row was copied from the application
+  // when the deployment was queued; a row created before that column existed
+  // falls back to where the application points today.
+  let server: DeployServer | null = null;
+  try {
+    server = await resolveDeploymentServer(db, target);
+  } catch (error) {
+    await failBeforeWork(db, deploymentId, log, error);
+    return;
+  }
+  const remote = server && !server.isLocal ? serverTransport(server) : null;
+  if (server) {
+    await log(
+      `Target: ${server.name} (${server.isLocal ? "this machine" : `${server.username}@${server.host}:${server.port}`}).`,
+    );
+  }
+
+  // A rollback runs an image that exists on the host that built it. Deciding
+  // that before any connection or pull means a mismatch fails here, with the
+  // previous container untouched.
+  const rollbackProblem = rollbackRefusal({
+    image: target.presetImage,
+    rollbackHost: await imageHost(db, target.rollbackServerId),
+    targetHost: server && !server.isLocal ? server.id : "local",
+  });
+  if (rollbackProblem) {
+    await failBeforeWork(db, deploymentId, log, rollbackProblem);
+    return;
+  }
+
+  // Host paths mean this machine. Checked before the build so a remote
+  // application with mounts fails without pulling or compiling anything.
+  const mountProblem = bindMountRefusal(target.volumes, remote !== null);
+  if (mountProblem) {
+    await failBeforeWork(db, deploymentId, log, mountProblem);
+    return;
+  }
+
   let runtime: RuntimeConnection | null = null;
   try {
-    runtime = await connectRuntime();
+    runtime = await connectServerRuntime(remote);
   } catch (error) {
-    await transitionDeployment(db, deploymentId, ["building"], "failed", {
-      error: error instanceof Error ? error.message : missingRuntimeMessage(),
-      finishedAt: new Date(),
-    });
+    await failBeforeWork(db, deploymentId, log, error);
     return;
   }
   if (!runtime) {
-    await log(missingRuntimeMessage());
-    await transitionDeployment(db, deploymentId, ["building"], "failed", {
-      error: missingRuntimeMessage(),
-      finishedAt: new Date(),
-    });
+    await failBeforeWork(db, deploymentId, log, missingRuntimeMessage());
     return;
   }
   await log(`Runtime: ${runtime.kind} at ${runtime.address}.`);
@@ -408,6 +447,8 @@ async function executeDeployment(
       throw new Error("The deployment left deploying before its health check.");
 
     currentStep = "health";
+    // The host's own URL: `deployment_service.healthcheck_url` records where
+    // the container listens on the host, and the panel never links to it.
     const healthcheckUrl = `http://127.0.0.1:${hostPort}${target.healthcheckPath}`;
     if (isStepDone(steps, "health")) {
       await log("Health check already passed.");
@@ -433,8 +474,20 @@ async function executeDeployment(
           timeoutMs: composeHealthTimeoutMs(compose.entry),
         });
       }
-      await log(`Health check: ${target.healthcheckPath} on port ${hostPort}.`);
-      await waitForHealthy(healthcheckUrl);
+      await log(
+        `Health check: ${target.healthcheckPath} on port ${hostPort}${
+          remote ? ` of ${server?.name}, through the SSH tunnel` : ""
+        }.`,
+      );
+      // A remote container publishes its port on that host's loopback, which
+      // this machine cannot reach; the poll runs through a tunnel on the same
+      // SSH connection the deploy already holds.
+      const tunnel = await openHealthcheckTunnel(remote, hostPort, { timeoutMs: 30_000 });
+      try {
+        await waitForHealthy(`${tunnel.url}${target.healthcheckPath}`);
+      } finally {
+        await tunnel.close();
+      }
       await recordStep(db, deploymentId, "health", "done");
       if (compose) {
         await recordDeploymentService(db, deploymentId, compose.entry.name, "healthy", {
@@ -457,7 +510,14 @@ async function executeDeployment(
     if (!promoted)
       throw new Error("The deployment left the health check before it could be promoted.");
 
-    if (
+    if (remote) {
+      // No proxy work in this release: the container runs on that host and is
+      // reachable only on its loopback. Saying so here is better than a route
+      // that points at a port on this machine.
+      await log(
+        `Domains are not served from ${server?.name ?? remote.host} in this release; this application has no public URL yet.`,
+      );
+    } else if (
       (target.kind === "web" || target.kind === "compose") &&
       (await applicationHasDomains(db, target.applicationId))
     ) {
@@ -491,15 +551,35 @@ async function executeDeployment(
     }
   } catch (error) {
     const message = error instanceof Error ? error.message : "The deployment failed.";
+    // A dropped SSH connection rejects every in-flight API call, including the
+    // cleanup calls on the same client. Reconnect once — the cache evicted the
+    // dead connection — and remove what this run created, so the host is left
+    // as the previous deployment had it and a retry starts clean. A failure
+    // while building created nothing, so it does not pay for a second connect.
+    const remoteCleanup = remote !== null && currentStep !== "image";
+    const reconnected = remoteCleanup ? await reconnectForCleanup(remote, log) : null;
+    const cleanup = reconnected ?? runtime.client;
     if (compose) {
       // Every container this deployment created goes, in reverse start order.
       // The previous stack keeps the traffic; the named volumes are data and
       // stay.
-      await failComposeStack(db, runtime.client, deploymentId, compose, message, log);
+      await failComposeStack(db, cleanup, deploymentId, compose, message, log);
       containerId = null;
     } else if (containerId) {
-      await stopAndRemove(runtime.client, containerId).catch(() => undefined);
+      await stopAndRemove(cleanup, containerId).catch(() => undefined);
       containerId = null;
+    }
+    if (remote && remoteCleanup) {
+      const name = containerName(target.applicationSlug, deploymentId);
+      if (reconnected) {
+        // The id is only known when create() returned; a start() that failed
+        // still left a container behind, and its name is deterministic.
+        await removeLeftoverByName(reconnected, name, remote, log);
+      } else {
+        await log(
+          `The container ${name} may still exist on ${remote.host}: the connection could not be re-established to remove it. The next deployment adopts or replaces it by name.`,
+        );
+      }
     }
     await recordStep(db, deploymentId, currentStep, "failed", { error: message }).catch(
       () => undefined,
@@ -521,10 +601,116 @@ async function executeDeployment(
     // A deployment that failed after it was promoted must stop being the
     // route's answer: the previous deployment is still `running`, so
     // republishing hands the domain back to the container that never stopped.
-    if (promoted) await publishDomainRoutes();
+    if (promoted && !remote) await publishDomainRoutes();
   } finally {
     if (contextDir) await rm(contextDir, { recursive: true, force: true }).catch(() => undefined);
   }
+}
+
+/**
+ * Fails a deployment that has not created anything yet. The row is in
+ * `building`; the previous container was never touched.
+ */
+async function failBeforeWork(
+  db: Database,
+  deploymentId: string,
+  log: (line: string) => Promise<unknown>,
+  error: unknown,
+): Promise<void> {
+  const message = error instanceof Error ? error.message : String(error);
+  await log(message);
+  await transitionDeployment(db, deploymentId, ["building"], "failed", {
+    error: message,
+    finishedAt: new Date(),
+  });
+}
+
+/**
+ * The server row this deployment was placed on, or null for this machine. A
+ * deployment records its own server because an application can be moved; an
+ * older row without one falls back to the application's placement.
+ */
+async function resolveDeploymentServer(
+  db: Database,
+  target: DeploymentTarget,
+): Promise<DeployServer | null> {
+  const serverId = target.deploymentServerId ?? target.applicationServerId;
+  if (!serverId) return null;
+  const server = await selectDeployServer(db, serverId);
+  if (!server) {
+    throw new Error(
+      "The server this deployment was queued for no longer exists. Nothing was attempted.",
+    );
+  }
+  return server;
+}
+
+/**
+ * A value that identifies the host an image lives on: the local machine is one
+ * host whatever row names it, and a remote host is its row id. Comparing raw
+ * row ids would call the local host two different hosts after a legacy row.
+ */
+async function imageHost(db: Database, serverId: string | null): Promise<string> {
+  if (!serverId) return "local";
+  const row = await selectDeployServer(db, serverId);
+  return row && !row.isLocal ? row.id : "local";
+}
+
+/** The transport target for a remote server row. The key stays in memory. */
+function serverTransport(server: DeployServer): ServerTarget {
+  return {
+    id: server.id,
+    host: server.host,
+    port: server.port,
+    username: server.username,
+    privateKey: server.privateKeyEncrypted ? decryptSecret(server.privateKeyEncrypted) : "",
+    expectedHostKey: server.hostKeyFingerprint,
+    socketPath: server.socketPath,
+    runtime: server.runtime,
+  };
+}
+
+/**
+ * A dropped SSH connection takes every in-flight API call with it, including
+ * the cleanup calls. Evicting the dead client and connecting again is what
+ * lets a failed remote deployment remove the container it half-created; when
+ * the host is still unreachable the caller records that instead of claiming
+ * a clean host.
+ */
+async function reconnectForCleanup(
+  remote: ServerTarget,
+  log: (line: string) => Promise<unknown>,
+): Promise<RuntimeConnection["client"] | null> {
+  try {
+    await closeServerRuntime(remote.id);
+    const runtime = await connectServerRuntime(remote);
+    if (!runtime) return null;
+    await log(`Reconnected to ${remote.host} to remove what this run created.`);
+    return runtime.client;
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    await log(`Could not reconnect to ${remote.host} to clean up: ${message}`);
+    return null;
+  }
+}
+
+/** Removes a container by its deterministic name, when the id is not enough. */
+async function removeLeftoverByName(
+  client: RuntimeConnection["client"],
+  name: string,
+  remote: ServerTarget,
+  log: (line: string) => Promise<unknown>,
+): Promise<void> {
+  const existing = await client
+    .getContainer(name)
+    .inspect()
+    .catch(() => null);
+  if (!existing) return;
+  await client
+    .getContainer(name)
+    .remove({ force: true })
+    .catch(() => undefined);
+  await log(`Removed the half-created container ${name} from ${remote.host}.`);
 }
 
 /**

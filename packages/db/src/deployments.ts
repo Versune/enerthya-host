@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { and, count, desc, eq, inArray, isNotNull, isNull, lt, max, sql } from "drizzle-orm";
+import { alias } from "drizzle-orm/pg-core";
 import type { Database } from "./client";
 import { type ChannelListener, listenToChannel } from "./listen";
 import {
@@ -10,6 +11,7 @@ import {
   deployments,
   environments,
   projects,
+  servers,
 } from "./schema";
 
 export type DeploymentStatus = (typeof deployments.$inferSelect)["status"];
@@ -29,6 +31,9 @@ export type DeploymentSummary = {
   startedAt: Date | null;
   finishedAt: Date | null;
   createdAt: Date;
+  /** The host this deployment ran on; null means this machine. */
+  serverId: string | null;
+  serverName: string | null;
 };
 
 export type DeploymentDetails = DeploymentSummary & { log: string | null };
@@ -54,6 +59,8 @@ const deploymentColumns = {
   startedAt: deployments.startedAt,
   finishedAt: deployments.finishedAt,
   createdAt: deployments.createdAt,
+  serverId: deployments.serverId,
+  serverName: servers.name,
 };
 
 export type DeploymentTarget = {
@@ -74,6 +81,16 @@ export type DeploymentTarget = {
   /** Set when a rollback already chose the image this deployment must run. */
   presetImage: string | null;
   deployKeyEncrypted: string | null;
+  /**
+   * The host this deployment was queued for, copied from the application when
+   * its row was created. Null means this machine. Rows created before the
+   * column existed fall back to `applicationServerId`.
+   */
+  deploymentServerId: string | null;
+  applicationServerId: string | null;
+  /** The host the deployment being rolled back ran on, when this is one. */
+  rollbackServerId: string | null;
+  rollbackOfId: string | null;
 };
 
 /** Deployment history for one organization, newest first. */
@@ -87,6 +104,7 @@ export async function selectDeployments(
     .select(deploymentColumns)
     .from(deployments)
     .innerJoin(applications, eq(deployments.applicationId, applications.id))
+    .leftJoin(servers, eq(deployments.serverId, servers.id))
     .innerJoin(environments, eq(applications.environmentId, environments.id))
     .innerJoin(projects, eq(environments.projectId, projects.id))
     .where(
@@ -111,6 +129,7 @@ export async function selectDeploymentDetails(
     .select({ ...deploymentColumns, log: deployments.log })
     .from(deployments)
     .innerJoin(applications, eq(deployments.applicationId, applications.id))
+    .leftJoin(servers, eq(deployments.serverId, servers.id))
     .innerJoin(environments, eq(applications.environmentId, environments.id))
     .innerJoin(projects, eq(environments.projectId, projects.id))
     .where(and(eq(projects.organizationId, organizationId), eq(deployments.id, id)))
@@ -139,7 +158,14 @@ export async function applicationInOrganization(
 
 export async function insertDeployment(
   db: Database,
-  input: { id: string; applicationId: string; imageTag?: string; rollbackOfId?: string },
+  input: {
+    id: string;
+    applicationId: string;
+    imageTag?: string;
+    rollbackOfId?: string;
+    /** The host the deployment runs on; null means this machine. */
+    serverId?: string | null;
+  },
 ): Promise<void> {
   await db.insert(deployments).values(input);
 }
@@ -185,6 +211,9 @@ export async function selectDeploymentTarget(
   db: Database,
   deploymentId: string,
 ): Promise<DeploymentTarget | null> {
+  // The rollback source is the deployment whose image this run reuses; its
+  // server is where that image exists. A self-join keeps it to one query.
+  const rollback = alias(deployments, "rollback_deployment");
   const [row] = await db
     .select({
       deploymentId: deployments.id,
@@ -203,9 +232,14 @@ export async function selectDeploymentTarget(
       healthcheckPath: applications.healthcheckPath,
       presetImage: deployments.imageTag,
       deployKeyEncrypted: applications.deployKeyEncrypted,
+      deploymentServerId: deployments.serverId,
+      applicationServerId: applications.serverId,
+      rollbackServerId: rollback.serverId,
+      rollbackOfId: deployments.rollbackOfId,
     })
     .from(deployments)
     .innerJoin(applications, eq(deployments.applicationId, applications.id))
+    .leftJoin(rollback, eq(deployments.rollbackOfId, rollback.id))
     .where(eq(deployments.id, deploymentId))
     .limit(1);
   return row ?? null;
@@ -216,6 +250,8 @@ export type RollbackCandidate = {
   deploymentId: string;
   imageTag: string;
   finishedAt: Date | null;
+  /** Where the image exists: a rollback has to run on that host. */
+  serverId: string | null;
 };
 
 /**
@@ -232,6 +268,7 @@ export async function selectRollbackCandidates(
       deploymentId: deployments.id,
       imageTag: deployments.imageTag,
       finishedAt: deployments.finishedAt,
+      serverId: deployments.serverId,
     })
     .from(deployments)
     .innerJoin(applications, eq(deployments.applicationId, applications.id))

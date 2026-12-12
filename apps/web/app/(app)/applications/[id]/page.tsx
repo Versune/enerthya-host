@@ -45,6 +45,9 @@ export default async function ApplicationPage({ params }: { params: Promise<{ id
     getDeployKeyPublic(context.organization.id, id),
   ]);
   const canWrite = roleAtLeast(context.role, "admin");
+  // A row with no server, or the local row, deploys here. Anything else runs
+  // on another machine and, in this release, is not served by a proxy.
+  const isRemote = application.serverId !== null && application.serverIsLocal === false;
   // The secret signs a deploy: only a role that could deploy sees it.
   const webhookSecret = canWrite && hook ? await webhookSecretFor(hook) : null;
   const source =
@@ -71,6 +74,7 @@ export default async function ApplicationPage({ params }: { params: Promise<{ id
           : ` · ${application.buildType}${
               application.kind === "web" ? ` · :${application.port}` : " · background service"
             }`}
+        {isRemote ? ` · on ${application.serverName}` : ""}
       </PageHeader>
 
       <p className="page__back">
@@ -99,7 +103,17 @@ export default async function ApplicationPage({ params }: { params: Promise<{ id
         </section>
       ) : null}
 
-      {application.kind !== "service" ? (
+      {isRemote ? (
+        <section className="page__section">
+          <h2 className="label">Serving</h2>
+          <p className="page__lede">
+            This application runs on {application.serverName}. This release does not install a proxy
+            on a remote host, so it has no domain and no public URL: the container answers on that
+            host's loopback only, and a domain added here could not be served. Deploying it works;
+            opening it from this panel does not, yet.
+          </p>
+        </section>
+      ) : application.kind !== "service" ? (
         <section className="page__section">
           <h2 className="label">Domains</h2>
           <p className="page__lede">

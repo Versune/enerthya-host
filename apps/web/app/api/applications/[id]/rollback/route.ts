@@ -5,6 +5,7 @@ import {
   QueueUnavailableError,
   RollbackUnavailableError,
   startRollback,
+  TargetUnavailableError,
 } from "@/lib/deployments";
 
 export const dynamic = "force-dynamic";
@@ -25,6 +26,9 @@ export async function POST(_request: Request, { params }: { params: Promise<{ id
       return Response.json({ error: error.message }, { status: 429 });
     }
     if (error instanceof RollbackUnavailableError) {
+      return Response.json({ error: error.message }, { status: 409 });
+    }
+    if (error instanceof TargetUnavailableError) {
       return Response.json({ error: error.message }, { status: 409 });
     }
     if (error instanceof QueueUnavailableError) {

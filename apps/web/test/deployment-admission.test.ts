@@ -11,6 +11,8 @@ vi.mock("@enerthya/db", async (importOriginal) => {
     ...actual,
     getDb: () => ({}),
     applicationInOrganization: async () => true,
+    // No server row: every application in this test deploys to this machine.
+    selectApplicationServer: async () => null,
     countInFlightDeployments: (...args: unknown[]) => inFlight(...args),
     insertDeployment: (...args: unknown[]) => insert(...args),
     transitionDeployment: async () => undefined,

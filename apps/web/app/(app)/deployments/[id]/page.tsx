@@ -112,6 +112,12 @@ export default async function DeploymentDetailsPage({
             </dd>
           </div>
         ) : null}
+        {attempt.serverName ? (
+          <div>
+            <dt>Server</dt>
+            <dd>{attempt.serverName}</dd>
+          </div>
+        ) : null}
       </dl>
 
       {attempt.error ? (
