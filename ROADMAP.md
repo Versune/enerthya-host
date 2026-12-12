@@ -37,14 +37,15 @@ See the [latest published release](https://github.com/Versune/enerthya-host/rele
 | Verified restore | the dump is restored into a throwaway server and compared table by table, not just by table count; the per-table counts are stored with the backup |
 | Restore into a database | a finished backup is restored into `restore_<backup id>` beside the managed database, compared against the recorded counts, and recorded on the row |
 | Restore cleanup | `Drop` on the row removes that database on request, and a 30-minute sweep drops any restore older than `ENERTHYA_RESTORE_TTL_HOURS` (168h) |
+| Compose workloads | `docker-compose.yml` from the repository: one entry service takes traffic, the rest stay on the application network; dependency order, health-gated `depends_on`, per-service rows in the panel, failure cleanup that keeps volumes |
 | Host metrics | CPU, memory, disk and uptime from the machine, polled by the panel over a channel |
 | Email | deployment failures rendered with react-email and sent through SMTP by the worker |
 | Team | members and invitations with owner/admin/member roles, the invitation link accepted by the invitee |
 
 ## Next
 
-1. Support Docker Compose workloads. A single-service stack deploys end to end today; what is left
-   is the multi-service stack (network ordering, per-service rows in the panel) and the example.
+1. Run the example stack (nginx + redis) end to end in CI, so dependency order, health-gated
+   `depends_on` and failure cleanup are exercised against real containers, not only a mocked runtime.
 
 ## Later
 
