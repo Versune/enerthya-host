@@ -57,9 +57,12 @@ export default async function ApplicationPage({ params }: { params: Promise<{ id
         title={`${application.name}.`}
         icon={<Boxes size={22} strokeWidth={1.75} aria-hidden />}
       >
-        {application.projectName} · {application.environmentSlug} · {source} ·{" "}
-        {application.buildType}
-        {application.kind === "web" ? ` · :${application.port}` : " · background service"}
+        {application.projectName} · {application.environmentSlug} · {source}
+        {application.kind === "compose"
+          ? " · compose stack"
+          : ` · ${application.buildType}${
+              application.kind === "web" ? ` · :${application.port}` : " · background service"
+            }`}
       </PageHeader>
 
       <p className="page__back">
@@ -77,7 +80,7 @@ export default async function ApplicationPage({ params }: { params: Promise<{ id
         {canWrite ? <TerminalPanel applicationId={application.id} /> : null}
       </section>
 
-      {application.kind === "web" ? (
+      {application.kind !== "service" ? (
         <section className="page__section">
           <h2 className="label">Domains</h2>
           <p className="page__lede">

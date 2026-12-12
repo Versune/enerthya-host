@@ -1,0 +1,1 @@
+ALTER TYPE "public"."application_kind" ADD VALUE 'compose';

@@ -119,4 +119,8 @@ describe("schema", () => {
     expect(foreignKey?.reference().foreignTable).toBe(schema.deployments);
     expect(foreignKey?.reference().columns.map((column) => column.name)).toEqual(["deployment_id"]);
   });
+
+  it("accepts a Compose stack as an application kind", () => {
+    expect(schema.applicationKind.enumValues).toEqual(["web", "service", "compose"]);
+  });
 });

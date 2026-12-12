@@ -39,9 +39,10 @@ export async function insertDomain(
     .from(applications)
     .where(eq(applications.id, input.applicationId))
     .limit(1);
-  // Domains route HTTP traffic; a service application has no published port and
-  // a stored route for it would poison the install-wide proxy document.
-  if (!application || application.kind !== "web") return false;
+  // Domains route HTTP traffic: a background service has no published port and
+  // a stored route for it would poison the install-wide proxy document. A
+  // Compose stack publishes its entry service's port, so it keeps one.
+  if (application?.kind !== "web" && application?.kind !== "compose") return false;
   await db.insert(domains).values({
     id: input.id,
     applicationId: input.applicationId,
