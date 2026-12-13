@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.12.57](https://github.com/Versune/enerthya-host/compare/v0.12.56...v0.12.57) (2026-12-13)
+
+
+### Features
+
+* error screens for the panel and for a site that does not answer ([#264](https://github.com/Versune/enerthya-host/issues/264)) ([5f04214](https://github.com/Versune/enerthya-host/commit/5f04214c01d44c2d40e99156a6b385e85dbd5b46))
+* report failed backups and domains that stop working ([#263](https://github.com/Versune/enerthya-host/issues/263)) ([9ffd019](https://github.com/Versune/enerthya-host/commit/9ffd01927a3158d96976826a6c61bff2117a5ceb))
+
+
+### Bug Fixes
+
+* give back the stream slot when a tab closes early or the worker is silent ([#265](https://github.com/Versune/enerthya-host/issues/265)) ([d7095e4](https://github.com/Versune/enerthya-host/commit/d7095e4275698eff5b9a05ef8ccdeb196803beb1))
+* **remote:** make deployments to another server finish, and removals reach it ([#266](https://github.com/Versune/enerthya-host/issues/266)) ([d64c104](https://github.com/Versune/enerthya-host/commit/d64c104147cd807b2c436c28284ce956aa98a31b))
+
 ## [0.12.56](https://github.com/Versune/enerthya-host/compare/v0.12.55...v0.12.56) (2026-12-13)
 
 
