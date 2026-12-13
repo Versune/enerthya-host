@@ -11,7 +11,7 @@ import {
   timestamp,
   uniqueIndex,
 } from "drizzle-orm/pg-core";
-import { organizations } from "./auth";
+import { members, organizations } from "./auth";
 import {
   applicationKind,
   applicationSource,
@@ -411,6 +411,33 @@ export const notificationChannels = pgTable(
     updatedAt,
   },
   (table) => [index("notification_channel_org_idx").on(table.organizationId)],
+);
+
+/**
+ * A key an assistant reads one organization with. It belongs to a membership,
+ * not to an account: when the person leaves the organization, or it is deleted,
+ * the row goes and the key stops working with no step anybody can forget.
+ */
+export const accessKeys = pgTable(
+  "access_key",
+  {
+    id: text("id").primaryKey(),
+    memberId: text("member_id")
+      .notNull()
+      .references(() => members.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    /** SHA-256 of the key. The key itself is shown once and kept nowhere. */
+    keyHash: text("key_hash").notNull(),
+    /** Its last four characters, to recognise it in the list. */
+    hint: text("hint").notNull(),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+    lastUsedAt: timestamp("last_used_at", { withTimezone: true }),
+    createdAt,
+  },
+  (table) => [
+    uniqueIndex("access_key_hash_idx").on(table.keyHash),
+    index("access_key_member_idx").on(table.memberId),
+  ],
 );
 
 /**

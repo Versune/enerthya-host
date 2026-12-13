@@ -76,6 +76,21 @@ describe("a read-only member is refused", () => {
     expect(response.status).toBe(403);
   });
 
+  it("POST and DELETE /api/access-keys", async () => {
+    context.mockResolvedValue(member);
+    const { POST } = await import("@/app/api/access-keys/route");
+    const created = await POST(
+      new Request("http://panel.test/api/access-keys", {
+        method: "POST",
+        body: JSON.stringify({ name: "mine", days: 30 }),
+      }),
+    );
+    expect(created.status).toBe(403);
+    const { DELETE } = await import("@/app/api/access-keys/[id]/route");
+    const removed = await DELETE(new Request("http://panel.test/api/access-keys/k1"), params("k1"));
+    expect(removed.status).toBe(403);
+  });
+
   it("refuses every one of them with a message the panel can show", async () => {
     context.mockResolvedValue(member);
     const { POST } = await import("@/app/api/servers/route");

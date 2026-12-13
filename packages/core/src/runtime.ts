@@ -240,29 +240,44 @@ export class ContainerStoppedError extends Error {
 const OUTPUT_LINES = 40;
 const OUTPUT_LINE_CHARS = 500;
 
+/** The last lines a container wrote to both streams, empty ones left out. */
+export async function tailContainer(
+  client: Docker,
+  containerId: string,
+  options: { lines: number; lineChars: number; timestamps?: boolean },
+): Promise<string[]> {
+  const raw = await client.getContainer(containerId).logs({
+    stdout: true,
+    stderr: true,
+    tail: options.lines,
+    timestamps: options.timestamps ?? false,
+  });
+  const chunks: Buffer[] = [];
+  // Without a TTY each frame starts with eight bytes: the stream, three
+  // zeros and the length of what follows.
+  for (let at = 0; at + 8 <= raw.length; ) {
+    const size = raw.readUInt32BE(at + 4);
+    chunks.push(raw.subarray(at + 8, at + 8 + size));
+    at += 8 + size;
+  }
+  return Buffer.concat(chunks)
+    .toString("utf8")
+    .split("\n")
+    .map((line) => boundLogLine(line.trimEnd(), options.lineChars))
+    .filter((line) => line.length > 0)
+    .slice(-options.lines);
+}
+
 /**
  * The last lines a container wrote. Best effort: it explains a failure, so it
  * must never replace one with an error of its own.
  */
 export async function readContainerOutput(client: Docker, containerId: string): Promise<string[]> {
   try {
-    const raw = await client
-      .getContainer(containerId)
-      .logs({ stdout: true, stderr: true, tail: OUTPUT_LINES });
-    const chunks: Buffer[] = [];
-    // Without a TTY each frame starts with eight bytes: the stream, three
-    // zeros and the length of what follows.
-    for (let at = 0; at + 8 <= raw.length; ) {
-      const size = raw.readUInt32BE(at + 4);
-      chunks.push(raw.subarray(at + 8, at + 8 + size));
-      at += 8 + size;
-    }
-    return Buffer.concat(chunks)
-      .toString("utf8")
-      .split("\n")
-      .map((line) => boundLogLine(line.trimEnd(), OUTPUT_LINE_CHARS))
-      .filter((line) => line.length > 0)
-      .slice(-OUTPUT_LINES);
+    return await tailContainer(client, containerId, {
+      lines: OUTPUT_LINES,
+      lineChars: OUTPUT_LINE_CHARS,
+    });
   } catch {
     return [];
   }

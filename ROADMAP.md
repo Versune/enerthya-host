@@ -25,6 +25,7 @@ See the [latest published release](https://github.com/Versune/enerthya-host/rele
 | Managed Postgres | one-click database with its own volume and a generated password, provisioned by the worker |
 | Metrics | CPU and memory per running container, sampled on demand by the worker |
 | Notifications | Discord, generic webhook or email on `deployment.failed`, `backup.failed` and `domain.failed`, chosen per channel; the destination is encrypted at rest |
+| Assistant access | MCP over HTTP at `/api/mcp`, read-only, with one expiring key per assistant that opens one organization; checked with Claude Code and both generations of the official client: [docs/mcp.md](docs/mcp.md) |
 | Container log | the running container's output, requested over a Postgres channel and tailed by the worker |
 | Deploy log | Each deployment records every step, from the claim to the swap or the failure |
 | Domains | per application, published to a generated Caddy config; TLS is Caddy's job |
@@ -48,6 +49,7 @@ See the [latest published release](https://github.com/Versune/enerthya-host/rele
 
 - The rest of remote hosts: domains and databases there. See the [plan](docs/remote-hosts.md).
 - Historical metrics.
+- Assistants that act: deploying or rolling back through MCP, behind a permission of its own.
 - Published container images, so installing pulls an image that CI has tested.
 
 ## Not planned

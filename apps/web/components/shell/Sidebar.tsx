@@ -5,6 +5,7 @@ import {
   Boxes,
   Database,
   FolderKanban,
+  KeyRound,
   LayoutDashboard,
   LayoutTemplate,
   Rocket,
@@ -26,6 +27,7 @@ export const NAV_ITEMS = [
   { href: "/databases", label: "Databases", icon: Database },
   { href: "/notifications", label: "Notifications", icon: Bell },
   { href: "/members", label: "Members", icon: Users },
+  { href: "/access-keys", label: "Access keys", icon: KeyRound },
 ] as const;
 
 /** Only the account that claimed the install: the copy holds every organization. */

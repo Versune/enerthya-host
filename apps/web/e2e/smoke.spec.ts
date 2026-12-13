@@ -1,9 +1,12 @@
 import { randomUUID } from "node:crypto";
+import { generateAccessKey } from "@enerthya/core/access-key";
 import {
+  accessKeys,
   backups,
   createDb,
   databases,
   environments,
+  members,
   organizations,
   projects,
   users,
@@ -267,6 +270,114 @@ test.describe
       await expect(row).toContainText("discord · Failed backups, Domains that stop working");
       await row.getByRole("button", { name: "Remove" }).click();
       await expect(row).toHaveCount(0);
+    });
+
+    test("an assistant reads with a key, and stops when the key does", async ({ page }) => {
+      await signIn(page);
+      await page.goto("/access-keys");
+      await page.getByText("Create a key", { exact: true }).click();
+      const form = page.locator('form[data-hydrated="true"]');
+      await expect(form).toContainText("Logs are read as they were written.");
+      await form.getByRole("button", { name: "Create key" }).click();
+      await expect(form.getByRole("alert")).toContainText("Use at least 2 characters.");
+      await form.getByLabel("Name").fill("laptop");
+      await form.getByLabel("Works for").selectOption("7 days");
+      await form.getByRole("button", { name: "Create key" }).click();
+
+      await expect(page.getByRole("heading", { name: "Copy the key now." })).toBeFocused();
+      const key = (await page.locator("code", { hasText: /^enerthya_/ }).textContent()) ?? "";
+      const call = (token: string, name: string, args: Record<string, unknown> = {}) =>
+        fetch(new URL("/api/mcp", page.url()), {
+          method: "POST",
+          headers: {
+            "content-type": "application/json",
+            accept: "application/json, text/event-stream",
+            authorization: `Bearer ${token}`,
+          },
+          body: JSON.stringify({
+            jsonrpc: "2.0",
+            id: 1,
+            method: "tools/call",
+            params: { name, arguments: args },
+          }),
+        });
+
+      const db = suiteDatabase();
+      const suffix = randomUUID();
+      try {
+        // The same question about another organization's project finds nothing.
+        await db
+          .insert(organizations)
+          .values({ id: `o-${suffix}`, name: "Other", slug: `other-${suffix}` });
+        await db.insert(projects).values({
+          id: `p-${suffix}`,
+          organizationId: `o-${suffix}`,
+          name: "Theirs",
+          slug: "theirs",
+        });
+        await db.insert(environments).values({
+          id: `e-${suffix}`,
+          projectId: `p-${suffix}`,
+          name: "Production",
+          slug: "production",
+          kind: "production",
+        });
+        await db.insert(databases).values({
+          id: `d-${suffix}`,
+          environmentId: `e-${suffix}`,
+          name: "their-db",
+          engine: "postgres",
+          version: "17",
+          port: 5432,
+          volumeName: `v-${suffix}`,
+          credentialsEncrypted: "unused",
+        });
+        const listed = await call(key, "list_databases");
+        expect(listed.status).toBe(200);
+        expect(await listed.text()).not.toContain("their-db");
+        const foreign = await call(key, "list_backups", { database_id: `d-${suffix}` });
+        expect(await foreign.text()).toContain("There is no database with this id.");
+
+        // Shown once: the page that lists it only knows its last characters.
+        await page.reload();
+        const row = page.locator(".project", { hasText: "laptop" });
+        await expect(row).toContainText(`ends in ${key.slice(-4)}`);
+        await expect(row).toContainText("used less than a minute ago");
+        expect(await page.content()).not.toContain(key);
+
+        await db.$client`update access_key set expires_at = now() - interval '1 minute' where hint = ${key.slice(-4)}`;
+        expect((await call(key, "list_databases")).status).toBe(401);
+        await page.reload();
+        await expect(row).toContainText("expired");
+
+        // Leaving the organization takes the person's keys along.
+        await db
+          .insert(users)
+          .values({ id: `u-${suffix}`, name: "Guest", email: `${suffix}@example.com` });
+        await db
+          .insert(members)
+          .values({ id: `m-${suffix}`, organizationId: `o-${suffix}`, userId: `u-${suffix}` });
+        const guest = generateAccessKey();
+        await db.insert(accessKeys).values({
+          id: `k-${suffix}`,
+          memberId: `m-${suffix}`,
+          name: "guest",
+          keyHash: guest.hash,
+          hint: guest.hint,
+          expiresAt: new Date(Date.now() + 60_000),
+        });
+        expect(await (await call(guest.key, "list_databases")).text()).toContain("their-db");
+        await db.$client`delete from member where id = ${`m-${suffix}`}`;
+        expect((await call(guest.key, "list_databases")).status).toBe(401);
+
+        page.once("dialog", (dialog) => dialog.accept());
+        await row.getByRole("button", { name: "Remove laptop" }).click();
+        await expect(row).toHaveCount(0);
+      } finally {
+        await db.$client`delete from organization where id = ${`o-${suffix}`}`;
+        await db.$client`delete from "user" where id = ${`u-${suffix}`}`;
+        await db.$client.end();
+      }
     });
 
     test("something that is not there keeps the navigation around it", async ({ page }) => {

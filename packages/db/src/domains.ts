@@ -1,7 +1,7 @@
 import { and, asc, desc, eq, inArray, isNull, lt, ne, or, sql } from "drizzle-orm";
 import type { Database } from "./client";
 import { applicationInOrganization } from "./deployments";
-import { applications, deployments, domains, servers } from "./schema";
+import { applications, deployments, domains, environments, projects, servers } from "./schema";
 
 export type DomainSummary = {
   id: string;
@@ -32,6 +32,31 @@ export async function selectDomains(
     .from(domains)
     .where(eq(domains.applicationId, applicationId))
     .orderBy(domains.hostname);
+}
+
+/** Every address of one organization, with the application behind it. */
+export function selectOrganizationDomains(
+  db: Database,
+  organizationId: string,
+): Promise<(DomainSummary & { applicationId: string; applicationName: string })[]> {
+  return db
+    .select({
+      id: domains.id,
+      hostname: domains.hostname,
+      isPrimary: domains.isPrimary,
+      status: domains.status,
+      statusDetail: domains.statusDetail,
+      certificateExpiresAt: domains.certificateExpiresAt,
+      lastCheckedAt: domains.lastCheckedAt,
+      applicationId: applications.id,
+      applicationName: applications.name,
+    })
+    .from(domains)
+    .innerJoin(applications, eq(domains.applicationId, applications.id))
+    .innerJoin(environments, eq(applications.environmentId, environments.id))
+    .innerJoin(projects, eq(environments.projectId, projects.id))
+    .where(eq(projects.organizationId, organizationId))
+    .orderBy(asc(domains.hostname));
 }
 
 export async function insertDomain(

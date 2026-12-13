@@ -1114,6 +1114,8 @@ fieldset > .field--inline + .field--inline { margin-top: var(--s-2); }
 
 .hook.page__card { margin-top: var(--s-4); }
 
+.server-form > .hook { margin: var(--s-5) 0 var(--s-4); }
+
 .hook__value {
   display: flex;
   flex-wrap: wrap;
@@ -1128,6 +1130,16 @@ fieldset > .field--inline + .field--inline { margin-top: var(--s-2); }
   color: var(--ink-80);
   overflow-wrap: anywhere;
 }
+
+/* Something to copy: the text takes the room, the button keeps its place. */
+.hook__value--copy { flex-wrap: nowrap; }
+
+.hook__value--copy code {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.hook__value--copy .btn { flex: none; }
 
 /* ---- panel backup ---------------------------------------------------------- */
 

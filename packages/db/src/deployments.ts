@@ -123,6 +123,44 @@ export async function selectDeployments(
     .offset(offset);
 }
 
+export type LatestDeployment = {
+  id: string;
+  applicationId: string;
+  status: DeploymentStatus;
+  createdAt: Date;
+  finishedAt: Date | null;
+};
+
+/**
+ * The newest deployment of every application, or the newest one in a given
+ * state: after a failure the one that is running is not the last attempt.
+ */
+export function selectLatestDeployments(
+  db: Database,
+  organizationId: string,
+  status?: DeploymentStatus,
+): Promise<LatestDeployment[]> {
+  return db
+    .selectDistinctOn([deployments.applicationId], {
+      id: deployments.id,
+      applicationId: deployments.applicationId,
+      status: deployments.status,
+      createdAt: deployments.createdAt,
+      finishedAt: deployments.finishedAt,
+    })
+    .from(deployments)
+    .innerJoin(applications, eq(deployments.applicationId, applications.id))
+    .innerJoin(environments, eq(applications.environmentId, environments.id))
+    .innerJoin(projects, eq(environments.projectId, projects.id))
+    .where(
+      and(
+        eq(projects.organizationId, organizationId),
+        status ? eq(deployments.status, status) : undefined,
+      ),
+    )
+    .orderBy(deployments.applicationId, desc(deployments.createdAt), desc(deployments.id));
+}
+
 export async function selectDeploymentDetails(
   db: Database,
   organizationId: string,
