@@ -1,7 +1,9 @@
 import { access } from "node:fs/promises";
 import { Writable } from "node:stream";
+import { StringDecoder } from "node:string_decoder";
 import Docker from "dockerode";
 import tar from "tar-fs";
+import { splitForNotify } from "./notify-size";
 import type { ContainerStatsPayload } from "./stats";
 
 /**
@@ -582,15 +584,16 @@ export function createLineWriter(
   };
 }
 
-/**
- * pg_notify rejects a payload above 8000 bytes. 1500 characters stay under it
- * even when every character is four bytes of UTF-8, so a tenant cannot crash
- * the worker by printing one long line.
- */
+/** Long enough to read, short enough that a page of lines stays light. */
 export const MAX_NOTIFY_LINE_CHARS = 1500;
 
+/**
+ * Also bounded in bytes: a line of control characters is six times its length
+ * once it travels, and Postgres refuses what does not fit a notification.
+ */
 export function boundLogLine(line: string, maxChars = MAX_NOTIFY_LINE_CHARS): string {
-  return line.length <= maxChars ? line : `${line.slice(0, maxChars)} … [truncated]`;
+  const head = splitForNotify(line.slice(0, maxChars))[0] ?? "";
+  return head.length === line.length ? line : `${head} … [truncated]`;
 }
 
 export function streamContainerLogs(
@@ -889,7 +892,8 @@ export async function openTerminal(
     cols: number;
     rows: number;
     shell?: string[];
-    onData: (chunk: string) => void;
+    /** The next chunk is read only after this settles. */
+    onData: (chunk: string) => void | Promise<void>;
     onExit?: () => void;
   },
 ): Promise<TerminalSession> {
@@ -901,11 +905,22 @@ export async function openTerminal(
     AttachStderr: true,
     Tty: true,
   });
-  const stream = await exec.start({ hijack: true, stdin: true });
+  // Without Tty here too, the runtime frames the output as if there were none,
+  // and the frame headers end up on the screen.
+  const stream = await exec.start({ hijack: true, stdin: true, Tty: true });
 
-  stream.on("data", (chunk: Buffer) => options.onData(chunk.toString("utf8")));
-  stream.on("end", () => options.onExit?.());
-  stream.on("error", () => options.onExit?.());
+  void (async () => {
+    const decoder = new StringDecoder("utf8");
+    try {
+      for await (const chunk of stream) {
+        const text = decoder.write(chunk as Buffer);
+        if (text) await options.onData(text);
+      }
+    } catch {
+      // Either side closed the shell; what matters is that it ended.
+    }
+    options.onExit?.();
+  })();
 
   await exec.resize({ h: options.rows, w: options.cols }).catch(() => undefined);
 

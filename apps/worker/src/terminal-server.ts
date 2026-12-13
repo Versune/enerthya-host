@@ -12,9 +12,11 @@
  * Sessions are keyed by an id the panel creates, capped in number and in
  * lifetime, and closed when their stream ends.
  */
+import { splitForNotify } from "@enerthya/core/notify-size";
 import { openTerminal, type TerminalSession } from "@enerthya/core/runtime";
-import { type ChannelListener, getDb, listenToChannel, notifyChannel } from "@enerthya/db";
+import { type ChannelListener, getDb, listenToChannel } from "@enerthya/db";
 import { logger } from "./log";
+import { createOrderedNotifier } from "./ordered-notifier";
 import { connectContainerHost } from "./server-runtime";
 
 const MAX_SESSIONS = 8;
@@ -54,16 +56,16 @@ export function startTerminalServer(databaseUrl: string): ChannelListener {
   };
 
   const start = async (message: StartMessage) => {
+    const output = createOrderedNotifier(db, "terminal_output");
+    const reply = (content: { data: string } | { error: string }) =>
+      output.send({
+        sessionId: message.sessionId,
+        applicationId: message.applicationId,
+        ...content,
+      });
+
     if (sessions.size + reserving >= MAX_SESSIONS) {
-      await notifyChannel(
-        db,
-        "terminal_output",
-        JSON.stringify({
-          sessionId: message.sessionId,
-          applicationId: message.applicationId,
-          error: "Too many open terminals.",
-        }),
-      );
+      await reply({ error: "Too many open terminals." });
       return;
     }
 
@@ -73,16 +75,8 @@ export function startTerminalServer(databaseUrl: string): ChannelListener {
       const session = await openTerminal(runtime.client, message.containerId, {
         cols: message.cols ?? 80,
         rows: message.rows ?? 24,
-        onData: (chunk) => {
-          void notifyChannel(
-            db,
-            "terminal_output",
-            JSON.stringify({
-              sessionId: message.sessionId,
-              applicationId: message.applicationId,
-              data: chunk,
-            }),
-          );
+        onData: async (chunk) => {
+          for (const data of splitForNotify(chunk)) await reply({ data });
         },
         onExit: () => stop(message.sessionId, "process exited"),
       });
@@ -94,15 +88,7 @@ export function startTerminalServer(databaseUrl: string): ChannelListener {
       logger.info({ sessionId: message.sessionId }, "terminal opened");
     } catch (error) {
       reserving -= 1;
-      await notifyChannel(
-        db,
-        "terminal_output",
-        JSON.stringify({
-          sessionId: message.sessionId,
-          applicationId: message.applicationId,
-          error: `Could not open a shell: ${(error as Error).message}`,
-        }),
-      );
+      await reply({ error: `Could not open a shell: ${(error as Error).message}` });
     }
   };
 
