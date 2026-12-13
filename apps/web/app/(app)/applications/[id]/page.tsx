@@ -1,5 +1,5 @@
 import { roleAtLeast } from "@enerthya/core/roles";
-import { Boxes, Globe, KeyRound } from "lucide-react";
+import { ArrowLeft, Boxes, Globe, KeyRound } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
@@ -65,7 +65,7 @@ export default async function ApplicationPage({ params }: { params: Promise<{ id
     <>
       <PageHeader
         label="Application"
-        title={`${application.name}.`}
+        title={application.name}
         icon={<Boxes size={22} strokeWidth={1.75} aria-hidden />}
       >
         {application.projectName} · {application.environmentSlug} · {source}
@@ -78,23 +78,28 @@ export default async function ApplicationPage({ params }: { params: Promise<{ id
       </PageHeader>
 
       <p className="page__back">
-        <Link href="/applications">← All applications</Link>
+        <Link href="/applications">
+          <ArrowLeft size={14} strokeWidth={1.75} aria-hidden />
+          All applications
+        </Link>
       </p>
 
       <section className="page__section">
-        <h2 className="label">Runtime</h2>
+        <h2 className="section-head__title">Runtime</h2>
         <p className="page__lede">
           The running container's output, streamed while this section is open. The worker reads it
           and publishes each line; the panel never touches the runtime.
         </p>
-        <ContainerStats applicationId={application.id} />
-        <ContainerLogs applicationId={application.id} />
-        {canWrite ? <TerminalPanel applicationId={application.id} /> : null}
+        <div className="page__card">
+          <ContainerStats applicationId={application.id} />
+          <ContainerLogs applicationId={application.id} />
+          {canWrite ? <TerminalPanel applicationId={application.id} /> : null}
+        </div>
       </section>
 
       {application.kind === "compose" && services.length > 0 ? (
         <section className="page__section">
-          <h2 className="label">Services</h2>
+          <h2 className="section-head__title">Services</h2>
           <p className="page__lede">
             The services of the last deployment, each with the status the worker recorded. A failed
             service names its own error; the rest of the stack keeps its status.
@@ -105,7 +110,7 @@ export default async function ApplicationPage({ params }: { params: Promise<{ id
 
       {isRemote ? (
         <section className="page__section">
-          <h2 className="label">Serving</h2>
+          <h2 className="section-head__title">Serving</h2>
           <p className="page__lede">
             This application runs on {application.serverName}. This release does not install a proxy
             on a remote host, so it has no domain and no public URL: the container answers on that
@@ -115,7 +120,7 @@ export default async function ApplicationPage({ params }: { params: Promise<{ id
         </section>
       ) : application.kind !== "service" ? (
         <section className="page__section">
-          <h2 className="label">Domains</h2>
+          <h2 className="section-head__title">Domains</h2>
           <p className="page__lede">
             Point the domain's DNS at this machine, then add it here. The proxy picks it up on the
             next deployment and obtains the certificate; nothing is served until a deployment has
@@ -160,7 +165,7 @@ export default async function ApplicationPage({ params }: { params: Promise<{ id
       ) : null}
 
       <section className="page__section">
-        <h2 className="label">Auto-deploy</h2>
+        <h2 className="section-head__title">Auto-deploy</h2>
         <p className="page__lede">
           GitHub calls this URL on every push. A push to <code>{application.gitBranch}</code> queues
           a deployment; anything else is ignored. The signature is verified with the secret below,
@@ -168,7 +173,7 @@ export default async function ApplicationPage({ params }: { params: Promise<{ id
           be cloned — add it under the repository's Deploy keys, read-only.
         </p>
         {application.sourceType === "git" ? (
-          <dl className="hook">
+          <dl className="hook page__card">
             <dt className="label">Payload URL</dt>
             <dd className="hook__value">
               {`${process.env.BETTER_AUTH_URL ?? ""}/api/webhooks/github/${application.id}`}
@@ -195,7 +200,7 @@ export default async function ApplicationPage({ params }: { params: Promise<{ id
       </section>
 
       <section className="page__section">
-        <h2 className="label">Environment variables</h2>
+        <h2 className="section-head__title">Environment variables</h2>
         <p className="page__lede">
           Stored encrypted with AES-256-GCM and only decrypted by the worker when it builds and
           starts the container. The panel shows the name and never the value.

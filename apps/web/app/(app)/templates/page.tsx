@@ -54,33 +54,32 @@ export default async function TemplatesPage() {
       ) : null}
 
       <Reveal>
-        <ul className="projects">
+        <ul className="templates">
           {SERVICE_TEMPLATES.map((template) => (
             <li key={template.id}>
-              <MotionCard className="project">
-                <div className="project__id">
-                  <span className="project__name">{template.name}</span>
-                  <span className="project__slug">
-                    {template.image} · port {template.port} · {template.healthcheckPath}
-                  </span>
-                  <span className="template-description">{template.description}</span>
-                  {template.caveat ? (
-                    <span className="template-caveat">{template.caveat}</span>
-                  ) : null}
-                  <a
-                    className="project__slug"
-                    href={template.docsUrl}
-                    target="_blank"
-                    rel="noreferrer noopener"
-                  >
-                    Documentation ↗
-                  </a>
+              <MotionCard className="template">
+                <div>
+                  <h2 className="template__title">{template.name}</h2>
+                  <span className="deployment__meta">{template.summary}</span>
                 </div>
-
-                <span className="deployment__meta">{template.summary}</span>
+                <span className="template-description">{template.description}</span>
+                {template.caveat ? (
+                  <span className="template-caveat">{template.caveat}</span>
+                ) : null}
+                <span className="template__image">
+                  {template.image} · port {template.port} · {template.healthcheckPath}
+                </span>
+                <a
+                  className="link template__docs"
+                  href={template.docsUrl}
+                  target="_blank"
+                  rel="noreferrer noopener"
+                >
+                  Documentation ↗
+                </a>
 
                 {canWrite && environments.length > 0 ? (
-                  <details className="project__detail add-project">
+                  <details className="add-project">
                     <summary className="btn btn--quiet">
                       <Plus size={16} strokeWidth={1.75} aria-hidden />
                       Create and deploy
@@ -96,8 +95,8 @@ export default async function TemplatesPage() {
 
       {canWrite ? (
         <p className="ledger__foot">
-          <ShieldCheck size={14} strokeWidth={1.75} aria-hidden /> Variables are stored encrypted.
-          The panel never reads them back.
+          <ShieldCheck size={14} strokeWidth={1.75} aria-hidden />
+          Variables are stored encrypted. The panel never reads them back.
         </p>
       ) : (
         <p className="ledger__foot">Your role is read-only here. An owner or admin can create.</p>

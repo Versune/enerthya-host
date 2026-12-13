@@ -56,6 +56,10 @@
   border-radius: var(--r-1);
 }
 
+.deployment-history .deployment-history__filter-actions .deployment-history__button {
+  min-height: 2.5rem;
+}
+
 .deployment-history__records {
   margin: 0;
   padding: var(--s-1);
@@ -107,17 +111,12 @@
   align-items: center;
   justify-content: space-between;
   gap: var(--s-2);
-  min-width: 6rem;
+  min-width: 7rem;
 }
 
 .deployment-history__status svg {
   flex: none;
   color: var(--ink-60);
-}
-
-.deployment-history__status [data-state="failed"] {
-  color: var(--ink);
-  font-weight: 600;
 }
 
 .deployment-history__empty,
@@ -163,7 +162,7 @@
 
 .deployment-history__facts dt {
   color: var(--ink-60);
-  font-family: var(--font-mono);
+  font-family: var(--font-display);
   font-size: var(--text-xs);
 }
 

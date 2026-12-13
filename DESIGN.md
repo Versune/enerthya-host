@@ -111,7 +111,7 @@ indigo accent now says "this is the action" and "this is where you are".
 
 The default is **light**. A tinted canvas (#f4f5fa) carries white cards with a 1px hairline and a
 wide, low shadow; the sidebar is a white rail with pill-shaped nav items; the topbar is the only
-glass surface in the product, holding a translucent `GlassSurface` over the scrolling canvas. Type
+glass surface in the product: translucent paper, blurred over the scrolling canvas. Type
 is Archivo throughout — mono survives only where the text is machine data (logs, terminal, SSH
 addresses, key fingerprints).
 
@@ -145,13 +145,15 @@ addresses, key fingerprints).
 - **Indigo soft** (#efedfe): the only wash a surface takes, for "current".
 
 ### Semantic
-- **Ok** (#12a179): a verified runtime, a passing health check, a reached step.
+- **Ok** (#12a179): a verified runtime, a passing health check, a reached step. It fills a dot or a
+  border; as text use `--verified-text` (#0b7c5c, 5.2:1), because #12a179 is 3.3:1 on paper.
 - **Danger** (#d1463d): a failed deployment, a destructive control, an invalid field.
 - **Warn** (#b9822a): declared for quota/backup warnings; the shipped screens do not use it yet.
 
 ### Dark scheme
 The canvas goes #0e0f15, surfaces lift to #171922 / #1c1f29, ink to #eef0f7, and the accent
-brightens to #8b7bf5 so it still reads. Same token names, same relationships: a component never
+brightens to #8b7bf5 so it still reads; text on it is `--on-accent`, near-black there because white
+is 3.4:1. Same token names, same relationships: a component never
 special-cases a scheme.
 
 ### Named Rules
@@ -192,8 +194,8 @@ The shell is a two-column grid: a **16.5rem** white rail (`--rail`) and the rema
 canvas behind both. The rail is sticky, full height, closed by a 1px hairline; brand at the top,
 nav in the middle, a small tinted "self-hosted" note at the bottom.
 
-The **topbar** is sticky at 4.25rem (`--header-h`), a `GlassSurface` (frost, blur 18px) closed by a
-1px rule; the active organization on the left, ⌘K / theme / avatar on the right.
+The **topbar** is sticky at 4.25rem (`--header-h`), frosted paper (78%, blur 18px) closed by a 1px
+rule, with no shadow; the active organization on the left, ⌘K / theme / avatar on the right.
 
 The **page** is centered at 78rem (`--shell`) with a fluid gutter `clamp(1.25rem, 3.2vw, 2.75rem)` and
 `clamp(1.75rem, 3vw, 2.75rem)` of top padding. Content is a column of cards: a header card (or a bare
@@ -203,7 +205,7 @@ Cards hold their own padding (20px). Lists inside a card are `padding: 4px` with
 row hover radius nests inside the card radius.
 
 Below 860px the grid collapses to one column: the rail becomes a horizontal strip under the brand,
-nav wraps into a row, the "self-hosted" note and the ⌘K hint hide. The auth split collapses at
+nav becomes a three-column grid, the "self-hosted" note and the ⌘K hint hide. The auth split collapses at
 1080px.
 
 ### Named Rules
@@ -247,7 +249,7 @@ invalid is a danger border with a danger-tinted halo.
 ## Components
 
 ### Buttons
-- **Primary:** indigo fill, white label, Archivo 500 0.9375rem, 2.625rem min-height, 10px radius.
+- **Primary:** indigo fill, `--on-accent` label, Archivo 500 0.9375rem, 2.625rem min-height, 10px radius.
   Hover darkens to `--accent-strong` and adds `--shadow-accent`; active drops 1px.
 - **Quiet (secondary):** white fill, 1px `--rule`, ink-80 label, 2.25rem, no shadow. Hover: accent
   border, `--accent-soft` fill, `--accent-ink` label. Used for row actions and disclosures.
@@ -277,10 +279,17 @@ invalid is a danger border with a danger-tinted halo.
 - The rail's group label ("WORKSPACE") is 0.6875rem/500, ink-60, 0.09em, uppercase.
 
 ### Topbar
-- `GlassSurface` at 4.25rem, frost with 18px blur, 1px rule below.
+- `.topbar` at 4.25rem: 78% paper, 18px blur, 1px rule below, no shadow and no sheen. Plain paper
+  when the browser has no `backdrop-filter` or the visitor asks for reduced transparency.
 - Left: the active organization at 0.875rem/600.
 - Right: ⌘K hint (mono 0.6875rem, white chip), theme toggle (2.25rem square, paper, 10px radius),
   avatar (2.25rem circle, `--accent-soft`, `--accent-ink`, initials at 0.6875rem/700).
+
+### Status dot
+- A 7px dot plus the state in words: green serving, red failed (the label turns red too), accent
+  while working, a hollow ring while queued, ink otherwise. The same component on every screen.
+- A backup chip reads `verified`, in green, only when its restore check passed; a backup that merely
+  finished says `succeeded` in neutral ink.
 
 ### Receipt / status
 - A receipt is a tinted inset: paper-2 fill, 12px radius, one line set, no side stripe.

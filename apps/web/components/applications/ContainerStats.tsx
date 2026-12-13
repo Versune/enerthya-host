@@ -69,8 +69,8 @@ export function ContainerStats({ applicationId }: { applicationId: string }) {
                 contentStyle={{
                   background: "var(--paper)",
                   border: "1px solid var(--rule)",
-                  borderRadius: 0,
-                  fontFamily: "ui-monospace, SFMono-Regular, Menlo, monospace",
+                  borderRadius: 10,
+                  fontFamily: "var(--font-display)",
                   fontSize: 12,
                 }}
                 formatter={(value) => [`${value}%`, "CPU"]}
@@ -79,8 +79,8 @@ export function ContainerStats({ applicationId }: { applicationId: string }) {
               <Line
                 type="monotone"
                 dataKey="cpu"
-                stroke="#111111"
-                strokeWidth={1.5}
+                stroke="var(--accent)"
+                strokeWidth={2}
                 dot={false}
                 isAnimationActive={false}
               />

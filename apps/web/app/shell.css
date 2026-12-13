@@ -114,12 +114,33 @@
   min-width: 0;
 }
 
+/* The one frosted surface. Browsers without backdrop-filter get plain paper. */
 .topbar {
+  position: sticky;
+  top: 0;
+  z-index: var(--z-header);
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: var(--s-4);
   min-height: var(--header-h);
+  padding-inline: var(--gutter);
+  border-bottom: 1px solid var(--rule);
+  background: var(--paper);
+}
+
+@supports (backdrop-filter: blur(1px)) {
+  .topbar {
+    background: color-mix(in srgb, var(--paper) 78%, transparent);
+    backdrop-filter: blur(18px) saturate(1.2);
+  }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .topbar {
+    background: var(--paper);
+    backdrop-filter: none;
+  }
 }
 
 /* Content padding lives inside the page, not on the sticky header. */
@@ -232,6 +253,10 @@
 }
 
 .page__back a {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s-1);
+  min-height: 1.5rem;
   color: var(--ink-60);
   text-decoration: none;
 }
@@ -393,15 +418,17 @@
   }
 
   .sidebar__nav ul {
-    flex-flow: row wrap;
-    gap: var(--s-1) var(--s-2);
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--s-1);
     margin: 0;
   }
 
   .nav-item {
+    gap: 0.3rem;
     min-height: 2.5rem;
-    padding-inline: var(--s-2);
-    font-size: 0.875rem;
+    padding-inline: 0.3rem;
+    font-size: 0.78125rem;
     white-space: nowrap;
   }
 }
@@ -482,7 +509,7 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--s-2);
+  gap: var(--s-1) var(--s-3);
   padding: 0.25rem 0.6rem;
   border-radius: var(--r-pill);
   background: var(--paper-2);
@@ -500,7 +527,7 @@
 
 .server__meta .status-dot--ready { background: var(--ok); }
 
-.server__meta .status-dot--unreachable { background: var(--ink-45); }
+.server__meta .status-dot--unreachable { background: var(--danger); }
 
 .server__actions,
 .project__actions {
@@ -526,7 +553,7 @@
 .server__socket {
   overflow: hidden;
   max-width: 18rem;
-  color: var(--ink-45);
+  color: var(--ink-60);
   font-family: var(--font-mono);
   font-size: 0.6875rem;
   text-overflow: ellipsis;
@@ -566,6 +593,13 @@
   border-color: color-mix(in srgb, var(--danger) 30%, transparent);
   background: var(--danger-soft);
   color: var(--danger);
+}
+
+/* Green belongs to a backup that was restored, not to one that only finished. */
+.env-chip--verified {
+  border-color: color-mix(in srgb, var(--ok) 35%, transparent);
+  background: var(--ok-soft);
+  color: var(--verified-text);
 }
 
 .deployment__error {
@@ -657,6 +691,14 @@
   gap: var(--s-4);
   margin-top: var(--s-5);
 }
+
+/* The grid row already spaces the columns; the stacked-field margin would push
+   every column after the first down. */
+.server-form__row > .field + .field,
+.schedule-form__row > .field + .field { margin-top: 0; }
+
+.server-form__row:first-child,
+.schedule-form__row:first-child { margin-top: 0; }
 
 .project__schedule { grid-column: 1 / -1; }
 
@@ -849,7 +891,8 @@
 
 /* ---- status dot ------------------------------------------------------------
    Colour is the shortcut, the label is the meaning: ready is mint, failed is
-   red, waiting is a hollow ring, everything else is ink. */
+   red, waiting is a hollow ring, work in progress is the accent, everything
+   else is ink. */
 
 .status-dot {
   display: inline-flex;
@@ -863,6 +906,7 @@
 }
 
 .status-dot__dot {
+  flex: none;
   width: 7px;
   height: 7px;
   border-radius: 50%;
@@ -879,6 +923,18 @@
 .status-dot[data-state="failed"] .status-dot__dot,
 .status-dot[data-state="error"] .status-dot__dot {
   background: var(--danger);
+}
+
+.status-dot[data-state="failed"],
+.status-dot[data-state="error"] {
+  color: var(--danger);
+  font-weight: 600;
+}
+
+.status-dot[data-state="building"] .status-dot__dot,
+.status-dot[data-state="deploying"] .status-dot__dot,
+.status-dot[data-state="healthcheck"] .status-dot__dot {
+  background: var(--accent);
 }
 
 .status-dot[data-state="queued"] .status-dot__dot,
@@ -931,7 +987,7 @@
 .example-deployment__steps li[data-reached="true"] {
   border-color: color-mix(in srgb, var(--ok) 35%, transparent);
   background: var(--ok-soft);
-  color: var(--ok);
+  color: var(--verified-text);
 }
 
 .example-deployment__steps li[aria-current="step"] {
@@ -983,20 +1039,102 @@
   white-space: pre-wrap;
 }
 
-.hook {
-  margin: var(--s-5) 0 0;
-  padding-top: var(--s-2);
-  border-top: 1px solid var(--rule);
+/* A card for a section whose content is not already a list. */
+.page__card {
+  margin-top: var(--s-4);
+  padding: var(--s-5);
+  border: 1px solid var(--rule);
+  border-radius: var(--r-2);
+  background: var(--paper);
+  box-shadow: var(--shadow-1);
 }
 
-.hook dt { margin-top: var(--s-3); }
+.page__card > :first-child { margin-top: 0; }
+
+.hook {
+  display: grid;
+  grid-template-columns: 10rem minmax(0, 1fr);
+  align-items: center;
+  gap: var(--s-3) var(--s-5);
+  margin: 0;
+}
+
+.hook.page__card { margin-top: var(--s-4); }
+
+.hook__value {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-2) var(--s-3);
+}
 
 .hook dd {
-  margin: 0.25rem 0 0;
+  margin: 0;
   font-family: var(--font-mono);
   font-size: var(--text-xs);
   color: var(--ink-80);
   overflow-wrap: anywhere;
+}
+
+/* ---- templates ------------------------------------------------------------- */
+
+.templates {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 26rem), 1fr));
+  gap: var(--s-4);
+  margin: var(--s-6) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.templates > li { display: grid; min-width: 0; }
+
+.template {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--s-2);
+  min-width: 0;
+  padding: var(--s-5);
+  border: 1px solid var(--rule);
+  border-radius: var(--r-2);
+  background: var(--paper);
+  box-shadow: var(--shadow-1);
+}
+
+.template__title {
+  margin: 0;
+  font-size: 0.9375rem;
+  font-weight: 600;
+}
+
+.template__image {
+  color: var(--ink-60);
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  overflow-wrap: anywhere;
+}
+
+.template__docs {
+  display: inline-flex;
+  align-items: center;
+  min-height: 1.5rem;
+}
+
+.template .add-project {
+  width: 100%;
+  margin-top: auto;
+  padding-top: var(--s-3);
+}
+
+/* The form sits inside the template's card, so it is not a second card. */
+.template .server-form {
+  margin-top: 0;
+  padding: var(--s-5) 0 0;
+  border: 0;
+  border-top: 1px solid var(--rule);
+  border-radius: 0;
+  box-shadow: none;
 }
 
 .template-description {
@@ -1065,11 +1203,28 @@ html {
   scrollbar-color: var(--rule-strong) transparent;
 }
 
+/* A row with only one trailing item still ends at the card's padding. */
+@media (min-width: 861px) {
+  .project > :nth-child(2):last-child {
+    grid-column: 2 / -1;
+    justify-self: end;
+  }
+}
+
 @media (max-width: 860px) {
   .server,
-  .project {
-    grid-template-columns: 1fr;
+  .project,
+  .hook {
+    grid-template-columns: minmax(0, 1fr);
   }
+
+  /* Stacked, a chip or a lone button keeps its own width. */
+  .project > .env-chip,
+  .project > .btn { justify-self: start; }
+
+  .hook { gap: var(--s-1); }
+
+  .hook dt:not(:first-child) { margin-top: var(--s-3); }
 
   .server__actions,
   .project__actions {
