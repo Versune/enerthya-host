@@ -26,8 +26,8 @@ export const viewport: Viewport = {
 };
 
 /**
- * Applies a stored theme before first paint. Without it the default dark
- * document flashes light for anyone who chose light and vice versa.
+ * Applies a stored theme before first paint. Without it the default light
+ * document flashes before switching for anyone who chose dark.
  */
 const THEME_SCRIPT = `try{var t=localStorage.getItem("theme");if(t==="light"||t==="dark"){document.documentElement.dataset.theme=t}}catch(e){}`;
 

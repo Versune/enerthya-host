@@ -17,6 +17,7 @@ See the [latest published release](https://github.com/Versune/enerthya-host/rele
 | Dashboard | shell with sidebar, ⌘K palette, light by default with a dark scheme |
 | First deploy | guided NGINX example on the Overview, worker preflight, live progress and an authenticated preview |
 | Servers | local-first registry, AES-256-GCM SSH keys, runtime probe, host-key pinning |
+| Remote deploys | one container on a remote Docker host over SSH, health-checked through the tunnel; no domain on that host yet |
 | Projects | projects with production/staging environments; writes gated by owner/admin |
 | Applications | repository or image attached to an environment, with build type, port and healthcheck path; unique slug per environment |
 | Templates | a curated catalog — NGINX, Uptime Kuma, Grafana and n8n — that creates an image application, stores its variables encrypted and queues the first deployment |
@@ -44,7 +45,8 @@ See the [latest published release](https://github.com/Versune/enerthya-host/rele
 
 ## Later
 
-- Remote-host execution and metrics, with an explicit runtime boundary for every host.
+- The rest of remote hosts: domains, logs, metrics, terminal and databases there. See the
+  [plan](docs/remote-hosts.md).
 - Historical metrics.
 - Published container images, so installing pulls an image that CI has tested.
 

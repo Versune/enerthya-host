@@ -304,10 +304,10 @@ and a document is never built from a snapshot another publish has made stale. Th
 `CADDY_ADMIN_URL`; a remote host uses the tunnel. `proxy-server.ts` publishes every host on boot and
 skips a host whose proxy is not installed yet, with a log line.
 
-Two details worth fixing while the query is rewritten: it filters `applications.kind = 'web'`, while
-`deploy.ts` publishes for `web` and `compose`, so a Compose domain is never served; and "the newest
-running deployment" must now be resolved per host, or an application that moved keeps a route on its
-old host.
+Today the query routes `web` and `compose` applications and returns no route when the newest running
+deployment is on a remote host, so a promotion to a remote host withdraws the local route. Per-host
+publishing must keep that rule: "the newest running deployment" decides which host owns the route, or
+an application that moved keeps one on its old host.
 
 **Certificates** are the remote Caddy's: DNS must point at that host and 80/443 must be reachable from
 the internet. The panel should say that when a domain is added to an application on a remote server; a
@@ -388,8 +388,6 @@ the database already knows which container belongs to which deployment.
   host) that the panel checks and reports.
 - **Certificate state.** `caddy-data` on every host is now state a restore must include. Is that the
   panel's backup story, or the operator's?
-- **Compose routing.** `selectDomainRoutes` filters `web` while the deploy publishes for `compose`; fix
-  it in this work or separately?
 - **Podman remote.** Streamlocal path discovery, `putArchive` and hijack parity over the transport are
   untested. Keep remote Docker-only for v1?
 - **Domainless remote applications.** There is no preview: the panel cannot reach a loopback port on
