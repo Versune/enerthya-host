@@ -1,3 +1,4 @@
+import { getDb, isInstallOwner } from "@enerthya/db";
 import type { ReactNode } from "react";
 import "../shell.css";
 import { CommandPalette } from "@/components/shell/CommandPalette";
@@ -21,7 +22,7 @@ export default async function DashboardLayout({ children }: { children: ReactNod
     <Providers>
       <SmoothScroll>
         <div className="shell">
-          <Sidebar />
+          <Sidebar installOwner={await isInstallOwner(getDb(), session.user.id)} />
           <div className="shell__main">
             <Topbar
               organization={active?.name ?? "No organization"}

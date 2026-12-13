@@ -155,6 +155,9 @@ procedure.
 - Also works: managed Postgres databases created in one step and reachable by name from the
   applications of the same environment, scheduled backups to S3-compatible storage, each one
   verified by an actual restore, with an interval and a retention window per database.
+- Also works: a daily copy of the panel's own database, verified by a restore like any other backup.
+  `install.sh --restore` brings a lost panel back on a new server, given the copy and the
+  `ENCRYPTION_KEY`. See [Back up and restore the panel](docs/install.md#back-up-and-restore-the-panel).
 - Also works: host metrics (CPU, memory, disk, uptime) and per-container CPU and memory, drawn
   from the live window; failure notifications over Discord, a generic webhook and email, the last
   rendered and sent by the worker so the relay credentials never reach the panel; members, roles

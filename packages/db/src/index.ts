@@ -10,6 +10,7 @@ export * from "./listen";
 export * from "./locks";
 export * from "./members";
 export * from "./notifications";
+export * from "./panel-backups";
 export * from "./projects";
 export * from "./published-ports";
 export * from "./registration";

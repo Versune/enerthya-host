@@ -16,7 +16,7 @@ const fixturePort = new URL(fixtureUrl).port || "8931";
 
 export default defineConfig({
   testDir: "./e2e",
-  testMatch: /(installer|compose-deploy)\.spec\.ts/,
+  testMatch: /(installer|compose-deploy|panel-restore)\.spec\.ts/,
   fullyParallel: false,
   workers: 1,
   forbidOnly: true,
