@@ -1,7 +1,7 @@
-import { and, desc, eq } from "drizzle-orm";
+import { and, desc, eq, inArray, sql } from "drizzle-orm";
 import type { Database } from "./client";
 import { applicationInOrganization } from "./deployments";
-import { applications, deployments, domains } from "./schema";
+import { applications, deployments, domains, servers } from "./schema";
 
 export type DomainSummary = {
   id: string;
@@ -42,7 +42,7 @@ export async function insertDomain(
   // Domains route HTTP traffic: a background service has no published port and
   // a stored route for it would poison the install-wide proxy document. A
   // Compose stack publishes its entry service's port, so it keeps one.
-  if (application?.kind !== "web" && application?.kind !== "compose") return false;
+  if (!application || !ROUTABLE_KINDS.includes(application.kind)) return false;
   await db.insert(domains).values({
     id: input.id,
     applicationId: input.applicationId,
@@ -79,12 +79,23 @@ export async function applicationHasDomains(db: Database, applicationId: string)
   return rows.length > 0;
 }
 
+/**
+ * The kinds a hostname can point at: both publish one HTTP port. Accepting a
+ * domain and routing it read the same list, so one cannot drift from the other.
+ */
+const ROUTABLE_KINDS: (typeof applications.$inferSelect)["kind"][] = ["web", "compose"];
+
 export type DomainRoute = { hostname: string; port: number };
 
 /**
  * Every domain whose application has a running deployment with a published
  * port. One route per application: the newest running deployment wins, which is
  * what the swap left serving.
+ *
+ * The proxy runs on this machine, so an application whose newest deployment is
+ * on a remote host gets no route: its port belongs to that host, and the same
+ * number here may be another application. It does not fall back to an older
+ * local deployment either, which is no longer the one serving.
  */
 export async function selectDomainRoutes(db: Database): Promise<DomainRoute[]> {
   const rows = await db
@@ -92,15 +103,28 @@ export async function selectDomainRoutes(db: Database): Promise<DomainRoute[]> {
       hostname: domains.hostname,
       applicationId: domains.applicationId,
       port: deployments.hostPort,
+      isLocal: servers.isLocal,
     })
     .from(domains)
     .innerJoin(applications, eq(domains.applicationId, applications.id))
     .innerJoin(deployments, eq(deployments.applicationId, applications.id))
-    .where(and(eq(deployments.status, "running"), eq(applications.kind, "web")))
+    // A deployment recorded before it carried a server follows its application,
+    // as the worker does; no server at all means this machine.
+    .leftJoin(
+      servers,
+      eq(servers.id, sql`coalesce(${deployments.serverId}, ${applications.serverId})`),
+    )
+    .where(and(eq(deployments.status, "running"), inArray(applications.kind, ROUTABLE_KINDS)))
     .orderBy(desc(deployments.finishedAt));
 
   const newestPort = new Map<string, number>();
+  const remote = new Set<string>();
   for (const row of rows) {
+    if (remote.has(row.applicationId)) continue;
+    if (row.isLocal === false && !newestPort.has(row.applicationId)) {
+      remote.add(row.applicationId);
+      continue;
+    }
     const port = row.port;
     if (
       port !== null &&

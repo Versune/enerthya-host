@@ -30,6 +30,12 @@ export async function organizationView(organizationId: string) {
   };
 }
 
+/** The link an invitee opens. Holding it is what lets them create an account. */
+export function invitationLink(invitationId: string): string {
+  const base = (process.env.BETTER_AUTH_URL ?? "http://localhost:3000").replace(/\/$/, "");
+  return `${base}/accept-invitation/${invitationId}`;
+}
+
 /** Escapes a value for interpolation into the email's HTML part. */
 function escapeHtml(value: string): string {
   return value
@@ -79,8 +85,7 @@ export async function inviteMember(input: {
     headers: await headers(),
   })) as { id: string };
 
-  const base = (process.env.BETTER_AUTH_URL ?? "http://localhost:3000").replace(/\/$/, "");
-  const link = `${base}/accept-invitation/${invitation.id}`;
+  const link = invitationLink(invitation.id);
   const { text, html } = invitationEmail(input.organizationName, link);
 
   await notifyChannel(
@@ -123,17 +128,6 @@ export async function acceptInvitation(invitationId: string): Promise<void> {
     body: { invitationId },
     headers: await headers(),
   });
-}
-
-/**
- * An invitation can be accepted while it is pending and inside its window.
- * Kept pure so the rule is testable without a session or a database.
- */
-export function invitationAcceptable(
-  invitation: { status: string; expiresAt: Date },
-  now: Date = new Date(),
-): boolean {
-  return invitation.status === "pending" && invitation.expiresAt.getTime() > now.getTime();
 }
 
 export async function invitationById(invitationId: string) {

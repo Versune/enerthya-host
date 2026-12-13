@@ -14,10 +14,13 @@ export function InvitationSignUp({
   id,
   email,
   organizationName,
+  verifiesEmail,
 }: {
   id: string;
   email: string;
   organizationName: string;
+  /** With a relay configured, the address is verified before it can join. */
+  verifiesEmail: boolean;
 }) {
   const router = useRouter();
   const ids = { name: useId(), password: useId() };
@@ -25,6 +28,7 @@ export function InvitationSignUp({
   const [password, setPassword] = useState("");
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [verifying, setVerifying] = useState(false);
 
   const submit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -35,9 +39,23 @@ export function InvitationSignUp({
     }
     setPending(true);
     try {
-      const { error: signUpError } = await authClient.signUp.email({ name, email, password });
+      // The panel refuses a new account that does not name its invitation. The
+      // id is this panel's own field, so the client's type does not list it.
+      const account = {
+        name,
+        email,
+        password,
+        invitationId: id,
+        callbackURL: `/accept-invitation/${id}`,
+      };
+      const { error: signUpError } = await authClient.signUp.email(account);
       if (signUpError) {
         setError(signUpError.message ?? "The panel could not create the account.");
+        return;
+      }
+
+      if (verifiesEmail) {
+        setVerifying(true);
         return;
       }
 
@@ -61,6 +79,16 @@ export function InvitationSignUp({
       setPending(false);
     }
   };
+
+  if (verifying) {
+    return (
+      <p className="status" role="status">
+        <strong>Account created.</strong>
+        Open the verification link sent to {email}. It brings you back here to accept the
+        invitation.
+      </p>
+    );
+  }
 
   return (
     <form className="form" noValidate onSubmit={submit}>

@@ -125,6 +125,52 @@ test.describe
       await expect(members).toHaveAttribute("aria-current", "page");
     });
 
+    test("an invitation link creates the account and joins the organization", async ({
+      page,
+      browser,
+      baseURL,
+    }) => {
+      const invited = `invited-${STAMP}@example.com`;
+      await signIn(page);
+      await page.goto("/members");
+      const link = page.getByLabel(`Invitation link for ${invited}`);
+      await expect(async () => {
+        await page.getByLabel("Address").fill(invited);
+        await page.getByRole("button", { name: "Invite", exact: true }).click();
+        await expect(link).toBeVisible({ timeout: 5_000 });
+      }).toPass({ timeout: 30_000 });
+      const url = await link.inputValue();
+
+      const context = await browser.newContext({ baseURL });
+      try {
+        // The address alone does not open registration.
+        const refused = await context.request.post("/api/auth/sign-up/email", {
+          headers: { origin: baseURL ?? "" },
+          data: { name: "Guesser", email: invited, password: PASSWORD },
+        });
+        expect(refused.status()).toBe(403);
+
+        const guest = await context.newPage();
+        await guest.goto(url);
+        await expect(guest.getByRole("heading", { name: `Join ${ORGANIZATION}.` })).toBeVisible();
+        await guest.waitForLoadState("networkidle");
+        await guest.getByLabel("Your name").fill("Invited Member");
+        await guest.getByLabel("Password").fill(PASSWORD);
+        await guest.getByRole("button", { name: "Create account and join" }).click();
+        // "Join <organization>." also contains the name, so wait for the page.
+        await expect(guest).toHaveURL(`${baseURL}/`, { timeout: 30_000 });
+        await expect(guest.getByText("Signed in as Invited Member")).toBeVisible();
+
+        // A member without write access never sees invitation links.
+        await guest.goto("/members");
+        // Scoped to the page: while it streams, a hidden copy exists outside it.
+        await expect(guest.locator("#main").getByText(invited)).toBeVisible();
+        await expect(guest.getByLabel(/^Invitation link for/)).toHaveCount(0);
+      } finally {
+        await context.close();
+      }
+    });
+
     test("an unavailable deploy worker leaves the first-deploy example untouched", async ({
       page,
     }) => {
