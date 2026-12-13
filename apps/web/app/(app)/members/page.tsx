@@ -33,7 +33,7 @@ export default async function MembersPage() {
 
       <MembersManager
         members={view.members ?? []}
-        invitations={(view.invitations ?? [])
+        invitations={(canWrite ? (view.invitations ?? []) : [])
           .filter((invitation) => invitation.status === "pending")
           .map((invitation) => ({ ...invitation, link: invitationLink(invitation.id) }))}
         canWrite={canWrite}

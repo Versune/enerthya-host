@@ -245,8 +245,9 @@ describe("runDeployment — a remote host", () => {
     expect(stopped).toBeGreaterThan(-1);
     expect(state.calls.indexOf("transition:running")).toBeLessThan(stopped);
 
-    // No proxy work: a remote application has no domain in this release.
-    expect(state.calls).not.toContain("publish-routes");
+    // The remote host serves no domain in this release, but the local table is
+    // republished so a route left from a local deployment is withdrawn.
+    expect(state.calls).toContain("publish-routes");
     expect(
       state.logs.some((line) => line.includes("Domains are not served from edge-srv_remote")),
     ).toBe(true);
