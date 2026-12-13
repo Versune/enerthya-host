@@ -1,5 +1,17 @@
 # Changelog
 
+## [1.0.0](https://github.com/Versune/enerthya-host/compare/v0.12.57...v1.0.0) (2026-12-13)
+
+
+### Features
+
+* build a repository without a Dockerfile, with Railpack or Nixpacks ([#269](https://github.com/Versune/enerthya-host/issues/269)) ([f8096ce](https://github.com/Versune/enerthya-host/commit/f8096ce447d36d48d227ab3c9cd45ad53ea40b1c))
+
+
+### Bug Fixes
+
+* keep the .git folder out of images ([#268](https://github.com/Versune/enerthya-host/issues/268)) ([af1d6d4](https://github.com/Versune/enerthya-host/commit/af1d6d499de95745a050a0d14f9e681ad62b80c2))
+
 ## [0.12.57](https://github.com/Versune/enerthya-host/compare/v0.12.56...v0.12.57) (2026-12-13)
 
 
