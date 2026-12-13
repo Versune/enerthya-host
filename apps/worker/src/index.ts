@@ -41,6 +41,7 @@ import { logger } from "./log";
 import { startLogServer } from "./log-server";
 import { reconcileOrganizationTeardowns, startOrganizationWorker } from "./organization-worker";
 import { startOrphanSweep } from "./orphan-sweep";
+import { startOutputServer } from "./output-server";
 import { startPanelBackups } from "./panel-backup";
 import { startPortSync } from "./port-sync";
 import { startProjectWorker } from "./project-worker";
@@ -201,6 +202,7 @@ if (redisUrl) {
   if (databaseUrl) {
     startLogServer(databaseUrl);
     startStatsServer(databaseUrl);
+    startOutputServer(databaseUrl);
     // A backup killed mid-run leaves its verification server behind, holding
     // a customer dump. Clear those before this process starts new backups.
     void sweepVerificationContainers();

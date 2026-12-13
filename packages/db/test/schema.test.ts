@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import * as schema from "../src/schema";
 
 const EXPECTED_TABLES = [
+  "access_key",
   "account",
   "application",
   "backup",
