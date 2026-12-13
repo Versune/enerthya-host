@@ -50,6 +50,14 @@ async function startFakeDocker(dir: string): Promise<FakeDocker> {
       response.end("[]");
       return;
     }
+    if (request.url === "/containers/slow/json") {
+      // A daemon busy with a build step says nothing for a while.
+      setTimeout(() => {
+        response.writeHead(200, { "content-type": "application/json" });
+        response.end('{"Id":"slow"}');
+      }, 700);
+      return;
+    }
     response.writeHead(404, { "content-type": "application/json" });
     response.end('{"message":"not found"}');
   });
@@ -74,7 +82,7 @@ type FakeSsh = {
 
 async function startFakeSsh(
   dockerSocket: string,
-  options: { streamLocal?: boolean; hostKey?: string } = {},
+  options: { streamLocal?: boolean; forwarding?: boolean; hostKey?: string } = {},
 ): Promise<FakeSsh> {
   const state: FakeSsh = {
     server: null as unknown as SshServer,
@@ -119,6 +127,9 @@ async function startFakeSsh(
         });
       }
       // `direct-tcpip` is what openTunnel uses; OpenSSH allows it by default.
+      // Without a listener ssh2 refuses it as prohibited, which is what OpenSSH
+      // answers with `AllowTcpForwarding no`.
+      if (options.forwarding === false) return;
       client.on("tcpip", (accept, _reject, info: { destIP: string; destPort: number }) => {
         state.tcpip.push(`${info.destIP}:${info.destPort}`);
         const stream = accept();
@@ -172,7 +183,7 @@ afterEach(async () => {
   }
 });
 
-async function fixture(options: { streamLocal?: boolean } = {}) {
+async function fixture(options: { streamLocal?: boolean; forwarding?: boolean } = {}) {
   const dir = await mkdtemp(join(tmpdir(), "enerthya-transport-"));
   const docker = await startFakeDocker(dir);
   const ssh = await startFakeSsh(docker.socketPath, options);
@@ -245,6 +256,21 @@ describe("the SSH transport", () => {
     } finally {
       await tunnel.close();
     }
+  });
+
+  it("says at once that the SSH server refuses to forward, before polling anything", async () => {
+    const { docker, ssh, expected } = await fixture({ forwarding: false });
+    const target = targetFor(ssh, docker.socketPath, expected);
+    await connectServerRuntime(target);
+    await expect(openHealthcheckTunnel(target, 8080)).rejects.toThrow(/AllowTcpForwarding yes/);
+  });
+
+  it("gives a deadline to the first answer only, not to a request that takes long", async () => {
+    const { docker, ssh, expected } = await fixture();
+    const runtime = await connectServerRuntime(targetFor(ssh, docker.socketPath, expected), {
+      timeoutMs: 250,
+    });
+    await expect(runtime?.client.getContainer("slow").inspect()).resolves.toEqual({ Id: "slow" });
   });
 
   it("falls back to docker system dial-stdio when the server refuses streamlocal", async () => {

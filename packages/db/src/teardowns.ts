@@ -9,9 +9,16 @@ import {
   organizationTeardowns,
   projects,
 } from "./schema";
+import { type RemoteServer, selectApplicationServers } from "./servers";
 
 export type OrganizationTeardownManifest = {
   applicationIds: string[];
+  /**
+   * Applications that ran on another host, with what it takes to reach it: the
+   * server rows go with the organization. The key stays encrypted. Missing in a
+   * manifest an earlier release wrote.
+   */
+  remoteApplications?: { applicationId: string; server: RemoteServer }[];
   databases: { id: string; volumeName: string }[];
   backups: {
     id: string;
@@ -64,8 +71,16 @@ export async function snapshotOrganizationTeardown(
     .innerJoin(projects, eq(environments.projectId, projects.id))
     .where(eq(projects.organizationId, organizationId));
 
+  const remoteApplications: { applicationId: string; server: RemoteServer }[] = [];
+  for (const { id } of applicationRows) {
+    for (const server of await selectApplicationServers(db, id)) {
+      if (server) remoteApplications.push({ applicationId: id, server });
+    }
+  }
+
   const manifest: OrganizationTeardownManifest = {
     applicationIds: applicationRows.map((row) => row.id),
+    remoteApplications,
     databases: databaseRows,
     backups: backupRows,
   };

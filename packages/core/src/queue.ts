@@ -211,7 +211,9 @@ export async function enqueueOrganizationTeardown(
         attempts: 3,
         backoff: { type: "exponential", delay: 5_000 },
         removeOnComplete: 50,
-        removeOnFail: 50,
+        // The id is fixed, so a failed job left behind would swallow the next
+        // request to remove the same thing.
+        removeOnFail: true,
       },
     );
   } finally {
@@ -238,7 +240,9 @@ export async function enqueueProjectRemoval(
         attempts: 3,
         backoff: { type: "exponential", delay: 5_000 },
         removeOnComplete: 50,
-        removeOnFail: 50,
+        // The id is fixed, so a failed job left behind would swallow the next
+        // request to remove the same thing.
+        removeOnFail: true,
       },
     );
   } finally {
@@ -270,7 +274,9 @@ export async function enqueueApplicationRemoval(
         attempts: 3,
         backoff: { type: "exponential", delay: 5_000 },
         removeOnComplete: 50,
-        removeOnFail: 50,
+        // The id is fixed, so a failed job left behind would swallow the next
+        // request to remove the same thing.
+        removeOnFail: true,
       },
     );
   } finally {

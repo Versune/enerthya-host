@@ -1,4 +1,4 @@
-import { boundLogLine, connectRuntime, streamContainerLogs } from "@enerthya/core/runtime";
+import { boundLogLine, streamContainerLogs } from "@enerthya/core/runtime";
 import {
   type ChannelListener,
   getDb,
@@ -6,6 +6,7 @@ import {
   notifyChannel,
   selectDeploymentContainer,
 } from "@enerthya/db";
+import { connectContainerHost } from "./server-runtime";
 
 const MAX_FOLLOW_MS = 5 * 60_000;
 const MAX_FOLLOWERS = 20;
@@ -35,12 +36,12 @@ export function startLogServer(databaseUrl: string): ChannelListener {
         return;
       }
 
-      const runtime = await connectRuntime().catch(() => null);
-      if (!runtime) {
+      const runtime = await connectContainerHost(row.containerId).catch((error: Error) => error);
+      if (runtime instanceof Error) {
         await notifyChannel(
           db,
           "container_log",
-          JSON.stringify({ id: deploymentId, line: "[enerthya] No runtime answered." }),
+          JSON.stringify({ id: deploymentId, line: `[enerthya] ${runtime.message}` }),
         );
         return;
       }

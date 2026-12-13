@@ -1,4 +1,4 @@
-import { and, asc, eq, inArray, isNull, or } from "drizzle-orm";
+import { and, asc, eq, inArray, isNull, or, sql } from "drizzle-orm";
 import type { Database } from "./client";
 import { applications, deployments, servers } from "./schema";
 
@@ -116,10 +116,70 @@ export type DeployServer = {
   privateKeyEncrypted: string | null;
 };
 
+/** What it takes to open the SSH connection of a server that is not this machine. */
+export type RemoteServer = Pick<
+  DeployServer,
+  | "id"
+  | "host"
+  | "port"
+  | "username"
+  | "runtime"
+  | "socketPath"
+  | "hostKeyFingerprint"
+  | "privateKeyEncrypted"
+>;
+
+const remoteServer = {
+  id: servers.id,
+  host: servers.host,
+  port: servers.port,
+  username: servers.username,
+  runtime: servers.runtime,
+  socketPath: servers.socketPath,
+  hostKeyFingerprint: servers.hostKeyFingerprint,
+  privateKeyEncrypted: servers.privateKeyEncrypted,
+};
+
+/** A deployment made before it recorded its server ran where its application is. */
+const placedOn = sql`coalesce(${deployments.serverId}, ${applications.serverId})`;
+
+/** The server a deployed container runs on; null when it is this machine. */
+export async function selectContainerServer(
+  db: Database,
+  containerId: string,
+): Promise<RemoteServer | null> {
+  const [row] = await db
+    .select(remoteServer)
+    .from(deployments)
+    .innerJoin(applications, eq(deployments.applicationId, applications.id))
+    .innerJoin(servers, eq(servers.id, placedOn))
+    .where(and(eq(deployments.containerId, containerId), eq(servers.isLocal, false)))
+    .limit(1);
+  return row ?? null;
+}
+
 /**
- * What the worker needs to open a deployment's transport. This is the only
- * query that reads the encrypted key; it is imported by server-side code that
- * opens the connection, and no API route returns the row.
+ * Every host that may hold an application's containers: where it is placed and
+ * where its deployments were. This machine is null, and it is always in the
+ * list, because a server that was removed left its rows pointing here.
+ */
+export async function selectApplicationServers(
+  db: Database,
+  applicationId: string,
+): Promise<(RemoteServer | null)[]> {
+  const rows = await db
+    .selectDistinctOn([servers.id], remoteServer)
+    .from(applications)
+    .leftJoin(deployments, eq(deployments.applicationId, applications.id))
+    .innerJoin(servers, or(eq(servers.id, applications.serverId), eq(servers.id, placedOn)))
+    .where(and(eq(applications.id, applicationId), eq(servers.isLocal, false)));
+  return [null, ...rows];
+}
+
+/**
+ * What the worker needs to open a deployment's transport. Like the two
+ * above it reads the encrypted key; only code that opens the connection imports
+ * them, and no API route returns the row.
  */
 export async function selectDeployServer(db: Database, id: string): Promise<DeployServer | null> {
   const [row] = await db

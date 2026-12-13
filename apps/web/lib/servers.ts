@@ -84,8 +84,8 @@ export function deleteServer(organizationId: string, id: string): Promise<boolea
 /**
  * Probe and persist the result. The key never leaves this function.
  *
- * `status` is `ready` only when a daemon answered; `docker --version` on its
- * own is the client talking, not the daemon. The attempt always records its
+ * `status` is `ready` only when a daemon answered and SSH lets the panel reach
+ * what it starts; `docker --version` on its own is the client talking. The attempt always records its
  * time and, when it failed, the reason the panel shows.
  */
 export async function testServer(organizationId: string, id: string) {
@@ -129,8 +129,8 @@ export async function testServer(organizationId: string, id: string) {
       runtime = result.runtime;
       dockerVersion = result.version;
       socketPath = result.socketPath;
-      status = result.daemon ? "ready" : "unreachable";
-      error = result.error;
+      status = result.daemon && !result.forwardingError ? "ready" : "unreachable";
+      error = result.error ?? result.forwardingError;
       // Trust on first use: pin what the host presented, and never replace a
       // pinned key from a failed probe.
       hostKeyFingerprint = row.hostKeyFingerprint ?? result.fingerprint;
