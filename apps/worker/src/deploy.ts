@@ -517,6 +517,8 @@ async function executeDeployment(
       await log(
         `Domains are not served from ${server?.name ?? remote.host} in this release; this application has no public URL yet.`,
       );
+      // A route left from a local deployment would still point at a port here.
+      if (await applicationHasDomains(db, target.applicationId)) await publishDomainRoutes();
     } else if (
       (target.kind === "web" || target.kind === "compose") &&
       (await applicationHasDomains(db, target.applicationId))
@@ -601,7 +603,7 @@ async function executeDeployment(
     // A deployment that failed after it was promoted must stop being the
     // route's answer: the previous deployment is still `running`, so
     // republishing hands the domain back to the container that never stopped.
-    if (promoted && !remote) await publishDomainRoutes();
+    if (promoted) await publishDomainRoutes();
   } finally {
     if (contextDir) await rm(contextDir, { recursive: true, force: true }).catch(() => undefined);
   }

@@ -1,6 +1,6 @@
-import { and, asc, eq } from "drizzle-orm";
+import { and, asc, eq, inArray, isNull, or } from "drizzle-orm";
 import type { Database } from "./client";
-import { applications, servers } from "./schema";
+import { applications, deployments, servers } from "./schema";
 
 /**
  * Server queries live in the db package so the web app never imports
@@ -162,11 +162,39 @@ export async function removeServer(
   organizationId: string,
   id: string,
 ): Promise<boolean> {
-  const rows = await db
-    .delete(servers)
-    .where(and(eq(servers.id, id), eq(servers.organizationId, organizationId)))
-    .returning({ id: servers.id });
-  return rows.length > 0;
+  return db.transaction(async (tx) => {
+    const [server] = await tx
+      .select({ id: servers.id })
+      .from(servers)
+      .where(and(eq(servers.id, id), eq(servers.organizationId, organizationId)));
+    if (!server) return false;
+    // The delete sets server_id to null, which reads as "this machine": a
+    // deployment left `running` would hand its remote port to the local proxy.
+    // A deployment without its own server_id ran where its application points.
+    await tx
+      .update(deployments)
+      .set({ status: "failed", error: "Its server was removed.", finishedAt: new Date() })
+      .where(
+        and(
+          eq(deployments.status, "running"),
+          or(
+            eq(deployments.serverId, id),
+            and(
+              isNull(deployments.serverId),
+              inArray(
+                deployments.applicationId,
+                tx
+                  .select({ id: applications.id })
+                  .from(applications)
+                  .where(eq(applications.serverId, id)),
+              ),
+            ),
+          ),
+        ),
+      );
+    await tx.delete(servers).where(eq(servers.id, id));
+    return true;
+  });
 }
 
 export function findServer(db: Database, organizationId: string, id: string) {
