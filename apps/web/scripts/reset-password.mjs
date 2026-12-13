@@ -7,7 +7,7 @@
  * into this install's Postgres. That is what this does, using better-auth's own
  * hash function so `/sign-in` accepts it.
  *
- *   node scripts/reset-password.mjs doyimmiink@gmail.com
+ *   node scripts/reset-password.mjs someone@example.com
  *   node scripts/reset-password.mjs someone@example.com --dry-run
  *
  * The password is read from a hidden prompt: it is never printed, logged or
@@ -19,7 +19,7 @@ import { hashPassword } from "better-auth/crypto";
 
 const args = process.argv.slice(2);
 const dryRun = args.includes("--dry-run");
-const email = args.find((arg) => !arg.startsWith("--")) ?? "doyimmiink@gmail.com";
+const email = args.find((arg) => !arg.startsWith("--")) ?? "";
 
 if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) {
   console.error("Usage: node scripts/reset-password.mjs <email> [--dry-run]");
