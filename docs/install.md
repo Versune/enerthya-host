@@ -55,10 +55,29 @@ stack is Linux containers; Docker Desktop exposes the panel port to Windows auto
 Install Docker Desktop or colima and run the same command inside the Docker VM. State lives in
 `/data/enerthya` inside that VM; back it up from there.
 
+## Sharing the host
+
+The first install takes names and ports that nothing else on the host uses, and keeps them in `.env`
+for every upgrade:
+
+- its Compose project is `enerthya-host`, or `enerthya-host-2` and so on when that name has
+  containers or volumes already. Set `COMPOSE_PROJECT_NAME` to choose one;
+- Postgres, Redis and the panel use `5432`, `6379` and `8420`, or the next free port from `15432`,
+  `16379` and `8421`. Set `POSTGRES_PORT`, `REDIS_PORT` or `--port` to choose them.
+
+So it can run beside the development services of this repository (project `enerthya`), and beside
+another Postgres or Redis. Installs made before this keep the project name `enerthya`; do not start
+the development services on the same host as one of those.
+
+Only one install per host can run deploys: ports 80 and 443 belong to one proxy. `--with-runtime`
+refuses to start when another proxy already answers at `127.0.0.1:2019`.
+
 ## Environment
 
 | Key | Meaning |
 |---|---|
+| `COMPOSE_PROJECT_NAME` | name of the Compose stack; prefixes its containers and volumes |
+| `POSTGRES_PORT`, `REDIS_PORT` | loopback ports of Postgres and Redis |
 | `POSTGRES_PASSWORD` | generated; also embedded in `DATABASE_URL` inside Compose |
 | `BETTER_AUTH_SECRET` | generated 32-byte secret |
 | `ENCRYPTION_KEY` | generated 32-byte key for AES-256-GCM |
@@ -83,7 +102,7 @@ crash.
 
 With the five `ENERTHYA_S3_*` values set, a verified backup is uploaded and the local copy is
 removed; the row records `s3://<bucket>/<key>`. Without them the dump stays in the `backups`
-volume (`enerthya_backups`), which survives recreating and upgrading the worker — but lives on
+volume (`<project>_backups`), which survives recreating and upgrading the worker — but lives on
 the same host as the database it protects, so it covers a bad deploy, not a lost machine. Set the
 S3 values for anything you mean to keep.
 
@@ -208,7 +227,7 @@ test but sends credentials over plain HTTP.
 | Symptom | Check |
 |---|---|
 | Panel unhealthy | `docker compose --env-file /data/enerthya/.env -f /data/enerthya/compose.yml logs panel` |
-| Postgres not ready | `... logs postgres`; port conflicts inside Compose do not touch the host |
+| Postgres not ready | `... logs postgres`; `POSTGRES_PORT` in `.env` must be free on the host |
 | Login redirects to the wrong host | `BETTER_AUTH_URL` and `BETTER_AUTH_TRUSTED_ORIGINS` in `.env` |
 | Docker permission denied | the installer uses root; for manual runs add your user to the `docker` group |
 | Deploy stays `queued` | no worker is running: reinstall with `--with-runtime` |
