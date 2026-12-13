@@ -1,5 +1,21 @@
 # Changelog
 
+## [0.12.51](https://github.com/Versune/enerthya-host/compare/v0.12.50...v0.12.51) (2026-12-13)
+
+
+### Features
+
+* **web:** edit an application after it is created ([#244](https://github.com/Versune/enerthya-host/issues/244)) ([2ca3a55](https://github.com/Versune/enerthya-host/commit/2ca3a55f2795f94215893d561d4eb1b0f082bc0a))
+
+
+### Bug Fixes
+
+* **compose:** give each stack its own volumes ([#245](https://github.com/Versune/enerthya-host/issues/245)) ([ea15612](https://github.com/Versune/enerthya-host/commit/ea1561245936e7b13791a99996b1714d8767c4aa))
+* **databases:** let applications reach their managed database ([#247](https://github.com/Versune/enerthya-host/issues/247)) ([0c0bdb0](https://github.com/Versune/enerthya-host/commit/0c0bdb06c1910c1d70d9b9e16fc5325385988be9))
+* **proxy:** withdraw stale local routes for remote and removed servers ([#240](https://github.com/Versune/enerthya-host/issues/240)) ([d8d6082](https://github.com/Versune/enerthya-host/commit/d8d608202b2c74f5c979f2ee59c8f45869313696))
+* **web:** restore contrast and state colour across the panel ([#243](https://github.com/Versune/enerthya-host/issues/243)) ([189f82d](https://github.com/Versune/enerthya-host/commit/189f82dd967fb1fefda6276cb6e4702f6b830491))
+* **worker:** follow a container's port after it restarts ([#246](https://github.com/Versune/enerthya-host/issues/246)) ([28bdda9](https://github.com/Versune/enerthya-host/commit/28bdda97c4e2f708b7a6af6720a633f04bb25922))
+
 ## [0.12.50](https://github.com/Versune/enerthya-host/compare/v0.12.49...v0.12.50) (2026-12-13)
 
 
