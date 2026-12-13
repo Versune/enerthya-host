@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.12.52](https://github.com/Versune/enerthya-host/compare/v0.12.51...v0.12.52) (2026-12-13)
+
+
+### Features
+
+* keep an application's data across deployments ([#248](https://github.com/Versune/enerthya-host/issues/248)) ([6e59d42](https://github.com/Versune/enerthya-host/commit/6e59d4204fe207dfa11a427ac4c26b39ed36681c))
+
+
+### Bug Fixes
+
+* **core:** never store a deploy key that cannot be read ([#250](https://github.com/Versune/enerthya-host/issues/250)) ([00fb832](https://github.com/Versune/enerthya-host/commit/00fb832571d30d93b13a78ca1af6f8303f444549))
+* **proxy:** redirect http to https and survive a proxy restart ([#251](https://github.com/Versune/enerthya-host/issues/251)) ([a2ef318](https://github.com/Versune/enerthya-host/commit/a2ef3185445093e88125ca866cd124bf58806ccd))
+
 ## [0.12.51](https://github.com/Versune/enerthya-host/compare/v0.12.50...v0.12.51) (2026-12-13)
 
 
