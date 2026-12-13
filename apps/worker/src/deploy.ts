@@ -74,6 +74,7 @@ import { pausePreviousVersion, resumePreviousVersion } from "./handover";
 import { imageTagFor } from "./naming";
 import { notifyFailure } from "./notify";
 import { syncPublishedPorts } from "./port-sync";
+import { serverTransport } from "./server-runtime";
 
 /**
  * Clones one branch into `dir` and returns the commit that was cloned. The
@@ -802,20 +803,6 @@ async function imageHost(db: Database, serverId: string | null): Promise<string>
   if (!serverId) return "local";
   const row = await selectDeployServer(db, serverId);
   return row && !row.isLocal ? row.id : "local";
-}
-
-/** The transport target for a remote server row. The key stays in memory. */
-function serverTransport(server: DeployServer): ServerTarget {
-  return {
-    id: server.id,
-    host: server.host,
-    port: server.port,
-    username: server.username,
-    privateKey: server.privateKeyEncrypted ? decryptSecret(server.privateKeyEncrypted) : "",
-    expectedHostKey: server.hostKeyFingerprint,
-    socketPath: server.socketPath,
-    runtime: server.runtime,
-  };
 }
 
 /**

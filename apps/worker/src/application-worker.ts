@@ -1,18 +1,13 @@
 import { APPLICATION_QUEUE, type ApplicationJob, redisConnection } from "@enerthya/core/queue";
-import {
-  connectRuntime,
-  listApplicationContainers,
-  removeApplicationVolumes,
-  stopAndRemove,
-} from "@enerthya/core/runtime";
 import { getDb, removeApplication, selectApplication, withApplicationLock } from "@enerthya/db";
 import { Worker } from "bullmq";
 import { logger } from "./log";
 import { publishAllRoutes } from "./proxy-server";
+import { removeApplicationEverywhere } from "./server-runtime";
 
 /**
- * Stops every container of an application, then deletes its row, then
- * republishes the proxy.
+ * Stops every container of an application on every host it ran on, then
+ * deletes its row, then republishes the proxy.
  *
  * The row is the only handle the worker has on the containers, so it is
  * deleted last. A missing row means an earlier run already finished the
@@ -35,24 +30,15 @@ export async function runApplicationRemoval(
     async () => {
       const application = await selectApplication(db, organizationId, applicationId);
       if (application) {
-        const runtime = await connectRuntime();
-        if (!runtime) {
-          // The containers may still be running; keep the row so a retry can
-          // find them, the same contract as a managed database removal.
-          throw new Error("No container runtime answered.");
-        }
-        const containers = await listApplicationContainers(runtime.client, applicationId);
-        for (const container of containers) {
-          await stopAndRemove(runtime.client, container.id);
-        }
-        if (deleteData) {
-          const inUse = await removeApplicationVolumes(runtime.client, applicationId);
-          if (inUse.length > 0) {
-            logger.warn(
-              { applicationId, volumes: inUse },
-              "volumes kept: another container uses them",
-            );
-          }
+        // A host that does not answer may still run the containers; it throws,
+        // and the row stays so a retry can find them, the same contract as a
+        // managed database removal.
+        const inUse = await removeApplicationEverywhere(applicationId, { deleteData });
+        if (inUse.length > 0) {
+          logger.warn(
+            { applicationId, volumes: inUse },
+            "volumes kept: another container uses them",
+          );
         }
         await removeApplication(db, organizationId, applicationId);
       }
@@ -67,7 +53,7 @@ export async function runApplicationRemoval(
 }
 
 export function startApplicationWorker(redisUrl: string): Worker {
-  return new Worker(
+  const worker = new Worker(
     APPLICATION_QUEUE,
     async (job) => {
       const data = job.data as ApplicationJob;
@@ -80,4 +66,12 @@ export function startApplicationWorker(redisUrl: string): Worker {
       concurrency: 1,
     },
   );
+  // The row stays, so the removal can be asked for again; this says why.
+  worker.on("failed", (job, error) =>
+    logger.error(
+      { applicationId: job?.data?.applicationId, err: error.message },
+      "application removal failed",
+    ),
+  );
+  return worker;
 }

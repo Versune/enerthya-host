@@ -7,10 +7,23 @@ const list = vi.fn();
 const stop = vi.fn();
 const publish = vi.fn();
 const removeVolumes = vi.fn();
+const servers = vi.fn();
 const events: string[] = [];
+
+const remote = {
+  id: "srv_1",
+  host: "10.0.4.12",
+  port: 22,
+  username: "root",
+  runtime: "docker",
+  socketPath: "/var/run/docker.sock",
+  hostKeyFingerprint: "SHA256:pinned",
+  privateKeyEncrypted: null,
+};
 
 vi.mock("@enerthya/db", () => ({
   getDb: () => ({}),
+  selectApplicationServers: async (_db: unknown, id: string) => servers(id),
   selectApplication: (...args: unknown[]) => select(...args),
   removeApplication: (...args: unknown[]) => remove(...args),
   withApplicationLock: async (_db: unknown, _id: string, run: () => Promise<unknown>) => ({
@@ -19,8 +32,12 @@ vi.mock("@enerthya/db", () => ({
   }),
 }));
 
+vi.mock("@enerthya/core/transport", () => ({
+  connectServerRuntime: (target: unknown) => connect(target),
+}));
+
 vi.mock("@enerthya/core/runtime", () => ({
-  connectRuntime: () => connect(),
+  missingRuntimeMessage: () => "No container runtime answered.",
   listApplicationContainers: (...args: unknown[]) => list(...args),
   removeApplicationVolumes: (_client: unknown, id: string) => {
     events.push("volumes");
@@ -44,6 +61,7 @@ const { runApplicationRemoval } = await import("../src/application-worker");
 describe("runApplicationRemoval", () => {
   beforeEach(() => {
     events.length = 0;
+    servers.mockReset().mockResolvedValue([null]);
     select.mockReset();
     remove.mockReset();
     connect.mockReset();
@@ -93,6 +111,30 @@ describe("runApplicationRemoval", () => {
     expect(connect).not.toHaveBeenCalled();
     expect(remove).not.toHaveBeenCalled();
     expect(events).toEqual(["publish"]);
+  });
+
+  it("stops the containers on the other server too, and destroys the data there", async () => {
+    select.mockResolvedValue({ id: "app_1" });
+    servers.mockResolvedValue([null, remote]);
+    connect.mockImplementation(async (target) => ({ client: target ? "remote" : "local" }));
+    list.mockImplementation(async (client) => (client === "remote" ? [{ id: "far" }] : []));
+    await runApplicationRemoval("app_1", "org_1", { deleteData: true });
+    expect(connect).toHaveBeenLastCalledWith(
+      expect.objectContaining({ host: "10.0.4.12", expectedHostKey: "SHA256:pinned" }),
+    );
+    expect(stop).toHaveBeenCalledExactlyOnceWith("remote", "far");
+    expect(events).toEqual(["volumes", "stop", "volumes", "delete", "publish"]);
+  });
+
+  it("keeps the row while the other server does not answer", async () => {
+    select.mockResolvedValue({ id: "app_1" });
+    servers.mockResolvedValue([null, remote]);
+    connect.mockImplementation(async (target) => {
+      if (target) throw new Error("Could not reach 10.0.4.12 over SSH: timed out");
+      return { client: {} };
+    });
+    await expect(runApplicationRemoval("app_1", "org_1")).rejects.toThrow(/Could not reach/);
+    expect(remove).not.toHaveBeenCalled();
   });
 
   it("keeps the row when no runtime answers, so a retry can find the containers", async () => {

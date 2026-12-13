@@ -13,6 +13,17 @@ const removeFile = vi.fn();
 const publish = vi.fn();
 const events: string[] = [];
 
+const remote = {
+  id: "srv_1",
+  host: "10.0.4.12",
+  port: 22,
+  username: "root",
+  runtime: "docker",
+  socketPath: "/var/run/docker.sock",
+  hostKeyFingerprint: "SHA256:pinned",
+  privateKeyEncrypted: null,
+};
+
 vi.mock("@enerthya/db", () => ({
   getDb: () => ({}),
   organizationExists: (...args: unknown[]) => exists(...args),
@@ -24,8 +35,13 @@ vi.mock("@enerthya/db", () => ({
   listPendingOrganizationTeardowns: async () => [],
 }));
 
+vi.mock("@enerthya/core/transport", () => ({
+  connectServerRuntime: (target: unknown) => connect(target),
+}));
+
 vi.mock("@enerthya/core/runtime", () => ({
-  connectRuntime: () => connect(),
+  missingRuntimeMessage: () => "No container runtime answered.",
+  connectRuntime: () => connect(null),
   listApplicationContainers: (...args: unknown[]) => listApps(...args),
   stopAndRemove: (...args: unknown[]) => {
     events.push("stop");
@@ -91,6 +107,32 @@ describe("runOrganizationTeardown", () => {
     });
     await runOrganizationTeardown("org_1");
     expect(events).toEqual(["stop", "stop", "volume", "rm", "s3", "delete-manifest", "publish"]);
+  });
+
+  it("reaches the other servers with what the manifest kept, after this machine", async () => {
+    selectManifest.mockResolvedValue({
+      applicationIds: ["app_1"],
+      remoteApplications: [{ applicationId: "app_1", server: remote }],
+      databases: [{ id: "db_1", volumeName: "vol_1" }],
+      backups: [],
+    });
+    connect.mockImplementation(async (target) => {
+      if (target) events.push("remote");
+      return { client: { listContainers } };
+    });
+    await runOrganizationTeardown("org_1");
+    expect(events).toEqual([
+      ...["stop", "stop", "volume"],
+      ...["remote", "stop", "delete-manifest", "publish"],
+    ]);
+
+    connect.mockImplementation(async (target) => {
+      if (target) throw new Error("Could not reach 10.0.4.12 over SSH: timed out");
+      return { client: { listContainers } };
+    });
+    deleteManifest.mockClear();
+    await expect(runOrganizationTeardown("org_1")).rejects.toThrow(/Could not reach/);
+    expect(deleteManifest).not.toHaveBeenCalled();
   });
 
   it("publishes when an earlier attempt already finished", async () => {

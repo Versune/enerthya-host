@@ -36,6 +36,8 @@ export type ProbeResult =
       socketPath: string | null;
       /** Why the daemon check failed; null when it passed. */
       error: string | null;
+      /** Why the health check could not reach an application; null when it can. */
+      forwardingError: string | null;
       fingerprint: string;
     }
   | { ok: false; error: string };
@@ -220,6 +222,28 @@ export function parseProbeOutput(text: string): ProbeSummary {
   };
 }
 
+/**
+ * Whether SSH lets the panel reach a port on the host's loopback, where every
+ * application publishes. Null when it does. A port nobody listens on is not a
+ * refusal: the server tried it.
+ */
+export function probeForwarding(client: Client, port: number): Promise<string | null> {
+  return new Promise((resolve) => {
+    client.forwardOut("127.0.0.1", 0, "127.0.0.1", port, (error, stream) => {
+      stream?.end();
+      const reason = (error as (Error & { reason?: unknown }) | undefined)?.reason;
+      resolve(
+        reason === ADMINISTRATIVELY_PROHIBITED
+          ? "The SSH server does not let the panel reach the applications it starts. Set AllowTcpForwarding yes in /etc/ssh/sshd_config on that host and restart sshd."
+          : null,
+      );
+    });
+  });
+}
+
+/** RFC 4254, section 5.1: the server's configuration refused the channel. */
+const ADMINISTRATIVELY_PROHIBITED = 1;
+
 export function probeServer(target: SshTarget, timeoutMs = 10_000): Promise<ProbeResult> {
   return new Promise((resolve) => {
     const client = new Client();
@@ -273,7 +297,9 @@ export function probeServer(target: SshTarget, timeoutMs = 10_000): Promise<Prob
           // stderr here is the remote shell talking, not the runtimes: each
           // command above folds its own stderr into the line protocol.
           if (!summary.daemon && stderr.trim()) summary.error = trimError(stderr);
-          finish({ ok: true, ...summary, fingerprint });
+          void probeForwarding(client, target.port).then((forwardingError) =>
+            finish({ ok: true, ...summary, forwardingError, fingerprint }),
+          );
         });
       });
     });

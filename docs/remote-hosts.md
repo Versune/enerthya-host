@@ -1,7 +1,7 @@
 # Remote hosts — plan
 
-Status: milestones 1 (probe, record, show) and 2 (one container on a remote host, no proxy) landed;
-milestones 3–5 not started. This is the last item
+Status: milestones 1 (probe, record, show) and 2 (one container on a remote host, no proxy) landed,
+with its output, metrics, terminal and removal; milestones 3–5 not started. This is the last item
 under `Later` in [ROADMAP.md](../ROADMAP.md). Written after
 reading `packages/core/src/ssh.ts`, `runtime.ts`, `proxy.ts` and `mounts.ts`, the Servers page and its
 API routes, `apps/worker/src/deploy.ts`, `database-worker.ts`, `log-server.ts`, `stats-server.ts`,
@@ -79,8 +79,9 @@ path.
   daemon. It evicts the dead client, reconnects on the next call, and re-verifies the host key — a
   changed key is a refusal, not a retry.
 - Timeouts: `readyTimeout` and `keepaliveInterval`/`keepaliveCountMax` on the SSH client, and a
-  request `timeout` on the dockerode client, so a black-holed connection fails in seconds instead of
-  holding a BullMQ slot forever.
+  `timeout` on the first ping, so a black-holed connection fails in under a minute instead of holding
+  a BullMQ slot forever. The other requests have none: docker-modem applies it to silence, and it used
+  to abort every build that took longer than 30 seconds.
 
 ## Scope: the supported subset
 
@@ -90,6 +91,7 @@ naming the reason, not attempted halfway.
 | Supported | Notes |
 |---|---|
 | Docker on Linux over OpenSSH, key auth | the probe records the daemon version and socket; Docker 24 or newer |
+| `AllowTcpForwarding yes` in `sshd_config` | the health check goes through it. It is the OpenSSH default; Alpine and some hardened images turn it off. The probe says so |
 | `web`, `service` and `compose` applications | the same pipeline, labels and health gate as the local host |
 | named volumes | created on that host by the worker; the data stays there |
 | domains | served by a Caddy the worker installs on that host |
@@ -250,10 +252,9 @@ What must be built:
   application must be stopped and its route dropped. `stopPreviousContainers` only sees the daemon it
   is given, so the deploy must group the application's running deployments by `server_id` and stop
   each on its own host.
-- **Teardown across hosts**: `application-worker`, `project-worker`, `organization-worker` and
-  `orphan-sweep` call `connectRuntime()` once and act on one daemon. Each must collect the servers that
-  hold resources for the rows they remove (`selectApplicationServerIds` from `deployment.server_id`)
-  and act on each. For a removal, an unreachable host fails the job and keeps the row, so the only
+- **Teardown across hosts** (done for applications, projects and organizations; the sweep still sees
+  this machine only): collect the servers that hold resources for the rows being removed
+  (`selectApplicationServers`) and act on each. For a removal, an unreachable host fails the job and keeps the row, so the only
   handle on those containers is not lost. For the sweep, a down host is skipped.
 - **The sweep**: `sweepOrphanResources` loops over `ready` servers, takes `orphan-sweep:<serverId>`
   instead of one global lock, and keeps the same grace window.

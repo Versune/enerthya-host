@@ -9,10 +9,23 @@ const removeVolume = vi.fn();
 const deleteObject = vi.fn();
 const removeFile = vi.fn();
 const publish = vi.fn();
+const servers = vi.fn();
 const events: string[] = [];
+
+const remote = {
+  id: "srv_1",
+  host: "10.0.4.12",
+  port: 22,
+  username: "root",
+  runtime: "docker",
+  socketPath: "/var/run/docker.sock",
+  hostKeyFingerprint: "SHA256:pinned",
+  privateKeyEncrypted: null,
+};
 
 vi.mock("@enerthya/db", () => ({
   getDb: () => ({}),
+  selectApplicationServers: async (_db: unknown, id: string) => servers(id),
   selectProjectTeardown: (...args: unknown[]) => selectTeardown(...args),
   removeProject: (...args: unknown[]) => {
     events.push("delete");
@@ -24,8 +37,13 @@ vi.mock("@enerthya/db", () => ({
   }),
 }));
 
+vi.mock("@enerthya/core/transport", () => ({
+  connectServerRuntime: (target: unknown) => connect(target),
+}));
+
 vi.mock("@enerthya/core/runtime", () => ({
-  connectRuntime: () => connect(),
+  missingRuntimeMessage: () => "No container runtime answered.",
+  connectRuntime: () => connect(null),
   listApplicationContainers: (...args: unknown[]) => listApps(...args),
   stopAndRemove: (...args: unknown[]) => {
     events.push("stop");
@@ -64,6 +82,7 @@ const { runProjectTeardown } = await import("../src/project-worker");
 describe("runProjectTeardown", () => {
   beforeEach(() => {
     events.length = 0;
+    servers.mockReset().mockResolvedValue([null]);
     selectTeardown.mockReset();
     removeProject.mockReset();
     connect.mockReset();
@@ -95,6 +114,14 @@ describe("runProjectTeardown", () => {
     expect(events).toEqual(["stop", "volume", "rm", "s3", "delete", "publish"]);
     expect(removeVolume).toHaveBeenCalledWith(expect.anything(), "vol_1");
     expect(deleteObject).toHaveBeenCalledWith({ bucket: "bucket" }, "backups/db_1/b2.dump");
+  });
+
+  it("reaches the other servers its applications ran on", async () => {
+    selectTeardown.mockResolvedValue({ applicationIds: ["app_1"], databases: [], backups: [] });
+    servers.mockResolvedValue([null, remote]);
+    await runProjectTeardown("project_1", "org_1");
+    expect(connect).toHaveBeenLastCalledWith(expect.objectContaining({ host: "10.0.4.12" }));
+    expect(events).toEqual(["stop", "stop", "delete", "publish"]);
   });
 
   it("publishes even when an earlier attempt already removed the rows", async () => {

@@ -1,4 +1,4 @@
-import { connectRuntime, readContainerStats } from "@enerthya/core/runtime";
+import { readContainerStats } from "@enerthya/core/runtime";
 import { readStats } from "@enerthya/core/stats";
 import {
   type ChannelListener,
@@ -7,6 +7,7 @@ import {
   notifyChannel,
   selectDeploymentContainer,
 } from "@enerthya/db";
+import { connectContainerHost } from "./server-runtime";
 
 /**
  * Answers one `container_stats_request` (a deployment id) with one sample on
@@ -24,10 +25,8 @@ export function startStatsServer(databaseUrl: string): ChannelListener {
       const row = await selectDeploymentContainer(db, deploymentId).catch(() => null);
       if (!row?.containerId) return reply({ error: "No container to read." });
 
-      const runtime = await connectRuntime().catch(() => null);
-      if (!runtime) return reply({ error: "No runtime answered." });
-
       try {
+        const runtime = await connectContainerHost(row.containerId);
         const payload = await readContainerStats(runtime.client, row.containerId);
         return reply(readStats(payload));
       } catch (error) {

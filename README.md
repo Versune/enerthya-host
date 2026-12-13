@@ -176,8 +176,9 @@ procedure.
 - Also works: Compose workloads. A `docker-compose.yml` in the repository deploys with one entry
   service taking traffic and the rest on the application network. See
   [Compose workloads](docs/compose-workloads.md) for the supported subset.
-- Deploys run on the install's runtime, or on a remote Docker host over SSH for a single container.
-  A remote application serves no domain yet.
+- Deploys run on the install's runtime, or on a remote Docker host over SSH for a single container,
+  with its output, metrics and terminal. A remote application serves no domain yet. To remove one whose
+  server is gone for good, remove the server first.
   The worker resumes interrupted steps from database checkpoints.
 - Next capabilities are tracked in the roadmap, including domains, metrics and
   databases on remote hosts, and historical metrics.
