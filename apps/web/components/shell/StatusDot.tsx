@@ -25,14 +25,13 @@ export function statusLabel(status: string): string {
  * always spells the state out. Borrowed from a 21st.dev status dot, rebuilt on
  * this system's palette instead of a second one.
  */
-export function StatusDot({ status }: { status: string }) {
+export function StatusDot({ status, label }: { status: string; label?: string }) {
   const key = status.toLowerCase();
-  const label = statusLabel(status);
 
   return (
     <span className="status-dot" data-state={key}>
       <span className="status-dot__dot" aria-hidden="true" />
-      <span className="status-dot__label">{label}</span>
+      <span className="status-dot__label">{label ?? statusLabel(status)}</span>
     </span>
   );
 }

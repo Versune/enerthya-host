@@ -1,4 +1,4 @@
-import { and, desc, eq, inArray, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNull, lt, ne, or, sql } from "drizzle-orm";
 import type { Database } from "./client";
 import { applicationInOrganization } from "./deployments";
 import { applications, deployments, domains, servers } from "./schema";
@@ -8,6 +8,9 @@ export type DomainSummary = {
   hostname: string;
   isPrimary: boolean;
   status: (typeof domains.$inferSelect)["status"];
+  statusDetail: string | null;
+  certificateExpiresAt: Date | null;
+  lastCheckedAt: Date | null;
 };
 
 export async function selectDomains(
@@ -22,6 +25,9 @@ export async function selectDomains(
       hostname: domains.hostname,
       isPrimary: domains.isPrimary,
       status: domains.status,
+      statusDetail: domains.statusDetail,
+      certificateExpiresAt: domains.certificateExpiresAt,
+      lastCheckedAt: domains.lastCheckedAt,
     })
     .from(domains)
     .where(eq(domains.applicationId, applicationId))
@@ -49,6 +55,61 @@ export async function insertDomain(
     hostname: input.hostname,
   });
   return true;
+}
+
+export type DomainToCheck = {
+  id: string;
+  hostname: string;
+  status: DomainSummary["status"];
+};
+
+/**
+ * The domains whose check is due: every half minute until one works, so the
+ * operator sees a DNS change arrive, and every ten minutes afterwards. The
+ * longest unchecked come first.
+ */
+export async function selectDomainsToCheck(
+  db: Database,
+  now: Date = new Date(),
+  limit = 50,
+): Promise<DomainToCheck[]> {
+  const before = (ms: number) => new Date(now.getTime() - ms);
+  return db
+    .select({ id: domains.id, hostname: domains.hostname, status: domains.status })
+    .from(domains)
+    .where(
+      or(
+        isNull(domains.lastCheckedAt),
+        and(ne(domains.status, "active"), lt(domains.lastCheckedAt, before(30_000))),
+        lt(domains.lastCheckedAt, before(10 * 60_000)),
+      ),
+    )
+    .orderBy(sql`${asc(domains.lastCheckedAt)} nulls first`)
+    .limit(limit);
+}
+
+export async function updateDomainCheck(
+  db: Database,
+  id: string,
+  result: {
+    status: DomainSummary["status"];
+    detail: string | null;
+    issuedAt: Date | null;
+    expiresAt: Date | null;
+  },
+): Promise<void> {
+  const now = new Date();
+  await db
+    .update(domains)
+    .set({
+      status: result.status,
+      statusDetail: result.detail,
+      sslIssuedAt: result.issuedAt,
+      certificateExpiresAt: result.expiresAt,
+      lastCheckedAt: now,
+      updatedAt: now,
+    })
+    .where(eq(domains.id, id));
 }
 
 export async function deleteDomain(

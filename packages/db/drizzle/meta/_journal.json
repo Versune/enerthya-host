@@ -141,6 +141,13 @@
       "when": 1797138156536,
       "tag": "0019_old_beast",
       "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1797141975129,
+      "tag": "0020_nervous_kid_colt",
+      "breakpoints": true
     }
   ]
 }

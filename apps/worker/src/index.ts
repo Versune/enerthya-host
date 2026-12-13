@@ -32,6 +32,7 @@ import { startBackupScheduler } from "./backup-scheduler";
 import { startDatabaseWorker } from "./database-worker";
 import { recoverPreviousVersion, runDeployment } from "./deploy";
 import { expireQueuedDeployments, failDeploymentJob } from "./deploy-recovery";
+import { startDomainChecker } from "./domain-checker";
 import { startEmailServer } from "./email-server";
 import { startEnvironmentNetworks } from "./environment-network";
 import { startExampleServer } from "./example-server";
@@ -215,6 +216,7 @@ if (redisUrl) {
     startTerminalServer(databaseUrl);
     startProxyServer(databaseUrl);
     startPortSync();
+    startDomainChecker();
     logger.info("terminal server listening on terminal_start");
   } else
     logger.warn("DATABASE_URL is not set; logs, metrics and backup scheduling are unavailable");

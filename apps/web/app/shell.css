@@ -621,6 +621,14 @@
   font-size: var(--text-xs);
 }
 
+.domain__detail {
+  max-width: 62ch;
+  color: var(--ink-80);
+  font-size: 0.8125rem;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
 /* ---- quiet button --------------------------------------------------------- */
 
 .btn--quiet {
@@ -944,7 +952,8 @@
 .status-dot[data-state="running"] .status-dot__dot,
 .status-dot[data-state="ready"] .status-dot__dot,
 .status-dot[data-state="success"] .status-dot__dot,
-.status-dot[data-state="healthy"] .status-dot__dot {
+.status-dot[data-state="healthy"] .status-dot__dot,
+.status-dot[data-state="active"] .status-dot__dot {
   background: var(--ok);
 }
 

@@ -142,6 +142,14 @@ test("the compose example reaches healthy services and answers on its entry port
     expect(added.status()).toBe(201);
     await expect.poll(() => visit("https"), { timeout: 60_000 }).toBe("200");
     expect(visit("http")).toBe(`308 https://${domain}/`);
+    // Its certificate is not one a browser trusts, so the check must not call it
+    // active, and has to say why.
+    const checked = () =>
+      db.query.domains.findFirst({ where: (table, { eq }) => eq(table.hostname, domain) });
+    await expect
+      .poll(async () => (await checked())?.statusDetail, { timeout: 60_000 })
+      .toBeTruthy();
+    expect((await checked())?.status).not.toBe("active");
 
     // The runtime gives a container another host port each time it starts. The
     // worker has to notice, or the route keeps pointing at the old one.

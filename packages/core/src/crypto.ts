@@ -1,4 +1,4 @@
-import { createCipheriv, createDecipheriv, randomBytes } from "node:crypto";
+import { createCipheriv, createDecipheriv, createHmac, hkdfSync, randomBytes } from "node:crypto";
 
 /**
  * AES-256-GCM for every secret at rest: SSH keys, env vars, database
@@ -38,6 +38,16 @@ function key(): Buffer {
  */
 export function validateEncryptionKey(): void {
   decodeKey(process.env.ENCRYPTION_KEY);
+}
+
+/**
+ * A value only this install can compute, the same every time, for a purpose.
+ * The purpose gets a key of its own, so a token reveals nothing about the key
+ * that encrypts the secrets, nor about tokens made for anything else.
+ */
+export function installToken(purpose: string, value: string): string {
+  const derived = Buffer.from(hkdfSync("sha256", key(), "", `enerthya:${purpose}`, 32));
+  return createHmac("sha256", derived).update(value).digest("hex").slice(0, 32);
 }
 
 export function encryptSecret(plaintext: string): string {

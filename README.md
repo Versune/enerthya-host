@@ -145,9 +145,10 @@ procedure.
 - Also works: guided first deploy on the Overview, with worker readiness, deployment progress
   and an authenticated preview. The installer starts the worker through the opt-in
   `--with-runtime` profile because it mounts the host's container socket.
-- Also works: domains with a generated Caddy config, the certificate issued and renewed by the
-  proxy (the hop is proven on the host topology, not yet against a live DNS record), and
-  environment variables encrypted at rest with a build-time/runtime split.
+- Also works: domains with a generated Caddy config, the certificate issued by the proxy (proven with
+  a live DNS record and Let's Encrypt) and `http` redirected to `https`. The worker checks from the
+  server whether each domain works, and the panel says what to fix when one does not. Environment
+  variables are encrypted at rest with a build-time/runtime split.
 - Also works: real-time deploy logs and a web terminal carried over Postgres channels, the shell
   running as a TTY exec in the worker so the panel never holds the runtime socket.
 - Also works: managed Postgres databases created in one step and reachable by name from the

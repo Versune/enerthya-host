@@ -115,8 +115,8 @@ showing a disabled control.
 8. ~~Deploy pipeline~~ (done: clone → build the Dockerfile → health check → swap → rollback;
    Compose stacks deploy within the subset in `docs/compose-workloads.md`; Nixpacks builds are
    refused with an explicit message, not implemented)
-9. ~~Domains and automatic SSL through the generated proxy~~ (done with Caddy; the proxy hop is
-   only proven on the host topology, not yet against a real DNS record)
+9. ~~Domains and automatic SSL through the generated proxy~~ (done with Caddy; proven against a live
+   DNS record and Let's Encrypt; the worker checks each domain and records why one does not work)
 10. ~~Env vars, encrypted, build-time vs runtime~~ (done)
 11. ~~Real-time logs (SSE/WebSocket) and the web terminal~~ (done: deploy log and container
     output over SSE; the shell runs as a TTY exec in the worker, carried over Postgres channels)
