@@ -141,6 +141,9 @@ export const applications = pgTable(
     volumes: jsonb("volumes").$type<{ source: string; target: string }[]>(),
     /** Folders in the container kept in a named volume across deployments. */
     dataPaths: jsonb("data_paths").$type<string[]>(),
+    /** What each container of the application may use; see core/resources. */
+    memoryMb: integer("memory_mb").notNull().default(512),
+    cpuMillis: integer("cpu_millis").notNull().default(1000),
     webhookSecret: text("webhook_secret"),
     webhookSecretEncrypted: text("webhook_secret_encrypted"),
     deployKeyEncrypted: text("deploy_key_encrypted"),

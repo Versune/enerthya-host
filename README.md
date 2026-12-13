@@ -165,6 +165,9 @@ procedure.
 - Also works: a service-template catalog — NGINX, Uptime Kuma, Grafana and n8n — where creating a
   template stores an image application, encrypts the variables it needs and queues the first
   deployment.
+- Also works: memory and CPU limits per application, 512 MB and one CPU unless you change them. A
+  deployment that asks for more than the server has is refused before anything stops, and one that
+  fails because the memory ran out says so.
 - Also works: data folders. A folder of an application is kept in a Docker volume across deployments;
   Uptime Kuma, Grafana and n8n from the catalog use one. Removing the application keeps the volume
   unless you ask for the data to go. The panel does not back these volumes up.

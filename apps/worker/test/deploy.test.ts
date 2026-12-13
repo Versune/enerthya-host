@@ -12,6 +12,8 @@ const target = {
   sourceType: "image" as const,
   kind: "web" as const,
   volumes: null,
+  memoryMb: 512,
+  cpuMillis: 1000,
   gitUrl: null,
   gitBranch: "main",
   dockerImage: "nginx:1.28-alpine",
@@ -45,6 +47,8 @@ vi.mock("@enerthya/core/transport", () => ({
 }));
 
 vi.mock("@enerthya/core/runtime", () => ({
+  readServerCapacity: async () => ({ memoryBytes: 8 * 1024 ** 3, cpus: 4 }),
+  ranOutOfMemory: async () => false,
   containerName: (slug: string, id: string) => `enerthya-${slug}-${id}`,
   createAndStart: async () => {
     calls.push("create");

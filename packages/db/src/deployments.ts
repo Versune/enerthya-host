@@ -73,6 +73,8 @@ export type DeploymentTarget = {
   kind: (typeof applications.$inferSelect)["kind"];
   volumes: (typeof applications.$inferSelect)["volumes"];
   dataPaths: (typeof applications.$inferSelect)["dataPaths"];
+  memoryMb: number;
+  cpuMillis: number;
   gitUrl: string | null;
   gitBranch: string;
   dockerImage: string | null;
@@ -226,6 +228,8 @@ export async function selectDeploymentTarget(
       kind: applications.kind,
       volumes: applications.volumes,
       dataPaths: applications.dataPaths,
+      memoryMb: applications.memoryMb,
+      cpuMillis: applications.cpuMillis,
       gitUrl: applications.gitUrl,
       gitBranch: applications.gitBranch,
       dockerImage: applications.dockerImage,

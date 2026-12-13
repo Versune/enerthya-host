@@ -1,3 +1,4 @@
+import { describeLimits } from "@enerthya/core/resources";
 import { roleAtLeast } from "@enerthya/core/roles";
 import { ArrowLeft, Boxes, Globe, KeyRound } from "lucide-react";
 import type { Metadata } from "next";
@@ -76,6 +77,8 @@ export default async function ApplicationPage({ params }: { params: Promise<{ id
           : ` · ${application.buildType}${
               application.kind === "web" ? ` · :${application.port}` : " · background service"
             }`}
+        {` · ${describeLimits(application)}`}
+        {application.kind === "compose" ? " per service" : ""}
         {isRemote ? ` · on ${application.serverName}` : ""}
       </PageHeader>
 
