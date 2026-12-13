@@ -21,7 +21,7 @@ export function statusLabel(status: string): string {
 
 /**
  * A state indicator that is legible without colour: the dot encodes waiting
- * (hollow), working (filled, muted) and finished (filled, ink), and the label
+ * (hollow), working (accent), serving (green) and failed (red), and the label
  * always spells the state out. Borrowed from a 21st.dev status dot, rebuilt on
  * this system's palette instead of a second one.
  */
@@ -31,6 +31,7 @@ export function StatusDot({ status }: { status: string }) {
 
   return (
     <span className="status-dot" data-state={key}>
+      <span className="status-dot__dot" aria-hidden="true" />
       <span className="status-dot__label">{label}</span>
     </span>
   );

@@ -71,8 +71,8 @@
   align-items: center;
   justify-content: space-between;
   gap: var(--s-1) var(--s-3);
-  min-height: 0;
-  padding-bottom: var(--s-3);
+  min-height: 2.5rem;
+  margin-bottom: var(--s-3);
 }
 
 .overview__section-head h2 {
@@ -121,10 +121,8 @@
   transition: background-color var(--d-1) var(--ease);
 }
 
-.overview__record + .overview__record {
+.overview__records li + li {
   border-top: 1px solid var(--rule);
-  border-top-left-radius: 0;
-  border-top-right-radius: 0;
 }
 
 .overview__record:hover {
@@ -156,11 +154,6 @@
 .overview__record-state > svg {
   flex: none;
   color: var(--ink-45);
-}
-
-.overview__record-state [data-state="failed"] {
-  color: var(--danger);
-  font-weight: 600;
 }
 
 .overview__host .stats-grid {

@@ -20,6 +20,9 @@
    source detection stops at the app root, so it is named explicitly. */
 @source "../../../packages/ui/src";
 
+/* The scheme is the attribute the toggle writes, not the system preference. */
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
 @font-face {
   font-family: "Archivo";
   src: url("/fonts/archivo-latin-var.woff2") format("woff2");
@@ -74,6 +77,8 @@
   --accent-soft: #efedfe;
   --accent-soft-strong: #e4e0fd;
   --accent-ring: rgb(108 92 231 / 20%);
+  /* Text on the accent fill. */
+  --on-accent: #ffffff;
 
   --ok: #12a179;
   --ok-soft: #e6f7f1;
@@ -169,8 +174,7 @@
   /* ---- primitive aliases ------------------------------------------------
      The names shadcn/ui's components read. Every one of them points at a
      token above, so a primitive can never introduce a colour the design
-     system does not have. There is no dark scheme: the panel is paper and
-     ink, and a dark variant would be a second visual world nobody asked for.
+     system does not have. The dark scheme re-points the tokens, not these.
      ---------------------------------------------------------------------- */
   --background: var(--canvas);
   --foreground: var(--ink);
@@ -179,7 +183,7 @@
   --popover: var(--paper);
   --popover-foreground: var(--ink);
   --primary: var(--accent);
-  --primary-foreground: #ffffff;
+  --primary-foreground: var(--on-accent);
   --secondary: var(--paper-3);
   --secondary-foreground: var(--ink);
   --muted: var(--paper-2);
@@ -193,14 +197,14 @@
   --ring: var(--accent);
   --radius: var(--r-1);
 
-  /* Verified text: --ok clears 4.5:1 on paper and is the light-mode step. */
-  --verified-text: var(--ok);
+  /* --ok fills a dot; as text it is 3.3:1 on paper. This step clears 4.5:1 on
+     paper and on --ok-soft. */
+  --verified-text: var(--mint-700);
 }
 
 /* ---- dark scheme ---------------------------------------------------------
-   Dark is the default: the panel is opened on a server at night more often
-   than not. The world does not change, only which end of the paper-and-ink
-   pair is the surface. Paper becomes the near-black canvas, ink the
+   Light is the default; this block is the stored choice. The world does not
+   change, only which end of the paper-and-ink pair is the surface. Paper becomes the near-black canvas, ink the
    near-white text, and every hairline drops to a rule that is still visible
    without becoming a line. Mint-700 is too dark to read here, so verified
    text uses a lighter step that clears 4.5:1 on the dark canvas.
@@ -224,6 +228,7 @@
   --accent-soft: #221f3c;
   --accent-soft-strong: #2b2750;
   --accent-ring: rgb(139 123 245 / 28%);
+  --on-accent: #0e0f15;
 
   --ok: #37cfa2;
   --ok-soft: #123029;
