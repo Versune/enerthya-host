@@ -1,6 +1,6 @@
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { describeLimits, limitsRefusal, nanoCpus } from "../src/resources";
-import { ranOutOfMemory } from "../src/runtime";
+import { whyContainerStopped } from "../src/runtime";
 
 describe("limits", () => {
   it("reads the way an operator says it", () => {
@@ -21,7 +21,7 @@ describe("limits", () => {
   });
 });
 
-describe("ranOutOfMemory", () => {
+describe("whyContainerStopped", () => {
   const client = (states: object[]) =>
     ({
       getContainer: () => ({
@@ -32,22 +32,55 @@ describe("ranOutOfMemory", () => {
         },
       }),
     }) as never;
-  const running = { State: { Running: true, OOMKilled: false } };
+  const up = { Running: true, Restarting: false, OOMKilled: false, ExitCode: 0 };
+  const down = { Running: false, Restarting: true, OOMKilled: false, ExitCode: 78 };
+
+  beforeEach(() => {
+    // The pauses between looks are not what is being tested.
+    vi.stubGlobal("setTimeout", (run: () => void) => queueMicrotask(run));
+    return () => vi.unstubAllGlobals();
+  });
 
   it("asks again while the container keeps restarting, because the mark is short-lived", async () => {
     expect(
-      await ranOutOfMemory(
+      await whyContainerStopped(
         client([
-          { ...running, RestartCount: 3 },
-          { State: { Running: false, OOMKilled: true }, RestartCount: 3 },
+          { State: up, RestartCount: 3 },
+          { State: { ...down, OOMKilled: true, ExitCode: 137 }, RestartCount: 3 },
         ]),
         "c1",
       ),
-    ).toBe(true);
+    ).toEqual({ outOfMemory: true, exitCode: 137 });
   });
 
-  it("does not blame the memory of a container that runs, or that is gone", async () => {
-    expect(await ranOutOfMemory(client([{ ...running, RestartCount: 0 }]), "c1")).toBe(false);
-    expect(await ranOutOfMemory(client([]), "c1")).toBe(false);
+  it("reports the exit code of one that keeps stopping", async () => {
+    expect(
+      await whyContainerStopped(
+        client([
+          { State: up, RestartCount: 2 },
+          { State: down, RestartCount: 3 },
+        ]),
+        "c1",
+      ),
+    ).toEqual({ outOfMemory: false, exitCode: 78 });
+  });
+
+  it("does not invent an exit code for one that was up at every look", async () => {
+    expect(await whyContainerStopped(client([{ State: up, RestartCount: 4 }]), "c1")).toEqual({
+      outOfMemory: false,
+      exitCode: null,
+    });
+  });
+
+  it("does not blame a job that finished its work", async () => {
+    const finished = { ...down, Restarting: false, ExitCode: 0 };
+    expect(
+      await whyContainerStopped(client([{ State: finished, RestartCount: 0 }]), "c1"),
+    ).toBeNull();
+  });
+
+  it("says nothing about a container that stays up, or that is gone", async () => {
+    expect(await whyContainerStopped(client([{ State: up, RestartCount: 0 }]), "c1")).toBeNull();
+    expect(await whyContainerStopped(client([]), "c1")).toBeNull();
   });
 });

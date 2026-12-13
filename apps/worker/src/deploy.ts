@@ -10,7 +10,9 @@ import { redactCredentials } from "@enerthya/core/redact";
 import { describeLimits, limitsRefusal, nanoCpus } from "@enerthya/core/resources";
 import {
   buildImage,
+  ContainerStoppedError,
   containerName,
+  countRestarts,
   createAndStart,
   ensureNetwork,
   ensureVolume,
@@ -19,12 +21,13 @@ import {
   missingRuntimeMessage,
   pullImage,
   type RuntimeConnection,
-  ranOutOfMemory,
+  readContainerOutput,
   readServerCapacity,
   removeNetwork,
   stopAndRemove,
   waitForContainerHealthy,
   waitForHealthy,
+  whyContainerStopped,
 } from "@enerthya/core/runtime";
 import { bindMountRefusal, rollbackRefusal } from "@enerthya/core/target";
 import {
@@ -512,7 +515,7 @@ async function executeDeployment(
       // running a moment after start, not that it answers a path.
       if (!containerId) throw new Error("The service container is missing.");
       await log("Service started; waiting for it to stay up.");
-      await waitForRunning(runtime.client, containerId, 20_000);
+      await waitForRunning(runtime.client, containerId, 20_000, SERVICE_SETTLE_MS);
       await recordStep(db, deploymentId, "health", "done");
     } else {
       if (compose?.entry.healthcheck) {
@@ -534,7 +537,10 @@ async function executeDeployment(
       // SSH connection the deploy already holds.
       const tunnel = await openHealthcheckTunnel(remote, hostPort, { timeoutMs: 30_000 });
       try {
-        await waitForHealthy(`${tunnel.url}${target.healthcheckPath}`);
+        const id = containerId;
+        await waitForHealthy(`${tunnel.url}${target.healthcheckPath}`, {
+          restarts: id ? () => countRestarts(runtime.client, id) : undefined,
+        });
       } finally {
         await tunnel.close();
       }
@@ -606,15 +612,27 @@ async function executeDeployment(
     // Asked before the container goes. "Did not answer" alone would send the
     // operator to look for a bug that is a limit.
     const started = compose
-      ? [...compose.containers.values()].map((container) => container.id)
+      ? [...compose.containers].map(([service, container]) => ({ service, id: container.id }))
       : containerId
-        ? [containerId]
+        ? [{ service: target.applicationName, id: containerId }]
         : [];
-    for (const id of started) {
-      if (await ranOutOfMemory(runtime.client, id).catch(() => false)) {
-        message += ` The container ran out of memory: its limit is ${target.memoryMb} MB. Raise it in the application's settings.`;
-        break;
-      }
+    for (const { service, id } of started) {
+      const stop = await whyContainerStopped(runtime.client, id).catch(() => null);
+      if (!stop) continue;
+      message += stop.outOfMemory
+        ? ` The container ran out of memory: its limit is ${target.memoryMb} MB. Raise it in the application's settings.`
+        : ` ${service} does not stay up${
+            stop.exitCode === null ? "" : `: it stops with exit code ${stop.exitCode}`
+          }. Its last output is in the deployment log.`;
+      break;
+    }
+    // What the application wrote goes with its container, and it is the first
+    // thing anyone asks for.
+    if (error instanceof ContainerStoppedError) {
+      await logOutput(compose?.failingService ?? target.applicationName, error.output, log);
+    }
+    for (const { service, id } of started) {
+      await logOutput(service, await readContainerOutput(runtime.client, id), log);
     }
     // A dropped SSH connection rejects every in-flight API call, including the
     // cleanup calls on the same client. Reconnect once — the cache evicted the
@@ -681,6 +699,20 @@ async function executeDeployment(
   } finally {
     if (contextDir) await rm(contextDir, { recursive: true, force: true }).catch(() => undefined);
   }
+}
+
+/** Copies a container's last lines into the deployment's own log. */
+async function logOutput(
+  service: string,
+  lines: string[],
+  log: (line: string) => Promise<unknown>,
+): Promise<void> {
+  if (lines.length === 0) {
+    await log(`${service} wrote nothing before it was removed.`);
+    return;
+  }
+  await log(`Last output of ${service}:`);
+  for (const line of lines) await log(`  | ${line}`);
 }
 
 /** A container that was started again publishes another port; store it now. */
@@ -834,19 +866,37 @@ async function removeLeftoverByName(
  * crash. The runtime restarts a container that exits, so the check looks at
  * the current state rather than trusting that start() returning meant success.
  */
+/**
+ * How long a background process has to stay up to count as started. One look
+ * right after the start finds a process that is about to exit still running.
+ */
+const SERVICE_SETTLE_MS = 5_000;
+
+/** Waits until a container has been running, without a restart, for `settleMs`. */
 async function waitForRunning(
   client: RuntimeConnection["client"],
   containerId: string,
   timeoutMs: number,
+  settleMs = 0,
 ): Promise<void> {
   const deadline = Date.now() + timeoutMs;
+  let since: number | null = null;
+  let restarts = 0;
   let last = "unknown";
   while (Date.now() < deadline) {
     const info = await client
       .getContainer(containerId)
       .inspect()
       .catch(() => null);
-    if (info?.State?.Running && !info.State.Restarting) return;
+    if (info?.State?.Running && !info.State.Restarting) {
+      if (since === null || info.RestartCount !== restarts) {
+        since = Date.now();
+        restarts = info.RestartCount;
+      }
+      if (Date.now() - since >= settleMs) return;
+    } else {
+      since = null;
+    }
     last = info?.State?.Status ?? "unknown";
     await new Promise((resolve) => setTimeout(resolve, 500));
   }

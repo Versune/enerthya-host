@@ -209,6 +209,47 @@ export async function imageExists(client: Docker, reference: string): Promise<bo
   }
 }
 
+/** A container that did not stay up, with what it had written by then. */
+export class ContainerStoppedError extends Error {
+  constructor(
+    message: string,
+    readonly output: string[],
+  ) {
+    super(message);
+  }
+}
+
+const OUTPUT_LINES = 40;
+const OUTPUT_LINE_CHARS = 500;
+
+/**
+ * The last lines a container wrote. Best effort: it explains a failure, so it
+ * must never replace one with an error of its own.
+ */
+export async function readContainerOutput(client: Docker, containerId: string): Promise<string[]> {
+  try {
+    const raw = await client
+      .getContainer(containerId)
+      .logs({ stdout: true, stderr: true, tail: OUTPUT_LINES });
+    const chunks: Buffer[] = [];
+    // Without a TTY each frame starts with eight bytes: the stream, three
+    // zeros and the length of what follows.
+    for (let at = 0; at + 8 <= raw.length; ) {
+      const size = raw.readUInt32BE(at + 4);
+      chunks.push(raw.subarray(at + 8, at + 8 + size));
+      at += 8 + size;
+    }
+    return Buffer.concat(chunks)
+      .toString("utf8")
+      .split("\n")
+      .map((line) => boundLogLine(line.trimEnd(), OUTPUT_LINE_CHARS))
+      .filter((line) => line.length > 0)
+      .slice(-OUTPUT_LINES);
+  } catch {
+    return [];
+  }
+}
+
 export async function createAndStart(
   client: Docker,
   spec: CreateContainerSpec,
@@ -268,8 +309,16 @@ export async function createAndStart(
   const binding = info.NetworkSettings.Ports?.[portKey]?.[0];
   const hostPort = binding?.HostPort ? Number(binding.HostPort) : Number.NaN;
   if (!Number.isInteger(hostPort)) {
-    throw new Error(
-      `The runtime started ${spec.name} but did not publish port ${spec.containerPort}`,
+    const output = await readContainerOutput(client, container.id);
+    // The caller never learns this id, and the restart policy would keep
+    // starting a container nobody knows about.
+    await container.remove({ force: true }).catch(() => undefined);
+    throw new ContainerStoppedError(
+      // The restart policy may already have started it again.
+      info.State.Running && !info.State.Restarting && info.RestartCount === 0
+        ? `The runtime started ${spec.name} but did not publish port ${spec.containerPort}.`
+        : `The application stops right after it starts, with exit code ${info.State.ExitCode}. Its last output is in the deployment log.`,
+      output,
     );
   }
   return { id: container.id, hostPort };
@@ -283,24 +332,40 @@ export async function readServerCapacity(
   return { memoryBytes: info.MemTotal ?? 0, cpus: info.NCPU ?? 0 };
 }
 
+/** The exit code is null when the container was up each time it was looked at. */
+export type ContainerStop = { outOfMemory: boolean; exitCode: number | null };
+
 /**
- * Whether the system stopped this container for using too much memory. The
- * runtime forgets it each time it starts the container again, and a restart
- * policy does that within seconds, so a container that restarts is asked more
- * than once.
+ * Why a container is not staying up, or null when it is. The runtime forgets
+ * that the system stopped one for its memory each time it starts it again, and
+ * the restart policy does that within seconds, so a container that restarts is
+ * asked more than once.
  */
-export async function ranOutOfMemory(client: Docker, containerId: string): Promise<boolean> {
+export async function whyContainerStopped(
+  client: Docker,
+  containerId: string,
+): Promise<ContainerStop | null> {
+  let stop: ContainerStop | null = null;
   for (let attempt = 0; attempt < 5; attempt += 1) {
     const info = await client
       .getContainer(containerId)
       .inspect()
       .catch(() => null);
-    if (!info) return false;
-    if (info.State.OOMKilled) return true;
-    if (info.State.Running && info.RestartCount === 0) return false;
+    if (!info) return stop;
+    const { State, RestartCount } = info;
+    if (State.OOMKilled) return { outOfMemory: true, exitCode: State.ExitCode };
+    if (State.Running && !State.Restarting) {
+      if (RestartCount === 0) return null;
+      // Up for a moment: it has no exit code now, the next look may have one.
+      stop ??= { outOfMemory: false, exitCode: null };
+    } else {
+      // A job that did its work and ended is not a container that failed.
+      if (!State.Restarting && RestartCount === 0 && State.ExitCode === 0) return null;
+      stop = { outOfMemory: false, exitCode: State.ExitCode };
+    }
     await new Promise((resolve) => setTimeout(resolve, 1_000));
   }
-  return false;
+  return stop;
 }
 
 export async function readContainerStats(
@@ -348,10 +413,33 @@ export function isHealthy(status: number): boolean {
   return status >= 200 && status < 300;
 }
 
-/** Polls a URL until it answers 2xx or the deadline passes. */
+/**
+ * Restarts after which waiting longer is pointless. The runtime doubles the
+ * pause before each one, so this is about half a minute: enough for an
+ * application that exits until its database is ready.
+ */
+const HOPELESS_RESTARTS = 8;
+
+/** How often the runtime had to start this container again; 0 when unknown. */
+export async function countRestarts(client: Docker, containerId: string): Promise<number> {
+  const info = await client
+    .getContainer(containerId)
+    .inspect()
+    .catch(() => null);
+  return info?.RestartCount ?? 0;
+}
+
+/**
+ * Polls a URL until it answers 2xx or the deadline passes. Given `restarts`, it
+ * also stops once the application behind the URL has restarted too many times.
+ */
 export async function waitForHealthy(
   url: string,
-  { timeoutMs = 60_000, intervalMs = 2_000 }: { timeoutMs?: number; intervalMs?: number } = {},
+  {
+    timeoutMs = 60_000,
+    intervalMs = 2_000,
+    restarts,
+  }: { timeoutMs?: number; intervalMs?: number; restarts?: () => Promise<number> } = {},
 ): Promise<void> {
   const deadline = Date.now() + timeoutMs;
   let last = "no response";
@@ -368,6 +456,12 @@ export async function waitForHealthy(
       last = `HTTP ${response.status}`;
     } catch (error) {
       last = error instanceof Error ? error.message : "unreachable";
+    }
+    const count = (await restarts?.()) ?? 0;
+    if (count >= HOPELESS_RESTARTS) {
+      throw new Error(
+        `The health check was given up: the application restarted ${count} times without answering.`,
+      );
     }
     await new Promise((resolve) => setTimeout(resolve, intervalMs));
   }

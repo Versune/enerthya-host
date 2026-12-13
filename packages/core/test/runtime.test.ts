@@ -111,6 +111,18 @@ describe("waitForHealthy", () => {
     );
   });
 
+  it("stops waiting for an application that only restarts", async () => {
+    let restarts = 0;
+    await expect(
+      // Nothing listens here, which is what a crashed application looks like.
+      waitForHealthy("http://127.0.0.1:9/", {
+        timeoutMs: 10_000,
+        intervalMs: 5,
+        restarts: async () => ++restarts,
+      }),
+    ).rejects.toThrow("the application restarted 8 times without answering");
+  });
+
   it("names the timeout it was given", async () => {
     await withServer(
       (_request, response) => {
