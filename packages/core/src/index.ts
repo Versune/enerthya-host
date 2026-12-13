@@ -38,9 +38,11 @@ export { redactCredentials } from "./redact";
 export { type Role, roleAtLeast } from "./roles";
 export {
   buildImage,
+  ContainerStoppedError,
   connectRuntime,
   connectToNetwork,
   containerName,
+  countRestarts,
   createAndStart,
   createNetwork,
   describeRuntime,
@@ -57,7 +59,7 @@ export {
   pullImage,
   type RuntimeConnection,
   type RuntimeKind,
-  ranOutOfMemory,
+  readContainerOutput,
   readContainerStats,
   readServerCapacity,
   removeApplicationVolumes,
@@ -68,6 +70,7 @@ export {
   type TerminalSession,
   waitForContainerHealthy,
   waitForHealthy,
+  whyContainerStopped,
 } from "./runtime";
 export {
   deleteObject,

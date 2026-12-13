@@ -27,6 +27,10 @@ const state = vi.hoisted(() => ({
   >,
   /** Volumes already on the host → the application that created each one. */
   volumes: {} as Record<string, string>,
+  /** What every container of this run wrote. */
+  output: [] as string[],
+  /** Lines of the deployment's log. */
+  log: [] as string[],
   /** Whether the system stopped a container of this run for its memory. */
   outOfMemory: false,
   /** Whether a previous version was stopped for this deployment. */
@@ -103,8 +107,12 @@ vi.mock("@enerthya/core/transport", () => ({
 }));
 
 vi.mock("@enerthya/core/runtime", () => ({
+  ContainerStoppedError: class extends Error {},
+  readContainerOutput: async () => state.output,
   readServerCapacity: async () => ({ memoryBytes: 8 * 1024 ** 3, cpus: 4 }),
-  ranOutOfMemory: async () => state.outOfMemory,
+  countRestarts: async () => 0,
+  whyContainerStopped: async () =>
+    state.outOfMemory ? { outOfMemory: true, exitCode: 137 } : null,
   containerName: (slug: string, id: string) => `enerthya-${slug}-${id.slice(0, 8)}`,
   createAndStart: async (_client: unknown, spec: Record<string, unknown>) => {
     const name = spec.name as string;
@@ -181,7 +189,9 @@ vi.mock("@enerthya/db", () => ({
     state.calls.push(`transition:${to}`);
     return true;
   },
-  appendDeploymentLog: async () => undefined,
+  appendDeploymentLog: async (_db: unknown, _id: string, line: string) => {
+    state.log.push(line);
+  },
   recordStep: async (_db: unknown, _id: string, name: string) => {
     state.calls.push(`step:${name}`);
   },
@@ -281,6 +291,8 @@ describe("runDeployment — a multi-service compose stack", () => {
     state.mounted = [];
     state.paused = false;
     state.outOfMemory = false;
+    state.output = [];
+    state.log.length = 0;
     Object.assign(target, { memoryMb: 512, cpuMillis: 1000 });
     state.previous.length = 0;
     state.containers = {};
@@ -574,6 +586,25 @@ services:
         /the runtime refused .* ran out of memory: its limit is 512 MB/,
       );
     });
+  });
+
+  it("keeps what a failed container wrote before removing it", async () => {
+    state.compose = `
+services:
+  web:
+    image: nginx:1.29-alpine
+    ports: ["8080:80"]
+  worker:
+    image: busybox:1.36
+    depends_on: [web]
+`;
+    state.failService = "-worker";
+    state.output = ["Error: connect ECONNREFUSED 127.0.0.1:5432"];
+    await runDeployment("dep_1");
+    const at = state.log.indexOf("Last output of web:");
+    expect(at).toBeGreaterThan(-1);
+    expect(state.log[at + 1]).toBe("  | Error: connect ECONNREFUSED 127.0.0.1:5432");
+    expect(at).toBeLessThan(state.log.findIndex((line) => line.startsWith("Removing service")));
   });
 
   describe("a stack that keeps data", () => {

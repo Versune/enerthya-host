@@ -10,7 +10,7 @@ const target = {
   applicationSlug: "storefront",
   environmentId: "env_1",
   sourceType: "image" as const,
-  kind: "web" as const,
+  kind: "web" as "web" | "service",
   volumes: null,
   memoryMb: 512,
   cpuMillis: 1000,
@@ -24,6 +24,8 @@ const target = {
   deployKeyEncrypted: null,
 };
 
+/** What the runtime says about the new container, one answer per look. */
+const inspect = vi.fn(async (): Promise<unknown> => null);
 const publishRoutes = vi.fn();
 const stopAndRemove = vi.fn(async (_client: unknown, id: string) => {
   calls.push(`stop:${id}`);
@@ -37,7 +39,7 @@ vi.mock("@enerthya/core/transport", () => ({
   connectServerRuntime: async () => ({
     kind: "docker",
     address: "/var/run/docker.sock",
-    client: { getContainer: () => ({ inspect: async () => null }) },
+    client: { getContainer: () => ({ inspect }) },
   }),
   closeServerRuntime: async () => undefined,
   openHealthcheckTunnel: async (_target: unknown, port: number) => ({
@@ -47,8 +49,11 @@ vi.mock("@enerthya/core/transport", () => ({
 }));
 
 vi.mock("@enerthya/core/runtime", () => ({
+  ContainerStoppedError: class extends Error {},
+  readContainerOutput: async () => [],
   readServerCapacity: async () => ({ memoryBytes: 8 * 1024 ** 3, cpus: 4 }),
-  ranOutOfMemory: async () => false,
+  countRestarts: async () => 0,
+  whyContainerStopped: async () => null,
   containerName: (slug: string, id: string) => `enerthya-${slug}-${id}`,
   createAndStart: async () => {
     calls.push("create");
@@ -163,5 +168,56 @@ describe("runDeployment — the swap", () => {
     expect(calls).not.toContain("create");
     expect(transitions.some((t) => t.to === "failed")).toBe(true);
     spy.mockRestore();
+  });
+});
+
+describe("runDeployment — a background process", () => {
+  /** A container that is running at every look, once it has been created. */
+  const runsWith = (restartCount: () => number) =>
+    inspect.mockImplementation(async () =>
+      calls.includes("create")
+        ? {
+            State: { Running: true, Restarting: false, Status: "running" },
+            RestartCount: restartCount(),
+          }
+        : null,
+    );
+
+  beforeEach(() => {
+    calls.length = 0;
+    transitions.length = 0;
+    publishRoutes.mockReset();
+    inspect.mockReset();
+    target.kind = "service";
+    vi.useFakeTimers();
+    return () => {
+      vi.useRealTimers();
+      target.kind = "web";
+      inspect.mockReset();
+      inspect.mockResolvedValue(null);
+    };
+  });
+
+  it("is up once it has run for a while without a restart", async () => {
+    runsWith(() => 0);
+    const run = runDeployment("dep_1");
+    await vi.advanceTimersByTimeAsync(3_000);
+    expect(calls).not.toContain("step:health");
+    await vi.advanceTimersByTimeAsync(30_000);
+    await run;
+    expect(calls).toContain("step:health");
+    expect(transitions.some((t) => t.to === "running")).toBe(true);
+  });
+
+  it("is not up when it runs for a moment between restarts", async () => {
+    let looks = 0;
+    runsWith(() => Math.floor(looks++ / 4));
+    const run = runDeployment("dep_1");
+    await vi.advanceTimersByTimeAsync(60_000);
+    await run;
+    expect(looks).toBeGreaterThan(20);
+    expect(transitions.some((t) => t.to === "running")).toBe(false);
+    expect(transitions.some((t) => t.to === "failed")).toBe(true);
+    expect(calls).not.toContain("stop:old-container");
   });
 });

@@ -81,8 +81,11 @@ vi.mock("@enerthya/core/transport", () => ({
 }));
 
 vi.mock("@enerthya/core/runtime", () => ({
+  ContainerStoppedError: class extends Error {},
+  readContainerOutput: async () => [],
   readServerCapacity: async () => ({ memoryBytes: 8 * 1024 ** 3, cpus: 4 }),
-  ranOutOfMemory: async () => false,
+  countRestarts: async () => 0,
+  whyContainerStopped: async () => null,
   containerName: (slug: string, id: string) => `enerthya-${slug}-${id.slice(0, 8)}`,
   createAndStart: async () => {
     state.calls.push("create");
