@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.12.50](https://github.com/Versune/enerthya-host/compare/v0.12.49...v0.12.50) (2026-12-13)
+
+
+### Bug Fixes
+
+* serve Compose domains and let invitation links create accounts ([#239](https://github.com/Versune/enerthya-host/issues/239)) ([c3d8e92](https://github.com/Versune/enerthya-host/commit/c3d8e920b0cf760607d4e259c5164eff353dc9bb))
+
 ## [0.12.49](https://github.com/Versune/enerthya-host/compare/v0.12.48...v0.12.49) (2026-12-12)
 
 
