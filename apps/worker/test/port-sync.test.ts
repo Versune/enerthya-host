@@ -4,6 +4,7 @@ const listContainers = vi.fn();
 const updateDeployments = vi.fn();
 const updateDatabases = vi.fn();
 const publish = vi.fn();
+const missing = vi.fn();
 const connect = vi.fn();
 
 vi.mock("@enerthya/core/runtime", () => ({ connectRuntime: () => connect() }));
@@ -12,7 +13,10 @@ vi.mock("@enerthya/db", () => ({
   updateDeploymentPorts: (_db: unknown, observed: unknown) => updateDeployments(observed),
   updateDatabasePorts: (_db: unknown, observed: unknown) => updateDatabases(observed),
 }));
-vi.mock("../src/proxy-server", () => ({ publishAllRoutes: () => publish() }));
+vi.mock("../src/proxy-server", () => ({
+  publishAllRoutes: () => publish(),
+  routesAreMissing: () => missing(),
+}));
 
 const { followPublishedPorts } = await import("../src/port-sync");
 
@@ -25,6 +29,7 @@ describe("followPublishedPorts", () => {
     updateDeployments.mockReset().mockResolvedValue([]);
     updateDatabases.mockReset().mockResolvedValue([]);
     publish.mockReset().mockResolvedValue(true);
+    missing.mockReset().mockResolvedValue(false);
   });
 
   it("reports the published port of deployments and databases, and of nothing else", async () => {
@@ -71,6 +76,13 @@ describe("followPublishedPorts", () => {
     await followPublishedPorts();
     await followPublishedPorts();
     expect(publish).toHaveBeenCalledTimes(3);
+  });
+
+  it("loads the routes again when the proxy restarted without them", async () => {
+    missing.mockResolvedValueOnce(true);
+    await followPublishedPorts();
+    await followPublishedPorts();
+    expect(publish).toHaveBeenCalledTimes(1);
   });
 
   it("does nothing without a runtime", async () => {

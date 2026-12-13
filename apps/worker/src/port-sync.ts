@@ -7,7 +7,7 @@ import {
   updateDeploymentPorts,
 } from "@enerthya/db";
 import { logger } from "./log";
-import { publishAllRoutes } from "./proxy-server";
+import { publishAllRoutes, routesAreMissing } from "./proxy-server";
 
 const INTERVAL_MS = 10_000;
 
@@ -55,7 +55,7 @@ export async function syncPublishedPorts(): Promise<{
   };
 }
 
-/** One pass: store what moved, then reload the routes if any of them did. */
+/** One pass: store what moved, then reload the routes if any did or the proxy lost them. */
 export async function followPublishedPorts(): Promise<void> {
   const changed = await syncPublishedPorts();
   if (changed.deployments.length > 0) {
@@ -64,6 +64,10 @@ export async function followPublishedPorts(): Promise<void> {
   }
   if (changed.databases.length > 0) {
     logger.warn({ databaseIds: changed.databases }, "databases restarted on another port");
+  }
+  if (!publishPending && (await routesAreMissing())) {
+    publishPending = true;
+    logger.warn("the proxy restarted without its routes; loading them again");
   }
   // The flag outlives a failed publish: the ports are stored by then, so the
   // next pass would see no change and leave the proxy on the old ones.

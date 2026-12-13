@@ -167,6 +167,16 @@ test("the compose example reaches healthy services and answers on its entry port
       .toBe(portNow);
     await expect.poll(() => visit("https"), { timeout: 30_000 }).toBe("200");
 
+    // Caddy keeps its routes in memory, so one that restarts alone has none
+    // until the worker notices.
+    const proxy = execFileSync(
+      "docker",
+      ["ps", "-q", "--filter", "label=com.docker.compose.service=proxy"],
+      { encoding: "utf8" },
+    ).trim();
+    execFileSync("docker", ["restart", proxy]);
+    await expect.poll(() => visit("https"), { timeout: 60_000 }).toBe("200");
+
     // The stack keeps data, so a second deployment must find what the first one
     // stored, written by one version at a time.
     if (!cache?.containerId) throw new Error("The cache service recorded no container.");

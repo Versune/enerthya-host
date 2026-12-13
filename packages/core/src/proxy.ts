@@ -93,6 +93,27 @@ export function caddyConfig(routes: ProxyRoute[]): CaddyConfig {
   };
 }
 
+/**
+ * Whether Caddy is running without the routes it was given. It keeps them in
+ * memory only, so a restart brings it back with the bootstrap file and no
+ * domain. A Caddy that does not answer is not "empty": it may be starting, and
+ * the next check will tell.
+ */
+export async function proxyLostRoutes(adminUrl: string): Promise<boolean> {
+  const base = adminUrl.replace(/\/$/, "");
+  try {
+    const response = await fetch(`${base}/config/apps/http/servers/${PROXY_SERVER}/listen`, {
+      headers: { origin: base },
+      signal: AbortSignal.timeout(5_000),
+    });
+    // A path that does not exist is a 400, or null when only its parent does.
+    if (response.status === 400 || response.status === 404) return true;
+    return response.ok && (await response.json()) === null;
+  } catch {
+    return false;
+  }
+}
+
 /** Sends the whole config to Caddy's admin API, replacing what was there. */
 export async function publishRoutes(adminUrl: string, routes: ProxyRoute[]): Promise<void> {
   const base = adminUrl.replace(/\/$/, "");
