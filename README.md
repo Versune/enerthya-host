@@ -146,6 +146,8 @@ procedure.
 - Also works: building a repository without a Dockerfile, with Railpack or Nixpacks. They find the
   language and write the plan in a container of their own, away from the worker and its secrets. See
   [Building a repository](docs/builds.md).
+- Also works: old images are cleaned up. Each application keeps its last three versions for a rollback;
+  what it built before, what a failed deployment built and what a removed application leaves goes.
 - Also works: guided first deploy on the Overview, with worker readiness, deployment progress
   and an authenticated preview. The installer starts the worker through the opt-in
   `--with-runtime` profile because it mounts the host's container socket.

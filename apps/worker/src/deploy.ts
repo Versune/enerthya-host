@@ -4,6 +4,7 @@ import { join, resolve, sep } from "node:path";
 import { type ComposePlan, type ComposeService, planStack } from "@enerthya/core/compose";
 import { decryptSecret } from "@enerthya/core/crypto";
 import { dataVolumeName } from "@enerthya/core/data-paths";
+import { APPLICATION_LABEL, IMAGES_KEPT } from "@enerthya/core/image-retention";
 import { isPermittedMountSource } from "@enerthya/core/mounts";
 import { publishRoutes } from "@enerthya/core/proxy";
 import { redactCredentials } from "@enerthya/core/redact";
@@ -73,6 +74,7 @@ import {
 import { isStepDone } from "./deploy-steps";
 import { applicationNetworks } from "./environment-network";
 import { pausePreviousVersion, resumePreviousVersion } from "./handover";
+import { removeImages } from "./image-cleanup";
 import { imageTagFor } from "./naming";
 import { prepareNixpacksBuild } from "./nixpacks";
 import { notifyFailure } from "./notify";
@@ -713,6 +715,14 @@ async function executeDeployment(
     if (promoted || resumed) await publishDomainRoutes();
   } finally {
     if (contextDir) await rm(contextDir, { recursive: true, force: true }).catch(() => undefined);
+    // After everything else, and after a failure too: that one built an image
+    // nothing will ever run.
+    const removed = await removeImages(runtime.client, target.applicationId);
+    if (removed > 0) {
+      await log(
+        `Removed ${removed} unused image${removed === 1 ? "" : "s"}. The last ${IMAGES_KEPT} versions stay for a rollback.`,
+      ).catch(() => undefined);
+    }
   }
 }
 
@@ -993,11 +1003,19 @@ async function prepareImage(
   await setDeploymentSource(getDb(), deploymentId, { commitSha });
 
   const image = imageTagFor(target.applicationSlug, deploymentId);
+  const labels = { [APPLICATION_LABEL]: target.applicationId };
   if (target.buildType === "nixpacks") {
     const build = await prepareNixpacksBuild(deploymentId, dir, buildArgs);
     await log("Nixpacks plan:");
     for (const line of build.summary) await log(`  ${line}`);
-    await buildImage(runtime.client, build.contextDir, image, build.dockerfile, build.buildArgs);
+    await buildImage(
+      runtime.client,
+      build.contextDir,
+      image,
+      build.dockerfile,
+      build.buildArgs,
+      labels,
+    );
     return image;
   }
   if (target.buildType === "railpack") {
@@ -1018,6 +1036,7 @@ async function prepareImage(
         plan,
         image,
         cacheKey: target.applicationId,
+        labels,
         variables: buildArgs,
       });
     } finally {
@@ -1025,7 +1044,7 @@ async function prepareImage(
     }
     return image;
   }
-  await buildImage(runtime.client, dir, image, "Dockerfile", buildArgs);
+  await buildImage(runtime.client, dir, image, "Dockerfile", buildArgs, labels);
   return image;
 }
 
@@ -1143,6 +1162,7 @@ async function prepareComposeImages(
         image,
         service.build.dockerfile ?? "Dockerfile",
         buildArgs,
+        { [APPLICATION_LABEL]: target.applicationId },
       );
       deployment.images.set(service.name, image);
       await log(`Built ${service.name}: ${image}.`);

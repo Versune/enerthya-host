@@ -218,6 +218,8 @@ test but sends credentials over plain HTTP.
   spare loopback port. The installer restores the previous environment and Compose files if
   starting the new version or checking its readiness fails. It checks the previous panel after
   restarting it. Rollback keeps the database schema at the latest applied migration.
+- After an upgrade that worked, the release before it stays and older ones are removed: their image and
+  their folder in `source/`.
 - Uninstall: `docker compose --env-file /data/enerthya/.env -f /data/enerthya/compose.yml down`
   removes the containers but keeps the volumes; add `-v` to delete the data. Remove
   `/data/enerthya` for a full reset.

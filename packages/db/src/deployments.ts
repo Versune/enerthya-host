@@ -275,6 +275,29 @@ export async function selectServingDeployment(
   return row?.id ?? null;
 }
 
+/** What every deployment of an application ran, for deciding which images to keep. */
+export async function selectDeployedImages(
+  db: Database,
+  applicationId: string,
+): Promise<
+  {
+    deploymentId: string;
+    status: DeploymentStatus;
+    imageTag: string | null;
+    finishedAt: Date | null;
+  }[]
+> {
+  return db
+    .select({
+      deploymentId: deployments.id,
+      status: deployments.status,
+      imageTag: deployments.imageTag,
+      finishedAt: deployments.finishedAt,
+    })
+    .from(deployments)
+    .where(eq(deployments.applicationId, applicationId));
+}
+
 export type RollbackCandidate = {
   applicationId: string;
   deploymentId: string;

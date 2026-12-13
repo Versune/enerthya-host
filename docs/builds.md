@@ -67,6 +67,17 @@ docker rm -f buildx_buildkit_enerthya
 docker volume rm buildx_buildkit_enerthya_state
 ```
 
+## Old images
+
+Every build leaves an image. After each deployment the worker removes the ones that application no
+longer needs on the server it ran on: the last three versions stay, which covers what **Roll back** can
+return to, and the image of a failed deployment goes at once. Removing an application, a project or an
+organization removes its images on every server it ran on.
+
+Only images the worker built are touched. One you deploy by name, such as `nginx:1.28`, and the base
+images of a build stay; `docker image prune -a` removes what no container uses, including the versions
+a rollback needs.
+
 ## Limits
 
 - The image is built without the cache of earlier Nixpacks builds, so each one installs everything.

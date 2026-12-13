@@ -93,6 +93,7 @@ export async function buildRailpackImage({
   plan,
   image,
   cacheKey,
+  labels,
   variables,
 }: {
   daemonHost: string;
@@ -103,6 +104,7 @@ export async function buildRailpackImage({
   image: string;
   /** Keeps one application's build cache apart from another's. */
   cacheKey: string;
+  labels: Record<string, string>;
   variables: Record<string, string>;
 }): Promise<void> {
   const home = await mkdtemp(join(tmpdir(), "enerthya-buildx-"));
@@ -155,6 +157,7 @@ export async function buildRailpackImage({
         ...["--build-arg", `BUILDKIT_SYNTAX=${FRONTEND}`],
         ...["--build-arg", `cache-key=${cacheKey}`],
         ...["--build-arg", `secrets-hash=${secretsHash}`],
+        ...Object.entries(labels).flatMap(([name, value]) => ["--label", `${name}=${value}`]),
         ...secrets,
         ...["-f", planFile, "-t", image, contextDir],
       ],
