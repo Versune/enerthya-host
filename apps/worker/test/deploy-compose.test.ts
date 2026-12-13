@@ -27,6 +27,8 @@ const state = vi.hoisted(() => ({
   >,
   /** Volumes already on the host → the application that created each one. */
   volumes: {} as Record<string, string>,
+  /** Whether a previous version was stopped for this deployment. */
+  paused: false,
   /** Volumes this application's current containers mount. */
   mounted: [] as string[],
   /** Suffix of a container name `createAndStart` must refuse. */
@@ -215,6 +217,16 @@ vi.mock("@enerthya/db", () => ({
   selectDeploymentStatus: async () => "running",
 }));
 
+vi.mock("../src/port-sync", () => ({ syncPublishedPorts: async () => undefined }));
+vi.mock("../src/handover", () => ({
+  pausePreviousVersion: async () => {
+    state.calls.push("pause-previous");
+  },
+  resumePreviousVersion: async () => {
+    state.calls.push("resume-previous");
+    return state.paused;
+  },
+}));
 vi.mock("../src/environment-network", () => ({
   applicationNetworks: async () => ["enerthya-env-env_1"],
 }));
@@ -261,6 +273,7 @@ describe("runDeployment — a multi-service compose stack", () => {
     state.createSpecs.length = 0;
     state.volumes = {};
     state.mounted = [];
+    state.paused = false;
     state.previous.length = 0;
     state.containers = {};
     state.failService = null;
@@ -512,6 +525,50 @@ services:
         { source: "enerthya-app-app_1-site-data", target: "/usr/share/nginx/html" },
       ]);
       expect(failureMessage()).toBeUndefined();
+    });
+  });
+
+  describe("a stack that keeps data", () => {
+    const withData = `
+services:
+  web:
+    image: nginx:1.29-alpine
+    ports: ["8080:80"]
+    volumes:
+      - site-data:/usr/share/nginx/html
+`;
+
+    it("stops the previous version before the new one starts", async () => {
+      state.compose = withData;
+      await runDeployment("dep_1");
+      const paused = state.calls.indexOf("pause-previous");
+      expect(paused).toBeGreaterThan(state.calls.indexOf("pull:nginx:1.29-alpine"));
+      expect(paused).toBeLessThan(state.calls.findIndex((call) => call.startsWith("create:")));
+    });
+
+    it("serves the previous version again when the new one fails", async () => {
+      state.compose = withData;
+      state.failService = "-web";
+      state.paused = true;
+      await runDeployment("dep_1");
+      expect(state.calls).toContain("resume-previous");
+      expect(publishRoutes).toHaveBeenCalledTimes(1);
+      expect(failureMessage()).toContain("the runtime refused");
+    });
+
+    it("does not interrupt a stack without volumes", async () => {
+      state.compose = withData.split("    volumes:")[0] ?? "";
+      await runDeployment("dep_1");
+      expect(state.calls).not.toContain("pause-previous");
+      expect(state.transitions.map((transition) => transition.to)).toContain("running");
+    });
+
+    it("does not stop anything when its volumes are refused", async () => {
+      state.compose = withData;
+      state.volumes = { "enerthya-storefront-site-data": "app_other" };
+      state.mounted = ["enerthya-storefront-site-data"];
+      await runDeployment("dep_1");
+      expect(state.calls).not.toContain("pause-previous");
     });
   });
 

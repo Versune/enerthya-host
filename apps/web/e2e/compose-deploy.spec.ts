@@ -31,7 +31,7 @@ test("the compose example reaches healthy services and answers on its entry port
   page,
   request,
 }) => {
-  test.setTimeout(DEPLOY_TIMEOUT_MS + 120_000);
+  test.setTimeout(DEPLOY_TIMEOUT_MS + 360_000);
   await signInToInstall(page);
 
   const db = database();
@@ -140,6 +140,31 @@ test("the compose example reaches healthy services and answers on its entry port
         },
       )
       .toBe(portNow);
+
+    // The stack keeps data, so a second deployment must find what the first one
+    // stored, written by one version at a time.
+    if (!cache?.containerId) throw new Error("The cache service recorded no container.");
+    execFileSync("docker", ["exec", cache.containerId, "redis-cli", "set", "proof", "kept"]);
+    const again = await page.request.post(`/api/applications/${applicationId}/deploy`);
+    expect(again.status()).toBe(202);
+    const { id: secondId } = (await again.json()) as { id: string };
+    const second = () =>
+      db.query.deployments.findFirst({ where: (table, { eq }) => eq(table.id, secondId) });
+    await expect
+      .poll(async () => (await second())?.status, { timeout: 180_000, intervals: [2_000] })
+      .toMatch(/^(running|failed)$/);
+    const redeployed = await second();
+    expect(redeployed?.status, redeployed?.log ?? "").toBe("running");
+    expect(redeployed?.log).toContain("the previous version stops before the new one starts");
+    const newCache = (await selectDeploymentServices(db, secondId)).find(
+      (service) => service.service === "cache",
+    );
+    expect(newCache?.containerId).not.toBe(cache.containerId);
+    expect(
+      execFileSync("docker", ["exec", newCache?.containerId ?? "", "redis-cli", "get", "proof"], {
+        encoding: "utf8",
+      }).trim(),
+    ).toBe("kept");
   } finally {
     await db.$client.end();
   }

@@ -42,7 +42,16 @@ describe("deleteApplication", () => {
     inOrganization.mockResolvedValue(true);
     enqueue.mockResolvedValue(undefined);
     await expect(deleteApplication("org_1", "app_1")).resolves.toBe(true);
-    expect(enqueue).toHaveBeenCalledWith("redis://127.0.0.1:6379", "app_1", "org_1");
+    expect(enqueue).toHaveBeenCalledWith("redis://127.0.0.1:6379", "app_1", "org_1", {});
+  });
+
+  it("asks the worker to destroy the data only when told to", async () => {
+    inOrganization.mockResolvedValue(true);
+    enqueue.mockResolvedValue(undefined);
+    await deleteApplication("org_1", "app_1", { deleteData: true });
+    expect(enqueue).toHaveBeenCalledWith("redis://127.0.0.1:6379", "app_1", "org_1", {
+      deleteData: true,
+    });
   });
 
   it("surfaces an unreachable queue as QueueUnavailableError", async () => {

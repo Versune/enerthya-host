@@ -57,6 +57,7 @@ export {
   type RuntimeConnection,
   type RuntimeKind,
   readContainerStats,
+  removeApplicationVolumes,
   removeNetwork,
   removeVolume,
   stopAndRemove,

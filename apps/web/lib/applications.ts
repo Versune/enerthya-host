@@ -67,6 +67,8 @@ export async function createApplication(
     sourceType: "git" | "image";
     kind: "web" | "service" | "compose";
     volumes: { source: string; target: string }[];
+    /** Folders in the container kept in a volume; absent means none. */
+    dataPaths?: string[];
     gitUrl?: string;
     dockerImage?: string;
     gitBranch: string;
@@ -108,6 +110,7 @@ export async function createApplication(
     sourceType: input.sourceType,
     kind: input.kind,
     volumes: input.volumes.length > 0 ? input.volumes : null,
+    dataPaths: input.dataPaths?.length ? input.dataPaths : null,
     gitUrl: input.sourceType === "git" ? (input.gitUrl ?? null) : null,
     gitBranch: input.gitBranch,
     dockerImage: input.sourceType === "image" ? (input.dockerImage ?? null) : null,
@@ -138,6 +141,9 @@ export async function updateApplication(
     throw new SettingsError(
       "A Compose stack is read from the repository; it cannot deploy an image.",
     );
+  }
+  if (current.kind === "compose" && input.dataPaths.length > 0) {
+    throw new SettingsError("A Compose stack declares its volumes in docker-compose.yml.");
   }
   if (input.volumes.length > 0) {
     if (current.kind !== "service") {
@@ -172,6 +178,7 @@ export async function updateApplication(
     port: input.port,
     healthcheckPath: input.healthcheckPath,
     volumes: input.volumes.length > 0 ? input.volumes : null,
+    dataPaths: input.dataPaths?.length ? input.dataPaths : null,
     ...(needsKey ? { deployKeyEncrypted: encryptSecret(generateDeployKey().privateKey) } : {}),
   });
   if (outcome === "busy") {
@@ -187,7 +194,11 @@ export async function updateApplication(
  * containers, so it stays until they are stopped and the proxy is republished.
  * The panel only proves ownership and enqueues.
  */
-export async function deleteApplication(organizationId: string, id: string): Promise<boolean> {
+export async function deleteApplication(
+  organizationId: string,
+  id: string,
+  options: { deleteData?: boolean } = {},
+): Promise<boolean> {
   if (!(await applicationInOrganization(getDb(), organizationId, id))) return false;
   const redisUrl = process.env.REDIS_URL;
   if (!redisUrl) {
@@ -197,7 +208,7 @@ export async function deleteApplication(organizationId: string, id: string): Pro
     return removeApplication(getDb(), organizationId, id);
   }
   try {
-    await enqueueApplicationRemoval(redisUrl, id, organizationId);
+    await enqueueApplicationRemoval(redisUrl, id, organizationId, options);
   } catch {
     throw new QueueUnavailableError("The queue is unreachable; the application was not removed.");
   }

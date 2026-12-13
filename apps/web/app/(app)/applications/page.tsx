@@ -93,6 +93,7 @@ export default async function ApplicationsPage() {
                   <ApplicationActions
                     id={application.id}
                     canRollback={rollbackable.has(application.id)}
+                    mayHoldData={application.kind === "compose" || Boolean(application.dataPaths)}
                   />
                 ) : null}
               </li>

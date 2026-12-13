@@ -134,6 +134,13 @@
       "when": 1797098008042,
       "tag": "0018_dusty_black_crow",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1797138156536,
+      "tag": "0019_old_beast",
+      "breakpoints": true
     }
   ]
 }

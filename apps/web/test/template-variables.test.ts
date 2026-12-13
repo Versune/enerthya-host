@@ -10,6 +10,7 @@ const template: ServiceTemplate = {
   image: "example/app:1.0.0",
   port: 8080,
   healthcheckPath: "/health",
+  dataPaths: [],
   docsUrl: "https://example.com/docs",
   variables: [
     { key: "REQUIRED_KEY", label: "Required key", required: true },

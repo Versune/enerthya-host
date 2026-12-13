@@ -139,6 +139,8 @@ export const applications = pgTable(
      * container. A web application has none.
      */
     volumes: jsonb("volumes").$type<{ source: string; target: string }[]>(),
+    /** Folders in the container kept in a named volume across deployments. */
+    dataPaths: jsonb("data_paths").$type<string[]>(),
     webhookSecret: text("webhook_secret"),
     webhookSecretEncrypted: text("webhook_secret_encrypted"),
     deployKeyEncrypted: text("deploy_key_encrypted"),

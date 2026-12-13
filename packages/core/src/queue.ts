@@ -22,6 +22,8 @@ export type ApplicationJob = {
   applicationId: string;
   organizationId: string;
   action: "remove";
+  /** Also destroy the application's volumes. Absent means keep them. */
+  deleteData?: boolean;
 };
 export type ProjectJob = {
   projectId: string;
@@ -254,6 +256,7 @@ export async function enqueueApplicationRemoval(
   redisUrl: string,
   applicationId: string,
   organizationId: string,
+  { deleteData = false }: { deleteData?: boolean } = {},
 ): Promise<void> {
   const queue = new Queue<ApplicationJob>(APPLICATION_QUEUE, {
     connection: redisConnection(redisUrl),
@@ -261,7 +264,7 @@ export async function enqueueApplicationRemoval(
   try {
     await queue.add(
       "remove",
-      { applicationId, organizationId, action: "remove" },
+      { applicationId, organizationId, action: "remove", deleteData },
       {
         jobId: `remove-application-${applicationId}`,
         attempts: 3,

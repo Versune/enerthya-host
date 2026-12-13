@@ -44,6 +44,7 @@ const body = {
   port: 8080,
   healthcheckPath: "/health",
   volumes: [],
+  dataPaths: [],
 };
 
 function patch(value: unknown) {
@@ -126,6 +127,18 @@ describe("PATCH /api/applications/[id]", () => {
     const response = await patch({ ...body, sourceType: "image", dockerImage: "nginx:1.27" });
     expect(response.status).toBe(400);
     expect(await errorOf(response)).toMatch(/Compose stack/);
+  });
+
+  it("stores data folders, and refuses them on a Compose stack", async () => {
+    expect((await patch({ ...body, dataPaths: ["/app/data"] })).status).toBe(200);
+    expect(state.written?.dataPaths).toEqual(["/app/data"]);
+    expect(await errorOf(await patch({ ...body, dataPaths: ["/app/../etc"] }))).toMatch(/\.\./);
+    expect(await errorOf(await patch({ ...body, dataPaths: ["/data", "/data"] }))).toMatch(/twice/);
+
+    state.application = { id: "app_1", kind: "compose", serverIsLocal: null };
+    expect(await errorOf(await patch({ ...body, dataPaths: ["/data"] }))).toMatch(
+      /docker-compose\.yml/,
+    );
   });
 
   it("only lets a background service mount its own host paths", async () => {

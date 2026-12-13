@@ -42,7 +42,7 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
   }
 }
 
-export async function DELETE(_request: Request, { params }: { params: Promise<{ id: string }> }) {
+export async function DELETE(request: Request, { params }: { params: Promise<{ id: string }> }) {
   const context = await currentOrganization();
   if (!context) return Response.json({ error: "Not signed in" }, { status: 401 });
   if (!roleAtLeast(context.role, "admin")) {
@@ -51,7 +51,9 @@ export async function DELETE(_request: Request, { params }: { params: Promise<{ 
 
   const { id } = await params;
   try {
-    const queued = await deleteApplication(context.organization.id, id);
+    // Data goes only when the request says so; anything else keeps it.
+    const deleteData = new URL(request.url).searchParams.get("data") === "delete";
+    const queued = await deleteApplication(context.organization.id, id, { deleteData });
     if (!queued) return Response.json({ error: "Application not found" }, { status: 404 });
     // The worker stops the containers and republishes the proxy before it
     // deletes the row, so the request is accepted, not completed.

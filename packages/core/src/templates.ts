@@ -35,7 +35,9 @@ export type ServiceTemplate = {
   port: number;
   healthcheckPath: string;
   docsUrl: string;
-  /** What the operator gives up while the pipeline has no volume support. */
+  /** Folders the image writes to, kept in a volume across deployments. */
+  dataPaths: readonly string[];
+  /** What the operator should know before relying on it. */
   caveat?: string;
   variables: readonly TemplateVariable[];
 };
@@ -50,6 +52,7 @@ export const SERVICE_TEMPLATES: readonly ServiceTemplate[] = [
     image: "nginx:1.27-alpine",
     port: 80,
     healthcheckPath: "/",
+    dataPaths: [],
     docsUrl: "https://hub.docker.com/_/nginx",
     variables: [],
   },
@@ -61,10 +64,12 @@ export const SERVICE_TEMPLATES: readonly ServiceTemplate[] = [
       "Monitors HTTP endpoints, TCP ports and DNS records, and reports from its own dashboard on port 3001.",
     image: "louislam/uptime-kuma:1",
     port: 3001,
-    healthcheckPath: "/",
+    // "/" redirects to the setup or the dashboard, and only a 2xx passes.
+    healthcheckPath: "/api/entry-page",
+    dataPaths: ["/app/data"],
     docsUrl: "https://github.com/louislam/uptime-kuma/wiki",
     caveat:
-      "Its SQLite database lives in the container: monitors survive a restart, but a redeploy starts from an empty instance.",
+      "Its data is kept in a volume across deployments. The panel does not back that volume up.",
     variables: [],
   },
   {
@@ -76,9 +81,10 @@ export const SERVICE_TEMPLATES: readonly ServiceTemplate[] = [
     image: "grafana/grafana:11.2.0",
     port: 3000,
     healthcheckPath: "/api/health",
+    dataPaths: ["/var/lib/grafana"],
     docsUrl: "https://grafana.com/docs/grafana/latest/setup-grafana/installation/docker/",
     caveat:
-      "Dashboards live in the container's writable layer: they survive a restart, but a redeploy starts from an empty instance.",
+      "Its data is kept in a volume across deployments. The panel does not back that volume up.",
     variables: [
       {
         key: "GF_SECURITY_ADMIN_USER",
@@ -104,9 +110,10 @@ export const SERVICE_TEMPLATES: readonly ServiceTemplate[] = [
     image: "n8nio/n8n:1.70.3",
     port: 5678,
     healthcheckPath: "/healthz",
+    dataPaths: ["/home/node/.n8n"],
     docsUrl: "https://docs.n8n.io/hosting/installation/docker/",
     caveat:
-      "Workflows and the encryption key live in the container: they survive a restart, but a redeploy starts from an empty instance.",
+      "Workflows and the encryption key are kept in a volume across deployments. The panel does not back that volume up.",
     variables: [
       {
         key: "N8N_SECURE_COOKIE",
