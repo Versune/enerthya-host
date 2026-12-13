@@ -139,7 +139,8 @@ This writes `COMPOSE_PROFILES=runtime` to `.env` and starts the worker and proxy
   publish their ports on the host's loopback;
 - Postgres and Redis are published on `127.0.0.1` only, for the worker to reach them;
 - the **`proxy`** service (Caddy) takes `:80` and `:443` on the host, routes each domain the panel
-  knows about to the port its deployment published, and obtains the certificate itself.
+  knows about to the port its deployment published, obtains the certificate itself and redirects
+  `http` to `https`.
 
 To try a deployment, create the first account and choose **Overview → Deploy example app** on a
 release that includes the guided example. Watch the worker start the NGINX container

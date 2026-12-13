@@ -118,6 +118,31 @@ test("the compose example reaches healthy services and answers on its entry port
     expect(entry.status()).toBe(200);
     expect(await entry.text()).toContain("Welcome to nginx!");
 
+    // Caddy issues *.localhost certificates from its own authority, so the route,
+    // TLS and the redirect are exercised without a public DNS record.
+    const domain = "stack.localhost";
+    const visit = (scheme: "http" | "https"): string => {
+      try {
+        return execFileSync(
+          "curl",
+          [
+            ...["-sk", "-m", "5", "-o", "/dev/null", "-w", "%{http_code} %{redirect_url}"],
+            ...["--resolve", `${domain}:80:127.0.0.1`, "--resolve", `${domain}:443:127.0.0.1`],
+            `${scheme}://${domain}/`,
+          ],
+          { encoding: "utf8" },
+        ).trim();
+      } catch {
+        return "no answer";
+      }
+    };
+    const added = await page.request.post(`/api/applications/${applicationId}/domains`, {
+      data: { hostname: domain },
+    });
+    expect(added.status()).toBe(201);
+    await expect.poll(() => visit("https"), { timeout: 60_000 }).toBe("200");
+    expect(visit("http")).toBe(`308 https://${domain}/`);
+
     // The runtime gives a container another host port each time it starts. The
     // worker has to notice, or the route keeps pointing at the old one.
     const containerId = deployment?.containerId;
@@ -140,6 +165,17 @@ test("the compose example reaches healthy services and answers on its entry port
         },
       )
       .toBe(portNow);
+    await expect.poll(() => visit("https"), { timeout: 30_000 }).toBe("200");
+
+    // Caddy keeps its routes in memory, so one that restarts alone has none
+    // until the worker notices.
+    const proxy = execFileSync(
+      "docker",
+      ["ps", "-q", "--filter", "label=com.docker.compose.service=proxy"],
+      { encoding: "utf8" },
+    ).trim();
+    execFileSync("docker", ["restart", proxy]);
+    await expect.poll(() => visit("https"), { timeout: 60_000 }).toBe("200");
 
     // The stack keeps data, so a second deployment must find what the first one
     // stored, written by one version at a time.
@@ -165,6 +201,7 @@ test("the compose example reaches healthy services and answers on its entry port
         encoding: "utf8",
       }).trim(),
     ).toBe("kept");
+    await expect.poll(() => visit("https"), { timeout: 30_000 }).toBe("200");
   } finally {
     await db.$client.end();
   }

@@ -1,4 +1,4 @@
-import { publishRoutes } from "@enerthya/core/proxy";
+import { proxyLostRoutes, publishRoutes } from "@enerthya/core/proxy";
 import {
   type ChannelListener,
   getDb,
@@ -27,6 +27,16 @@ export async function publishAllRoutes(): Promise<boolean> {
   );
   if (!result.locked) logger.warn("route publish skipped: another publish is running");
   return result.locked;
+}
+
+/**
+ * Whether the proxy has to be given its routes again. An install without a
+ * domain has nothing to lose, so its proxy is left alone.
+ */
+export async function routesAreMissing(): Promise<boolean> {
+  const adminUrl = process.env.CADDY_ADMIN_URL;
+  if (!adminUrl || !(await proxyLostRoutes(adminUrl))) return false;
+  return (await selectDomainRoutes(getDb())).length > 0;
 }
 
 export function startProxyServer(databaseUrl: string): ChannelListener {

@@ -1,5 +1,7 @@
+import { createServer } from "node:http";
+import type { AddressInfo } from "node:net";
 import { describe, expect, it } from "vitest";
-import { caddyConfig } from "../src/proxy";
+import { caddyConfig, proxyLostRoutes } from "../src/proxy";
 
 describe("caddyConfig", () => {
   it("proxies each host to the port it was published on", () => {
@@ -8,7 +10,11 @@ describe("caddyConfig", () => {
     expect(routes).toHaveLength(1);
     expect(routes[0]?.match).toEqual([{ host: ["app.example.com"] }]);
     expect(routes[0]?.handle[0]?.upstreams).toEqual([{ dial: "127.0.0.1:38275" }]);
-    expect(config.apps.http.servers.enerthya.listen).toEqual([":80", ":443"]);
+  });
+
+  it("does not listen on :80, so that Caddy redirects it to https", () => {
+    const config = caddyConfig([{ hostname: "app.example.com", port: 38275 }]);
+    expect(config.apps.http.servers.enerthya.listen).toEqual([":443"]);
   });
 
   it("sorts by hostname so the same set always produces the same document", () => {
@@ -79,5 +85,37 @@ describe("caddyConfig refuses what Caddy would reject", () => {
         { hostname: "app.example.com", port: 3001 },
       ]),
     ).toThrow(/Two applications claim app\.example\.com/);
+  });
+});
+
+describe("proxyLostRoutes", () => {
+  /** Answers like Caddy's admin endpoint and returns its address. */
+  async function admin(status: number, body: string) {
+    const server = createServer((_request, response) => {
+      response.writeHead(status, { "content-type": "application/json" });
+      response.end(body);
+    });
+    await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+    const url = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+    return { url, close: () => new Promise((resolve) => server.close(resolve)) };
+  }
+
+  it("tells a configured proxy from one that came back empty", async () => {
+    for (const [status, body, lost] of [
+      [200, '[":443"]', false],
+      [200, "null", true],
+      [400, '{"error":"invalid traversal path at: config/apps/http"}', true],
+      [500, "{}", false],
+    ] as const) {
+      const proxy = await admin(status, body);
+      expect(await proxyLostRoutes(proxy.url), `${status} ${body}`).toBe(lost);
+      await proxy.close();
+    }
+  });
+
+  it("does not call a proxy empty because it did not answer", async () => {
+    const proxy = await admin(200, "null");
+    await proxy.close();
+    expect(await proxyLostRoutes(proxy.url)).toBe(false);
   });
 });

@@ -72,7 +72,10 @@ export function caddyConfig(routes: ProxyRoute[]): CaddyConfig {
       http: {
         servers: {
           [PROXY_SERVER]: {
-            listen: [":80", ":443"],
+            // Only :443. Caddy opens :80 itself, to answer certificate
+            // challenges and redirect everything else. Listing :80 here made
+            // it serve every domain in plain text as well.
+            listen: [":443"],
             routes: sorted.map((route) => ({
               match: [{ host: [route.hostname] }],
               handle: [
@@ -88,6 +91,27 @@ export function caddyConfig(routes: ProxyRoute[]): CaddyConfig {
       },
     },
   };
+}
+
+/**
+ * Whether Caddy is running without the routes it was given. It keeps them in
+ * memory only, so a restart brings it back with the bootstrap file and no
+ * domain. A Caddy that does not answer is not "empty": it may be starting, and
+ * the next check will tell.
+ */
+export async function proxyLostRoutes(adminUrl: string): Promise<boolean> {
+  const base = adminUrl.replace(/\/$/, "");
+  try {
+    const response = await fetch(`${base}/config/apps/http/servers/${PROXY_SERVER}/listen`, {
+      headers: { origin: base },
+      signal: AbortSignal.timeout(5_000),
+    });
+    // A path that does not exist is a 400, or null when only its parent does.
+    if (response.status === 400 || response.status === 404) return true;
+    return response.ok && (await response.json()) === null;
+  } catch {
+    return false;
+  }
 }
 
 /** Sends the whole config to Caddy's admin API, replacing what was there. */
