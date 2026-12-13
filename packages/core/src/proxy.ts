@@ -1,5 +1,6 @@
 import { domainCheckPath, domainCheckToken } from "./domain-check";
 import { isValidHostname, isValidPort } from "./hostname";
+import { UNAVAILABLE_STATUSES, unavailablePage } from "./unavailable-page";
 
 /**
  * The reverse proxy is generated from the database, never edited by hand. This
@@ -21,6 +22,17 @@ type CaddyRoute = {
   terminal: boolean;
 };
 
+type CaddyErrorRoute = {
+  match: { vars: Record<string, string[]>; header: Record<string, string[]> }[];
+  handle: {
+    handler: "static_response";
+    status_code: number;
+    headers: Record<string, string[]>;
+    body: string;
+  }[];
+  terminal: boolean;
+};
+
 export type CaddyConfig = {
   /** Kept in the document on purpose: /load replaces everything, so a config
    * without the admin block would move the admin endpoint back to its default
@@ -33,6 +45,7 @@ export type CaddyConfig = {
         {
           listen: string[];
           routes: CaddyRoute[];
+          errors?: { routes: CaddyErrorRoute[] };
         }
       >;
     };
@@ -43,6 +56,41 @@ export const PROXY_SERVER = "enerthya";
 const CHECK_SERVER = "enerthya_check";
 export const ADMIN_LISTEN = "127.0.0.1:2019";
 export const ADMIN_ORIGIN = "http://127.0.0.1:2019";
+
+/**
+ * The page a browser gets when the application does not answer. These run only
+ * for an error of the proxy's own, so an application's 404 or 500 always reaches
+ * the visitor as it was written. A client that did not ask for HTML keeps the
+ * bare status.
+ */
+function unavailableRoutes(): CaddyErrorRoute[] {
+  return UNAVAILABLE_STATUSES.flatMap((status) =>
+    (["pt", "en"] as const).map((language) => ({
+      match: [
+        {
+          vars: { "{http.error.status_code}": [String(status)] },
+          header: {
+            Accept: ["*text/html*"],
+            ...(language === "pt" ? { "Accept-Language": ["pt*"] } : {}),
+          },
+        },
+      ],
+      handle: [
+        {
+          handler: "static_response" as const,
+          status_code: status,
+          headers: {
+            "Content-Type": ["text/html; charset=utf-8"],
+            "Cache-Control": ["no-store"],
+            "Retry-After": ["15"],
+          },
+          body: unavailablePage(status, language),
+        },
+      ],
+      terminal: true,
+    })),
+  );
+}
 
 /**
  * Deterministic by design: the same routes always produce the same document,
@@ -112,6 +160,7 @@ export function caddyConfig(
                 terminal: true,
               })),
             ),
+            errors: { routes: unavailableRoutes() },
           },
           // Caddy adds its redirects to a server that already listens on :80,
           // after these routes.
