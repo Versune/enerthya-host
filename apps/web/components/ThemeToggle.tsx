@@ -6,7 +6,7 @@ import { useEffect, useState } from "react";
 type Theme = "dark" | "light";
 
 /**
- * Dark is the default (the layout ships `data-theme="dark"`). The inline
+ * Light is the default (the layout ships `data-theme="light"`). The inline
  * script in the layout applies a stored choice before paint, so this control
  * only has to flip the attribute and remember it.
  */
