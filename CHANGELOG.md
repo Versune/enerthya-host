@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.12.56](https://github.com/Versune/enerthya-host/compare/v0.12.55...v0.12.56) (2026-12-13)
+
+
+### Features
+
+* **install:** install beside another stack without touching it ([#261](https://github.com/Versune/enerthya-host/issues/261)) ([18868b8](https://github.com/Versune/enerthya-host/commit/18868b84f800f86f50767397af417a00b41c923c))
+
 ## [0.12.55](https://github.com/Versune/enerthya-host/compare/v0.12.54...v0.12.55) (2026-12-13)
 
 
