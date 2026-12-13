@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.12.54](https://github.com/Versune/enerthya-host/compare/v0.12.53...v0.12.54) (2026-12-13)
+
+
+### Features
+
+* back up the panel itself and restore it on a new server ([#256](https://github.com/Versune/enerthya-host/issues/256)) ([c7a7de8](https://github.com/Versune/enerthya-host/commit/c7a7de84bc5123d57cc751bd2192c786a4dae6ff))
+
+
+### Bug Fixes
+
+* **backup:** verify a database in use against the instant it was dumped ([#255](https://github.com/Versune/enerthya-host/issues/255)) ([f9099eb](https://github.com/Versune/enerthya-host/commit/f9099eb188fad5cd8dcf3125d9408654a9342fdf))
+
 ## [0.12.53](https://github.com/Versune/enerthya-host/compare/v0.12.52...v0.12.53) (2026-12-13)
 
 
