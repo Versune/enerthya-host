@@ -1,5 +1,17 @@
 # Changelog
 
+## [1.2.0](https://github.com/Versune/enerthya-host/compare/v1.1.0...v1.2.0) (2026-12-13)
+
+
+### Features
+
+* let an AI assistant read the panel through MCP ([#274](https://github.com/Versune/enerthya-host/issues/274)) ([e36d645](https://github.com/Versune/enerthya-host/commit/e36d645d26f7db3829bfb2d2d2d626bef64e668e))
+
+
+### Bug Fixes
+
+* keep the worker running when a container prints a lot ([#273](https://github.com/Versune/enerthya-host/issues/273)) ([afad912](https://github.com/Versune/enerthya-host/commit/afad91285b4f0fb53ef61596e27e8b30af9db649))
+
 ## [1.1.0](https://github.com/Versune/enerthya-host/compare/v1.0.0...v1.1.0) (2026-12-13)
 
 
