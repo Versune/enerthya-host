@@ -39,8 +39,9 @@ services:
 What the panel does with it:
 
 - reads the file at deploy time, so editing the stack is a commit, not a panel setting;
-- creates `enerthya-app-<slug>-<deployment>` as the network and `enerthya-<slug>-redis-data` as the
-  volume, both labelled so the orphan sweep can find them;
+- creates `enerthya-app-<slug>-<deployment>` as the network and
+  `enerthya-app-<application id>-redis-data` as the volume (a stack deployed before this naming keeps
+  the `enerthya-<slug>-redis-data` volume it created), both labelled so the orphan sweep can find them;
 - starts `cache` first, waits for its `redis-cli ping`, then starts `web` — `depends_on` with
   `condition: service_healthy` is a guarantee, everything else is only ordering;
 - sends traffic to `web` on the published port and points the proxy at it once its own health check

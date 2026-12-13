@@ -37,6 +37,7 @@ export type ComposeStack = { services: ComposeService[]; entry: string };
 
 export type ComposePlan = {
   network: string;
+  /** Volume names as the file writes them; the worker resolves the Docker ones. */
   volumes: string[];
   containers: { service: string; name: string; entry: boolean }[];
   startOrder: string[];
@@ -504,17 +505,28 @@ function slugOf(slug: string): string {
 }
 
 /**
- * The Docker volume a named Compose volume becomes: scoped to the application,
- * so the data outlives a deployment and a second stack cannot read it.
+ * The Docker volume a named Compose volume becomes. It carries the application
+ * id, which is unique on the install, so the data outlives a deployment and no
+ * other stack can reach it.
  */
-export function composeVolumeName(slug: string, name: string): string {
+export function composeVolumeName(applicationId: string, name: string): string {
+  return `enerthya-app-${applicationId}-${name}`;
+}
+
+/**
+ * The name earlier releases gave volumes. A slug is only unique inside one
+ * environment, so two stacks with the same name shared the volume. Kept to find
+ * the data an earlier release wrote.
+ */
+export function legacyComposeVolumeName(slug: string, name: string): string {
   return `enerthya-${slugOf(slug)}-${name}`;
 }
 
 /**
  * Turns a parsed stack into the names the worker creates. Networks are scoped to
- * the deployment so the previous stack keeps serving during a swap; volumes are
- * scoped to the application so data outlives a deploy.
+ * the deployment so the previous stack keeps serving during a swap. Volumes stay
+ * as the file names them: which Docker volume holds each one depends on what
+ * already exists on the host.
  */
 export function planStack(
   stack: ComposeStack,
@@ -524,9 +536,7 @@ export function planStack(
   const suffix = options.deploymentId.slice(0, 8);
   const volumes = [
     ...new Set(stack.services.flatMap((service) => service.volumes.map((volume) => volume.name))),
-  ]
-    .sort()
-    .map((name) => composeVolumeName(slug, name));
+  ].sort();
 
   return {
     network: `enerthya-app-${slug}-${suffix}`,

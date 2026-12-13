@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { parseCompose, planStack } from "../src/compose";
+import {
+  composeVolumeName,
+  legacyComposeVolumeName,
+  parseCompose,
+  planStack,
+} from "../src/compose";
 
 const validStack = `
 services:
@@ -159,14 +164,24 @@ services:
   });
 });
 
+describe("composeVolumeName", () => {
+  it("separates two applications that share a slug", () => {
+    expect(composeVolumeName("app-prod", "data")).toBe("enerthya-app-app-prod-data");
+    expect(composeVolumeName("app-prod", "data")).not.toBe(
+      composeVolumeName("app-staging", "data"),
+    );
+    expect(legacyComposeVolumeName("Acme Store", "data")).toBe("enerthya-acme-store-data");
+  });
+});
+
 describe("planStack", () => {
-  it("scopes the network to the deployment and the volumes to the application", () => {
+  it("scopes the network to the deployment and lists the volumes the file names", () => {
     const { stack } = parseCompose(validStack);
     if (!stack) throw new Error("the fixture must parse");
 
     const plan = planStack(stack, { slug: "Acme Store", deploymentId: "0f1e2d3c4b5a" });
     expect(plan.network).toBe("enerthya-app-acme-store-0f1e2d3c");
-    expect(plan.volumes).toEqual(["enerthya-acme-store-redis-data"]);
+    expect(plan.volumes).toEqual(["redis-data"]);
     expect(plan.containers).toEqual([
       { service: "web", name: expect.stringContaining("-web"), entry: true },
       { service: "cache", name: expect.stringContaining("-cache"), entry: false },

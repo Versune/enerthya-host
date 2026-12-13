@@ -108,6 +108,10 @@ test("the compose example reaches healthy services and answers on its entry port
     expect(cache?.finishedAt?.getTime()).toBeLessThanOrEqual(web?.startedAt?.getTime() ?? 0);
     expect(deployment?.log).toContain("Waiting for cache to be healthy.");
     expect(deployment?.log).toContain("Service cache is healthy.");
+    // The volume belongs to this application, not to every stack with its name.
+    expect(deployment?.log).toContain(
+      `Volume redis-data: enerthya-app-${applicationId}-redis-data.`,
+    );
 
     const entry = await request.get(`http://127.0.0.1:${deployment?.hostPort}/`);
     expect(entry.status()).toBe(200);

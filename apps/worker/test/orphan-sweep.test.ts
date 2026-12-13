@@ -69,6 +69,11 @@ describe("sweepOrphanResources", () => {
         { Name: "enerthya-db-live", CreatedAt: old },
         { Name: "enerthya-db-young", CreatedAt: young },
         { Name: "other-volume", CreatedAt: old },
+        {
+          Name: "enerthya-db-stack-data",
+          CreatedAt: old,
+          Labels: { "enerthya.application": "app-live" },
+        },
       ],
     });
     volumeNames.mockResolvedValue(new Set(["enerthya-db-live"]));

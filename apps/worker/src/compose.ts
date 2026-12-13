@@ -5,8 +5,10 @@ import {
   type ComposeService,
   type ComposeStack,
   composeVolumeName,
+  legacyComposeVolumeName,
   parseCompose,
 } from "@enerthya/core/compose";
+import { inspectVolume, isVolumeMountedBy, type RuntimeConnection } from "@enerthya/core/runtime";
 
 /**
  * The file names a repository may use for its stack, in the order they are
@@ -67,15 +69,53 @@ export async function readComposeStack(dir: string): Promise<{
   return { stack, file };
 }
 
+/**
+ * Which Docker volume holds each volume of the file.
+ *
+ * Earlier releases named volumes after the slug, which two stacks can share.
+ * The label says which application created one, so its owner keeps using it and
+ * every other application gets its own. An application that is still mounting a
+ * volume it does not own is refused: moving it would start it on an empty
+ * volume and then hand it the traffic.
+ */
+export async function resolveComposeVolumes(
+  client: RuntimeConnection["client"],
+  application: { id: string; slug: string },
+  names: string[],
+): Promise<Map<string, string>> {
+  const resolved = new Map<string, string>();
+  for (const name of names) {
+    const own = composeVolumeName(application.id, name);
+    const legacy = legacyComposeVolumeName(application.slug, name);
+    const earlier = (await inspectVolume(client, own)) ? null : await inspectVolume(client, legacy);
+
+    if (earlier?.labels["enerthya.application"] === application.id) {
+      resolved.set(name, legacy);
+      continue;
+    }
+    if (earlier && (await isVolumeMountedBy(client, application.id, legacy))) {
+      throw new Error(
+        `The volume "${name}" is stored in ${legacy}, which another application created and may also be writing to. ` +
+          "Deploying now would start this one with an empty volume, so nothing was changed. " +
+          `Stop the writers, copy the data to ${own}, then deploy again: ` +
+          `docker run --rm -v ${legacy}:/from:ro -v ${own}:/to alpine cp -a /from/. /to/`,
+      );
+    }
+    resolved.set(name, own);
+  }
+  return resolved;
+}
+
 /** The mount the service's short `name:/path` entry becomes in Docker. */
 export function composeVolumeMounts(
-  slug: string,
+  volumes: Map<string, string>,
   service: ComposeService,
 ): { source: string; target: string }[] {
-  return service.volumes.map((volume) => ({
-    source: composeVolumeName(slug, volume.name),
-    target: volume.target,
-  }));
+  return service.volumes.map((volume) => {
+    const source = volumes.get(volume.name);
+    if (!source) throw new Error(`The volume ${volume.name} was not prepared.`);
+    return { source, target: volume.target };
+  });
 }
 
 /**

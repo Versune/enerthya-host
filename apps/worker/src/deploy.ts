@@ -55,7 +55,12 @@ import {
   withApplicationLock,
 } from "@enerthya/db";
 import { execa } from "execa";
-import { composeVolumeMounts, mergeServiceEnvironment, readComposeStack } from "./compose";
+import {
+  composeVolumeMounts,
+  mergeServiceEnvironment,
+  readComposeStack,
+  resolveComposeVolumes,
+} from "./compose";
 import { isStepDone } from "./deploy-steps";
 import { imageTagFor } from "./naming";
 import { notifyFailure } from "./notify";
@@ -837,6 +842,8 @@ type ComposeDeployment = {
   plan: ComposePlan;
   services: ComposeService[];
   entry: ComposeService;
+  /** Volume name in the file → the Docker volume that holds it. */
+  volumes: Map<string, string>;
   /** Service name → the image this run starts, filled before anything starts. */
   images: Map<string, string>;
   /** Containers this deployment created or adopted, in start order. */
@@ -887,6 +894,7 @@ async function checkoutCompose(
       plan,
       services: stack.services,
       entry,
+      volumes: new Map(),
       images: new Map(),
       containers: new Map(),
       failingService: null,
@@ -988,10 +996,17 @@ async function startComposeStack(
   deployment.failingService = null;
 
   // The network is per deployment and the volumes per application: a new stack
-  // starts beside the old one, and its data outlives both.
+  // starts beside the old one, and its data outlives both. Volumes are resolved
+  // first, because that can refuse the deployment.
+  deployment.volumes = await resolveComposeVolumes(
+    client,
+    { id: target.applicationId, slug: target.applicationSlug },
+    deployment.plan.volumes,
+  );
   await ensureNetwork(client, deployment.plan.network, labels);
-  for (const volume of deployment.plan.volumes) {
+  for (const [name, volume] of deployment.volumes) {
     await ensureVolume(client, volume, labels);
+    await log(`Volume ${name}: ${volume}.`);
   }
 
   let entry: { id: string; hostPort: number } | null = null;
@@ -1127,7 +1142,7 @@ async function ensureServiceContainer(
     memoryMb: 512,
     nanoCpus: 1_000_000_000,
     pidsLimit: 512,
-    volumes: composeVolumeMounts(target.applicationSlug, service),
+    volumes: composeVolumeMounts(deployment.volumes, service),
     command: service.command ? ["/bin/sh", "-c", service.command] : undefined,
     network: deployment.plan.network,
     networkAliases: [service.name],

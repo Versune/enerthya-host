@@ -12,6 +12,7 @@ export {
   type ComposeService,
   type ComposeStack,
   composeVolumeName,
+  legacyComposeVolumeName,
   parseCompose,
   planStack,
 } from "./compose";
@@ -46,6 +47,8 @@ export {
   ensureVolume,
   execCapture,
   execInContainer,
+  inspectVolume,
+  isVolumeMountedBy,
   listApplicationContainers,
   missingRuntimeMessage,
   openTerminal,

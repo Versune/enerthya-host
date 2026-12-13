@@ -539,6 +539,36 @@ export async function removeNetwork(client: Docker, name: string): Promise<void>
   }
 }
 
+/**
+ * A volume's labels, or null when it does not exist. Any other failure is
+ * thrown: "the runtime did not answer" must never read as "there is no data".
+ */
+export async function inspectVolume(
+  client: Docker,
+  name: string,
+): Promise<{ labels: Record<string, string> } | null> {
+  try {
+    const volume = await client.getVolume(name).inspect();
+    return { labels: volume.Labels ?? {} };
+  } catch (error) {
+    if ((error as { statusCode?: number }).statusCode === 404) return null;
+    throw error;
+  }
+}
+
+/** Whether a container of this application, running or not, mounts the volume. */
+export async function isVolumeMountedBy(
+  client: Docker,
+  applicationId: string,
+  name: string,
+): Promise<boolean> {
+  const containers = await client.listContainers({
+    all: true,
+    filters: { label: [`enerthya.application=${applicationId}`] },
+  });
+  return containers.some((container) => container.Mounts?.some((mount) => mount.Name === name));
+}
+
 export async function removeVolume(client: Docker, name: string): Promise<void> {
   try {
     await client.getVolume(name).remove();

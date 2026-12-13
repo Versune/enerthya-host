@@ -73,7 +73,11 @@ export async function sweepOrphanResources(
       removedContainers.push(container.Id);
     }
 
-    const volumes = (await runtime.client.listVolumes()).Volumes ?? [];
+    // A stack called "db" had volumes named enerthya-db-*, like a managed
+    // database's. Those carry an application label; a database's never does.
+    const volumes = ((await runtime.client.listVolumes()).Volumes ?? []).filter(
+      (volume) => !volume.Labels?.["enerthya.application"],
+    );
     const managedNames = volumes
       .map((volume) => volume.Name)
       .filter((name) => name.startsWith("enerthya-db-"));
