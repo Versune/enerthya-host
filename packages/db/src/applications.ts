@@ -1,6 +1,6 @@
-import { and, asc, count, eq, inArray } from "drizzle-orm";
+import { and, asc, count, eq, inArray, notExists } from "drizzle-orm";
 import type { Database } from "./client";
-import { applications, environments, projects, servers } from "./schema";
+import { applications, deployments, environments, projects, servers } from "./schema";
 
 export type ApplicationSummary = {
   id: string;
@@ -14,6 +14,8 @@ export type ApplicationSummary = {
   buildType: "dockerfile" | "nixpacks" | "docker-compose";
   port: number;
   healthcheckPath: string;
+  /** Host paths a background service mounts; null means none. */
+  volumes: { source: string; target: string }[] | null;
   environmentId: string;
   environmentName: string;
   environmentSlug: string;
@@ -42,6 +44,7 @@ export async function selectApplications(
       buildType: applications.buildType,
       port: applications.port,
       healthcheckPath: applications.healthcheckPath,
+      volumes: applications.volumes,
       environmentId: applications.environmentId,
       environmentName: environments.name,
       environmentSlug: environments.slug,
@@ -77,6 +80,7 @@ export async function selectApplication(
       buildType: applications.buildType,
       port: applications.port,
       healthcheckPath: applications.healthcheckPath,
+      volumes: applications.volumes,
       environmentId: applications.environmentId,
       environmentName: environments.name,
       environmentSlug: environments.slug,
@@ -153,6 +157,74 @@ export async function selectExistingApplicationIds(
     .from(applications)
     .where(inArray(applications.id, ids));
   return new Set(rows.map((row) => row.id));
+}
+
+/** What an operator may change on an existing application. The slug is absent on
+ * purpose: container and volume names are derived from it. */
+export type ApplicationSettings = Pick<
+  typeof applications.$inferInsert,
+  | "name"
+  | "sourceType"
+  | "gitUrl"
+  | "gitBranch"
+  | "dockerImage"
+  | "port"
+  | "healthcheckPath"
+  | "volumes"
+  | "deployKeyEncrypted"
+>;
+
+/**
+ * Stores new settings unless a deployment of this application is queued or
+ * running: an interrupted one resumes from its finished steps, and those were
+ * done with the old settings. The condition is part of the UPDATE, so nothing
+ * can be claimed between a check and the write.
+ */
+export async function updateApplicationSettings(
+  db: Database,
+  organizationId: string,
+  id: string,
+  values: ApplicationSettings,
+): Promise<"updated" | "busy" | "missing"> {
+  const owned = and(
+    eq(applications.id, id),
+    inArray(
+      applications.environmentId,
+      db
+        .select({ id: environments.id })
+        .from(environments)
+        .innerJoin(projects, eq(environments.projectId, projects.id))
+        .where(eq(projects.organizationId, organizationId)),
+    ),
+  );
+  const updated = await db
+    .update(applications)
+    .set({ ...values, updatedAt: new Date() })
+    .where(
+      and(
+        owned,
+        notExists(
+          db
+            .select({ id: deployments.id })
+            .from(deployments)
+            .where(
+              and(
+                eq(deployments.applicationId, id),
+                inArray(deployments.status, ["queued", "building", "deploying", "healthcheck"]),
+              ),
+            ),
+        ),
+      ),
+    )
+    .returning({ id: applications.id });
+  if (updated.length > 0) return "updated";
+
+  const existing = await db
+    .select({ id: applications.id })
+    .from(applications)
+    .where(owned)
+    .limit(1);
+  return existing.length > 0 ? "busy" : "missing";
 }
 
 export async function removeApplication(

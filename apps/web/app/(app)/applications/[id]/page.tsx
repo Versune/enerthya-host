@@ -3,6 +3,7 @@ import { Boxes, Globe, KeyRound } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
+import { ApplicationSettings } from "@/components/applications/ApplicationSettings";
 import { ContainerLogs } from "@/components/applications/ContainerLogs";
 import { ContainerStats } from "@/components/applications/ContainerStats";
 import { DomainActions } from "@/components/applications/DomainActions";
@@ -239,6 +240,8 @@ export default async function ApplicationPage({ params }: { params: Promise<{ id
           </details>
         ) : null}
       </section>
+
+      {canWrite ? <ApplicationSettings application={application} /> : null}
     </>
   );
 }
