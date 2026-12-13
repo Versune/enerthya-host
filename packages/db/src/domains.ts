@@ -1,4 +1,4 @@
-import { and, desc, eq } from "drizzle-orm";
+import { and, desc, eq, inArray } from "drizzle-orm";
 import type { Database } from "./client";
 import { applicationInOrganization } from "./deployments";
 import { applications, deployments, domains } from "./schema";
@@ -42,7 +42,7 @@ export async function insertDomain(
   // Domains route HTTP traffic: a background service has no published port and
   // a stored route for it would poison the install-wide proxy document. A
   // Compose stack publishes its entry service's port, so it keeps one.
-  if (application?.kind !== "web" && application?.kind !== "compose") return false;
+  if (!application || !ROUTABLE_KINDS.includes(application.kind)) return false;
   await db.insert(domains).values({
     id: input.id,
     applicationId: input.applicationId,
@@ -79,6 +79,12 @@ export async function applicationHasDomains(db: Database, applicationId: string)
   return rows.length > 0;
 }
 
+/**
+ * The kinds a hostname can point at: both publish one HTTP port. Accepting a
+ * domain and routing it read the same list, so one cannot drift from the other.
+ */
+const ROUTABLE_KINDS: (typeof applications.$inferSelect)["kind"][] = ["web", "compose"];
+
 export type DomainRoute = { hostname: string; port: number };
 
 /**
@@ -96,7 +102,7 @@ export async function selectDomainRoutes(db: Database): Promise<DomainRoute[]> {
     .from(domains)
     .innerJoin(applications, eq(domains.applicationId, applications.id))
     .innerJoin(deployments, eq(deployments.applicationId, applications.id))
-    .where(and(eq(deployments.status, "running"), eq(applications.kind, "web")))
+    .where(and(eq(deployments.status, "running"), inArray(applications.kind, ROUTABLE_KINDS)))
     .orderBy(desc(deployments.finishedAt));
 
   const newestPort = new Map<string, number>();
