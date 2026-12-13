@@ -1,0 +1,73 @@
+import { decryptSecret } from "@enerthya/core/crypto";
+import {
+  listApplicationContainers,
+  missingRuntimeMessage,
+  type RuntimeConnection,
+  removeApplicationVolumes,
+  stopAndRemove,
+} from "@enerthya/core/runtime";
+import { connectServerRuntime, type ServerTarget } from "@enerthya/core/transport";
+import {
+  getDb,
+  type RemoteServer,
+  selectApplicationServers,
+  selectContainerServer,
+} from "@enerthya/db";
+
+/** The transport target for a remote server row. The key stays in memory. */
+export function serverTransport(server: RemoteServer): ServerTarget {
+  return {
+    id: server.id,
+    host: server.host,
+    port: server.port,
+    username: server.username,
+    privateKey: server.privateKeyEncrypted ? decryptSecret(server.privateKeyEncrypted) : "",
+    expectedHostKey: server.hostKeyFingerprint,
+    socketPath: server.socketPath,
+    runtime: server.runtime,
+  };
+}
+
+/** The runtime of one host; null stands for this machine. */
+async function connectHost(server: RemoteServer | null): Promise<RuntimeConnection> {
+  const runtime = await connectServerRuntime(server ? serverTransport(server) : null);
+  if (!runtime) throw new Error(missingRuntimeMessage());
+  return runtime;
+}
+
+/** The runtime that holds a deployed container, wherever it was placed. */
+export async function connectContainerHost(containerId: string): Promise<RuntimeConnection> {
+  return connectHost(await selectContainerServer(getDb(), containerId));
+}
+
+/**
+ * Stops and removes an application's containers on one host. Volumes stay
+ * unless they were asked for; the names of those still in use are returned.
+ */
+export async function removeApplicationFrom(
+  server: RemoteServer | null,
+  applicationId: string,
+  { deleteData = false }: { deleteData?: boolean } = {},
+): Promise<string[]> {
+  const { client } = await connectHost(server);
+  for (const container of await listApplicationContainers(client, applicationId)) {
+    await stopAndRemove(client, container.id);
+  }
+  return deleteData ? removeApplicationVolumes(client, applicationId) : [];
+}
+
+/**
+ * The same on every host the application ran on. It throws when one does not
+ * answer: its containers may still run, so the caller keeps the row that names
+ * them.
+ */
+export async function removeApplicationEverywhere(
+  applicationId: string,
+  options: { deleteData?: boolean } = {},
+): Promise<string[]> {
+  const inUse: string[] = [];
+  for (const server of await selectApplicationServers(getDb(), applicationId)) {
+    inUse.push(...(await removeApplicationFrom(server, applicationId, options)));
+  }
+  return inUse;
+}

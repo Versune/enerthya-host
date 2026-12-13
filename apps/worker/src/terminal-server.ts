@@ -12,9 +12,10 @@
  * Sessions are keyed by an id the panel creates, capped in number and in
  * lifetime, and closed when their stream ends.
  */
-import { connectRuntime, openTerminal, type TerminalSession } from "@enerthya/core/runtime";
+import { openTerminal, type TerminalSession } from "@enerthya/core/runtime";
 import { type ChannelListener, getDb, listenToChannel, notifyChannel } from "@enerthya/db";
 import { logger } from "./log";
+import { connectContainerHost } from "./server-runtime";
 
 const MAX_SESSIONS = 8;
 const MAX_LIFETIME_MS = 30 * 60_000;
@@ -67,22 +68,8 @@ export function startTerminalServer(databaseUrl: string): ChannelListener {
     }
 
     reserving += 1;
-    const runtime = await connectRuntime().catch(() => null);
-    if (!runtime) {
-      reserving -= 1;
-      await notifyChannel(
-        db,
-        "terminal_output",
-        JSON.stringify({
-          sessionId: message.sessionId,
-          applicationId: message.applicationId,
-          error: "No container runtime answered.",
-        }),
-      );
-      return;
-    }
-
     try {
+      const runtime = await connectContainerHost(message.containerId);
       const session = await openTerminal(runtime.client, message.containerId, {
         cols: message.cols ?? 80,
         rows: message.rows ?? 24,

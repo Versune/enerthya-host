@@ -4,7 +4,7 @@ import type { Duplex } from "node:stream";
 import Docker from "dockerode";
 import { Client, type ClientChannel } from "ssh2";
 import { connectRuntime, type RuntimeConnection, type RuntimeKind } from "./runtime";
-import { checkHostKey } from "./ssh";
+import { checkHostKey, probeForwarding } from "./ssh";
 
 /**
  * The worker's second transport: the Docker API of a remote host, reached
@@ -392,15 +392,15 @@ export async function connectServerRuntime(
   const address = `ssh://${target.username}@${target.host}:${target.port}`;
   // docker-modem stores `opts.agent` and sets it on every request; the
   // dockerode types do not declare it, so the option is named here once.
-  const dockerOptions: Docker.DockerOptions & { agent: Agent } = {
-    agent: transport.agent,
-    // A request that hangs must fail in seconds, not hold a BullMQ slot.
-    timeout: timeoutValue(options.timeoutMs),
-  };
+  const dockerOptions: Docker.DockerOptions & { agent: Agent } = { agent: transport.agent };
+  // Only the first question has a deadline. docker-modem applies `timeout` to
+  // the silence of every request, and a build step, a pull or a quiet log is
+  // silent for longer than any useful one. A link that dies later is noticed by
+  // the SSH keepalives, which end every request on it.
   const client = new Docker(dockerOptions);
 
   try {
-    await client.ping();
+    await new Docker({ ...dockerOptions, timeout: timeoutValue(options.timeoutMs) }).ping();
   } catch (error) {
     // A dead connection is evicted; the next call reconnects and re-verifies.
     await closeServerRuntime(target.id);
@@ -481,5 +481,9 @@ export async function openHealthcheckTunnel(
     return { url: `http://127.0.0.1:${hostPort}`, close: async () => undefined };
   }
   const transport = await getTransport(target, options.timeoutMs);
+  // Asked first: through the tunnel a refusal looks like an application that
+  // does not answer, and the poll would wait its full minute to say so.
+  const refusal = await probeForwarding(transport.client, hostPort);
+  if (refusal) throw new Error(refusal);
   return openTunnel(transport.client, "127.0.0.1", hostPort);
 }

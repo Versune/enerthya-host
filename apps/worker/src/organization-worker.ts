@@ -22,6 +22,7 @@ import {
 import { Worker } from "bullmq";
 import { logger } from "./log";
 import { publishAllRoutes } from "./proxy-server";
+import { removeApplicationFrom } from "./server-runtime";
 
 const BACKUP_DIR = process.env.ENERTHYA_BACKUP_DIR ?? "/data/enerthya/backups";
 
@@ -73,6 +74,12 @@ export async function runOrganizationTeardown(organizationId: string): Promise<v
     }
   }
 
+  // Last, so a host that does not answer delays only its own containers. The
+  // manifest stays until every one has answered.
+  for (const { applicationId, server } of manifest.remoteApplications ?? []) {
+    await removeApplicationFrom(server, applicationId);
+  }
+
   await deleteOrganizationTeardown(db, organizationId);
   await publishAllRoutes();
 }
@@ -94,7 +101,7 @@ export async function reconcileOrganizationTeardowns(redisUrl: string): Promise<
 }
 
 export function startOrganizationWorker(redisUrl: string): Worker {
-  return new Worker(
+  const worker = new Worker(
     ORGANIZATION_QUEUE,
     async (job) => {
       const data = job.data as OrganizationJob;
@@ -105,4 +112,12 @@ export function startOrganizationWorker(redisUrl: string): Worker {
       concurrency: 1,
     },
   );
+  // The row stays, so the removal can be asked for again; this says why.
+  worker.on("failed", (job, error) =>
+    logger.error(
+      { organizationId: job?.data?.organizationId, err: error.message },
+      "organization removal failed",
+    ),
+  );
+  return worker;
 }

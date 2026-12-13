@@ -1,15 +1,12 @@
 import { rm } from "node:fs/promises";
 import { PROJECT_QUEUE, type ProjectJob, redisConnection } from "@enerthya/core/queue";
-import {
-  connectRuntime,
-  listApplicationContainers,
-  removeVolume,
-  stopAndRemove,
-} from "@enerthya/core/runtime";
+import { connectRuntime, removeVolume, stopAndRemove } from "@enerthya/core/runtime";
 import { deleteObject, s3ConfigFromEnv } from "@enerthya/core/s3";
 import { getDb, removeProject, selectProjectTeardown, withAdvisoryLock } from "@enerthya/db";
 import { Worker } from "bullmq";
+import { logger } from "./log";
 import { publishAllRoutes } from "./proxy-server";
+import { removeApplicationEverywhere } from "./server-runtime";
 
 const BACKUP_DIR = process.env.ENERTHYA_BACKUP_DIR ?? "/data/enerthya/backups";
 
@@ -32,10 +29,7 @@ export async function runProjectTeardown(projectId: string, organizationId: stri
       if (!runtime) throw new Error("No container runtime answered.");
 
       for (const applicationId of manifest.applicationIds) {
-        const containers = await listApplicationContainers(runtime.client, applicationId);
-        for (const container of containers) {
-          await stopAndRemove(runtime.client, container.id);
-        }
+        await removeApplicationEverywhere(applicationId);
       }
 
       for (const database of manifest.databases) {
@@ -73,7 +67,7 @@ export async function runProjectTeardown(projectId: string, organizationId: stri
 }
 
 export function startProjectWorker(redisUrl: string): Worker {
-  return new Worker(
+  const worker = new Worker(
     PROJECT_QUEUE,
     async (job) => {
       const data = job.data as ProjectJob;
@@ -84,4 +78,9 @@ export function startProjectWorker(redisUrl: string): Worker {
       concurrency: 1,
     },
   );
+  // The row stays, so the removal can be asked for again; this says why.
+  worker.on("failed", (job, error) =>
+    logger.error({ projectId: job?.data?.projectId, err: error.message }, "project removal failed"),
+  );
+  return worker;
 }

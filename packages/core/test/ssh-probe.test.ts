@@ -17,7 +17,7 @@ type Fixture = {
   close: () => Promise<void>;
 };
 
-function startServer(output: string): Promise<Fixture> {
+function startServer(output: string, { forwarding = true } = {}): Promise<Fixture> {
   const hostKeys = generateDeployKey();
   const commands: string[] = [];
 
@@ -31,6 +31,9 @@ function startServer(output: string): Promise<Fixture> {
         else context.reject();
       })
       .on("ready", () => {
+        // Without a listener ssh2 refuses the channel as prohibited, which is
+        // what OpenSSH answers with `AllowTcpForwarding no`.
+        if (forwarding) client.on("tcpip", (accept) => accept().end());
         client.on("session", (accept) => {
           const session = accept();
           session.on("exec", (acceptExec, _reject, info) => {
@@ -108,6 +111,7 @@ describe("probeServer", () => {
         daemon: true,
         socketPath: "/var/run/docker.sock",
         error: null,
+        forwardingError: null,
         fingerprint: fixture.fingerprint,
       });
       // The probe asks the daemon for its version; `docker --version` alone
@@ -115,6 +119,19 @@ describe("probeServer", () => {
       expect(fixture.commands).toHaveLength(1);
       expect(fixture.commands[0]).toContain("docker info --format");
       expect(fixture.commands[0]).toContain("-S");
+    } finally {
+      await fixture.close();
+    }
+  });
+
+  it("says when SSH would keep the panel away from the applications", async () => {
+    const fixture = await startServer("socket /var/run/docker.sock\ndaemon docker 0 27.3.1\n", {
+      forwarding: false,
+    });
+    try {
+      const result = await probeServer(target(fixture.port, fixture.fingerprint), 4_000);
+      expect(result).toMatchObject({ ok: true, daemon: true, error: null });
+      if (result.ok) expect(result.forwardingError).toMatch(/AllowTcpForwarding yes/);
     } finally {
       await fixture.close();
     }

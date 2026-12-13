@@ -40,8 +40,8 @@ export async function GET() {
     }, 5_000);
   });
 
-  if (!sample) return Response.json({ error: "The worker did not answer." }, { status: 504 });
   release();
+  if (!sample) return Response.json({ error: "The worker did not answer." }, { status: 504 });
   if (typeof sample.error === "string")
     return Response.json({ error: sample.error }, { status: 503 });
   return Response.json(sample);
