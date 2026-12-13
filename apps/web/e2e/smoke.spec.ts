@@ -1,5 +1,13 @@
 import { randomUUID } from "node:crypto";
-import { backups, createDb, databases, environments, organizations, projects } from "@enerthya/db";
+import {
+  backups,
+  createDb,
+  databases,
+  environments,
+  organizations,
+  projects,
+  users,
+} from "@enerthya/db";
 import { expect, type Page, test } from "@playwright/test";
 
 const STAMP = Date.now().toString(36);
@@ -33,8 +41,29 @@ async function signIn(page: Page) {
   );
 }
 
+/** The database the dev server under test uses; see playwright.config.ts. */
+function suiteDatabase() {
+  return createDb(
+    process.env.E2E_DATABASE_URL ?? "postgres://enerthya:enerthya@127.0.0.1:5432/enerthya_e2e",
+  );
+}
+
 test.describe
   .serial("accounts", () => {
+    // A retry runs the whole group again, and its first step signs up the first
+    // account. The failed attempt already created one, which closes
+    // registration, so without this no retry could ever pass.
+    test.beforeAll(async () => {
+      if (test.info().retry === 0) return;
+      const db = suiteDatabase();
+      try {
+        await db.delete(organizations);
+        await db.delete(users);
+      } finally {
+        await db.$client.end();
+      }
+    });
+
     test("an anonymous visitor lands on sign-in", async ({ page }) => {
       await page.goto("/");
 
@@ -274,7 +303,8 @@ test.describe
 
       // Settings can change after creation, and survive a reload.
       await page.goto(application ?? "/applications");
-      const settings = page.locator("details", { hasText: "Edit settings" });
+      // While a page streams in, a hidden copy of it exists outside #main.
+      const settings = page.locator("#main").locator("details", { hasText: "Edit settings" });
       await settings.locator("summary").click();
       await expect(settings.locator('form[data-hydrated="true"]')).toBeVisible();
       await settings.getByLabel("Branch").fill("release");
@@ -387,9 +417,7 @@ test.describe
     test("backup history is paginated per database and scoped to its organization", async ({
       page,
     }) => {
-      const db = createDb(
-        process.env.E2E_DATABASE_URL ?? "postgres://enerthya:enerthya@127.0.0.1:5432/enerthya_e2e",
-      );
+      const db = suiteDatabase();
       const newestDatabaseId = randomUUID();
       const otherDatabaseId = randomUUID();
       const emptyDatabaseId = randomUUID();

@@ -13,6 +13,22 @@ describe("deploy keys", () => {
     expect(publicKeyFromPrivate(key.privateKey, "app")).toBe(key.publicKey);
   });
 
+  it("never hands out a key that cannot be read back", () => {
+    const good = generateDeployKey("app");
+    const broken = good.privateKey.replace(/\n[^\n]+\n/, "\nAAAA\n");
+    expect(publicKeyFromPrivate(broken)).toBeNull();
+
+    const pairs = [broken, broken, good.privateKey];
+    const key = generateDeployKey("app", () => ({
+      private: pairs.shift() ?? "",
+      public: good.publicKey.replace(/ app$/, ""),
+    }));
+    expect(key).toEqual(good);
+    expect(() => generateDeployKey("app", () => ({ private: broken, public: "" }))).toThrow(
+      /usable SSH key/,
+    );
+  });
+
   it("returns null for something that is not a key", () => {
     expect(publicKeyFromPrivate("not a key")).toBeNull();
   });

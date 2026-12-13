@@ -7,9 +7,22 @@ import ssh2 from "ssh2";
  */
 export type DeployKey = { privateKey: string; publicKey: string };
 
-export function generateDeployKey(comment = "enerthya-host"): DeployKey {
-  const pair = ssh2.utils.generateKeyPairSync("ed25519");
-  return { privateKey: pair.private, publicKey: `${pair.public} ${comment}` };
+/**
+ * About one ed25519 key in 360 that ssh2 generates cannot be read back, by ssh2
+ * or by OpenSSH. Such a key would be stored and never clone anything, so each
+ * one is parsed before it is used.
+ */
+export function generateDeployKey(
+  comment = "enerthya-host",
+  generate: () => { private: string; public: string } = () =>
+    ssh2.utils.generateKeyPairSync("ed25519"),
+): DeployKey {
+  for (let attempt = 0; attempt < 10; attempt += 1) {
+    const pair = generate();
+    if (ssh2.utils.parseKey(pair.private) instanceof Error) continue;
+    return { privateKey: pair.private, publicKey: `${pair.public} ${comment}` };
+  }
+  throw new Error("Could not generate a usable SSH key.");
 }
 
 /** Rebuilds the public half from the stored private key. */

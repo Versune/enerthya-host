@@ -1,5 +1,6 @@
-import { Server, type ServerChannel, utils } from "ssh2";
+import { Server, type ServerChannel } from "ssh2";
 import { describe, expect, it } from "vitest";
+import { generateDeployKey } from "../src/deploy-key";
 import { hostKeyFingerprint, probeServer } from "../src/ssh";
 
 /**
@@ -17,10 +18,10 @@ type Fixture = {
 };
 
 function startServer(output: string): Promise<Fixture> {
-  const hostKeys = utils.generateKeyPairSync("ed25519");
+  const hostKeys = generateDeployKey();
   const commands: string[] = [];
 
-  const server = new Server({ hostKeys: [hostKeys.private] }, (client) => {
+  const server = new Server({ hostKeys: [hostKeys.privateKey] }, (client) => {
     client
       // The refusal test aborts the handshake on purpose; the server sees a
       // KEY_EXCHANGE_FAILED disconnect and must not take the runner down.
@@ -49,7 +50,9 @@ function startServer(output: string): Promise<Fixture> {
       if (!address || typeof address === "string") throw new Error("no port");
       resolve({
         port: address.port,
-        fingerprint: hostKeyFingerprint(Buffer.from(hostKeys.public.split(" ")[1] ?? "", "base64")),
+        fingerprint: hostKeyFingerprint(
+          Buffer.from(hostKeys.publicKey.split(" ")[1] ?? "", "base64"),
+        ),
         commands,
         close: () =>
           new Promise<void>((done) => {
@@ -66,7 +69,7 @@ const target = (port: number, expectedHostKey?: string) => ({
   host: "127.0.0.1",
   port,
   username: "deploy",
-  privateKey: utils.generateKeyPairSync("ed25519").private,
+  privateKey: generateDeployKey().privateKey,
   expectedHostKey,
 });
 
