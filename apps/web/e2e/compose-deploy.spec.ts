@@ -1,3 +1,4 @@
+import { execFileSync } from "node:child_process";
 import { createDb, selectDeploymentServices } from "@enerthya/db";
 import { expect, test } from "@playwright/test";
 import { signInToInstall } from "./support/install-auth";
@@ -116,6 +117,29 @@ test("the compose example reaches healthy services and answers on its entry port
     const entry = await request.get(`http://127.0.0.1:${deployment?.hostPort}/`);
     expect(entry.status()).toBe(200);
     expect(await entry.text()).toContain("Welcome to nginx!");
+
+    // The runtime gives a container another host port each time it starts. The
+    // worker has to notice, or the route keeps pointing at the old one.
+    const containerId = deployment?.containerId;
+    if (!containerId) throw new Error("The deployment recorded no container.");
+    execFileSync("docker", ["restart", containerId]);
+    const published = execFileSync("docker", ["port", containerId, "80/tcp"], { encoding: "utf8" });
+    const portNow = Number(published.trim().split("\n")[0]?.split(":").at(-1));
+    expect(portNow).toBeGreaterThan(0);
+    await expect
+      .poll(
+        async () =>
+          (
+            await db.query.deployments.findFirst({
+              where: (table, { eq }) => eq(table.id, deploymentId),
+            })
+          )?.hostPort,
+        {
+          timeout: 60_000,
+          message: "the worker stores the port the restarted container publishes",
+        },
+      )
+      .toBe(portNow);
   } finally {
     await db.$client.end();
   }
