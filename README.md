@@ -157,10 +157,14 @@ procedure.
 - Also works: a service-template catalog — NGINX, Uptime Kuma, Grafana and n8n — where creating a
   template stores an image application, encrypts the variables it needs and queues the first
   deployment.
-- Deploys run on the install's runtime. SSH server entries support connectivity and runtime probes.
+- Also works: Compose workloads. A `docker-compose.yml` in the repository deploys with one entry
+  service taking traffic and the rest on the application network. See
+  [Compose workloads](docs/compose-workloads.md) for the supported subset.
+- Deploys run on the install's runtime, or on a remote Docker host over SSH for a single container.
+  A remote application serves no domain yet.
   The worker resumes interrupted steps from database checkpoints.
-- Next capabilities are tracked in the roadmap, including Compose workloads, recovery from the
-  panel, remote execution, and historical metrics.
+- Next capabilities are tracked in the roadmap, including domains, metrics and
+  databases on remote hosts, and historical metrics.
 
 See `ROADMAP.md` for what ships next, `CLAUDE.md` for the architecture rules and the stage order,
 and `PRODUCT.md` for product truth.

@@ -21,7 +21,7 @@ export default async function SignUpPage() {
     return (
       <AuthScreen
         title="Registration is closed."
-        lede="This install already has its account. There is no invitation flow in this version, so registration stays closed."
+        lede="This install already has its account, and this version creates no others."
         ledgerTitle="Why this door is shut"
         ledgerFoot="Registration closed"
         facts={[
@@ -32,11 +32,8 @@ export default async function SignUpPage() {
           },
           {
             term: "Invitations",
-            detail: "Member invitations are not implemented in this version yet.",
-          },
-          {
-            term: "No invitation",
-            detail: "Ask an owner or admin of this install to invite you from the Members screen.",
+            detail:
+              "An owner or admin sends them from the Members screen. A link adds an existing account to the organization; it cannot create a new one yet.",
           },
         ]}
       >
@@ -68,7 +65,7 @@ export default async function SignUpPage() {
         {
           term: "Roles",
           detail:
-            "owner, admin and member. Invitations and role changes land with the members screen.",
+            "owner, admin and member. Invite people and change their roles from the Members screen.",
         },
       ]}
     >

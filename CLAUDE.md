@@ -109,12 +109,13 @@ showing a disabled control.
 2. ~~Complete Drizzle schema~~ (done; migrations 0000–0003)
 3. ~~Dev `docker-compose.yml`~~ (done)
 4. ~~better-auth with the organizations plugin and RBAC~~ (done: API routes enforce owner/admin;
-   invitations still do not exist)
+   an invitation link adds an existing account, but registration stays closed to new invitees)
 5. ~~Dashboard shell~~ (done)
 6. ~~Servers over SSH~~ (done: encrypted key, probe, host-key pinning)
 7. ~~Projects, environments, applications~~ (done: source, build type, webhook, deploy key)
 8. ~~Deploy pipeline~~ (done: clone → build the Dockerfile → health check → swap → rollback;
-   Nixpacks and compose builds are refused with an explicit message, not implemented)
+   Compose stacks deploy within the subset in `docs/compose-workloads.md`; Nixpacks builds are
+   refused with an explicit message, not implemented)
 9. ~~Domains and automatic SSL through the generated proxy~~ (done with Caddy; the proxy hop is
    only proven on the host topology, not yet against a real DNS record)
 10. ~~Env vars, encrypted, build-time vs runtime~~ (done)
