@@ -24,7 +24,7 @@ import {
 } from "@enerthya/db";
 import { QueueUnavailableError } from "./databases";
 import { MAX_APPLICATIONS_PER_ORGANIZATION, QuotaExceededError } from "./quota";
-import type { ApplicationSettingsInput } from "./validation/application";
+import type { ApplicationSettingsInput, BuildType } from "./validation/application";
 
 export type ApplicationRow = ApplicationSummary;
 
@@ -75,7 +75,7 @@ export async function createApplication(
     gitUrl?: string;
     dockerImage?: string;
     gitBranch: string;
-    buildType: "dockerfile" | "nixpacks" | "docker-compose";
+    buildType: BuildType;
     port: number;
     healthcheckPath: string;
   },
@@ -147,6 +147,9 @@ export async function updateApplication(
       "A Compose stack is read from the repository; it cannot deploy an image.",
     );
   }
+  if (current.kind !== "compose" && input.buildType === "docker-compose") {
+    throw new SettingsError("Only a Compose stack builds from docker-compose.yml.");
+  }
   if (current.kind === "compose" && input.dataPaths.length > 0) {
     throw new SettingsError("A Compose stack declares its volumes in docker-compose.yml.");
   }
@@ -180,6 +183,7 @@ export async function updateApplication(
     gitUrl: isGit ? input.gitUrl : null,
     gitBranch: input.gitBranch,
     dockerImage: isGit ? null : (input.dockerImage ?? null),
+    buildType: current.kind === "compose" ? "docker-compose" : input.buildType,
     port: input.port,
     healthcheckPath: input.healthcheckPath,
     volumes: input.volumes.length > 0 ? input.volumes : null,

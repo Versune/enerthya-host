@@ -11,7 +11,7 @@ export type ApplicationSummary = {
   gitUrl: string | null;
   gitBranch: string;
   dockerImage: string | null;
-  buildType: "dockerfile" | "nixpacks" | "docker-compose";
+  buildType: (typeof applications.$inferSelect)["buildType"];
   port: number;
   healthcheckPath: string;
   /** Host paths a background service mounts; null means none. */
@@ -179,6 +179,7 @@ export type ApplicationSettings = Pick<
   | "gitUrl"
   | "gitBranch"
   | "dockerImage"
+  | "buildType"
   | "port"
   | "healthcheckPath"
   | "volumes"

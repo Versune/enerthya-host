@@ -40,6 +40,7 @@ const body = {
   sourceType: "git",
   gitUrl: "https://github.com/example/shop",
   gitBranch: "release",
+  buildType: "nixpacks",
   dockerImage: "",
   port: 8080,
   healthcheckPath: "/health",
@@ -77,11 +78,23 @@ describe("PATCH /api/applications/[id]", () => {
     expect(state.written).toMatchObject({
       gitUrl: "https://github.com/example/shop",
       gitBranch: "release",
+      buildType: "nixpacks",
       dockerImage: null,
       port: 8080,
       healthcheckPath: "/health",
     });
     expect(state.written).not.toHaveProperty("deployKeyEncrypted");
+  });
+
+  it("keeps the build of a Compose stack, and keeps it to Compose stacks", async () => {
+    state.application = { id: "app_1", kind: "compose", serverIsLocal: null };
+    expect((await patch(body)).status).toBe(200);
+    expect(state.written).toMatchObject({ buildType: "docker-compose" });
+
+    state.application = { id: "app_1", kind: "web", serverIsLocal: null };
+    const refused = await patch({ ...body, buildType: "docker-compose" });
+    expect(refused.status).toBe(400);
+    expect(await errorOf(refused)).toMatch(/Only a Compose stack/);
   });
 
   it("creates a deploy key when an image application moves to a repository", async () => {

@@ -1,0 +1,1 @@
+ALTER TYPE "public"."build_type" ADD VALUE 'railpack';

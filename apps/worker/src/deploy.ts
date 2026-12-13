@@ -25,6 +25,7 @@ import {
   readServerCapacity,
   removeNetwork,
   stopAndRemove,
+  storesImagesInContainerd,
   waitForContainerHealthy,
   waitForHealthy,
   whyContainerStopped,
@@ -33,6 +34,7 @@ import { bindMountRefusal, rollbackRefusal } from "@enerthya/core/target";
 import {
   closeServerRuntime,
   connectServerRuntime,
+  openDaemonSocket,
   openHealthcheckTunnel,
   type ServerTarget,
 } from "@enerthya/core/transport";
@@ -72,8 +74,11 @@ import { isStepDone } from "./deploy-steps";
 import { applicationNetworks } from "./environment-network";
 import { pausePreviousVersion, resumePreviousVersion } from "./handover";
 import { imageTagFor } from "./naming";
+import { prepareNixpacksBuild } from "./nixpacks";
 import { notifyFailure } from "./notify";
 import { syncPublishedPorts } from "./port-sync";
+import { withPort } from "./project-reader";
+import { buildRailpackImage, readRailpackPlan } from "./railpack";
 import { serverTransport } from "./server-runtime";
 
 /**
@@ -315,6 +320,10 @@ async function executeDeployment(
 
   try {
     const variables = await loadEnvVars(target.applicationId);
+    const readsProject = ["nixpacks", "railpack"].includes(target.buildType);
+    if (target.kind === "web" && target.sourceType === "git" && readsProject) {
+      variables.runtime = withPort(variables.runtime, target.port);
+    }
     const steps = resume ? await selectSteps(db, deploymentId) : [];
     if (resume) {
       const finished = steps.filter((step) => step.status === "done").map((step) => step.name);
@@ -372,6 +381,8 @@ async function executeDeployment(
           contextDir = dir;
         },
         variables.build,
+        log,
+        () => openDaemonSocket(remote, runtime),
       );
       await setDeploymentRuntime(db, deploymentId, { imageTag: image });
       await recordStep(db, deploymentId, "image", "done");
@@ -946,7 +957,9 @@ async function prepareImage(
   target: DeploymentTarget,
   deploymentId: string,
   onContext: (dir: string) => void,
-  buildArgs: Record<string, string> = {},
+  buildArgs: Record<string, string>,
+  log: (line: string) => Promise<unknown>,
+  openDaemon: () => ReturnType<typeof openDaemonSocket>,
 ): Promise<string> {
   // A rollback decided the image when the deployment was queued: rebuild
   // nothing, run exactly what served before.
@@ -967,10 +980,8 @@ async function prepareImage(
   }
 
   if (!target.gitUrl) throw new Error("The application has no repository URL.");
-  if (target.buildType !== "dockerfile") {
-    throw new Error(
-      `${target.buildType} builds are not implemented yet. Choose Dockerfile, or deploy an image directly.`,
-    );
+  if (target.buildType === "docker-compose") {
+    throw new Error("Only a Compose stack builds from docker-compose.yml. Choose another build.");
   }
 
   const dir = await mkdtemp(join(tmpdir(), "enerthya-"));
@@ -982,6 +993,38 @@ async function prepareImage(
   await setDeploymentSource(getDb(), deploymentId, { commitSha });
 
   const image = imageTagFor(target.applicationSlug, deploymentId);
+  if (target.buildType === "nixpacks") {
+    const build = await prepareNixpacksBuild(deploymentId, dir, buildArgs);
+    await log("Nixpacks plan:");
+    for (const line of build.summary) await log(`  ${line}`);
+    await buildImage(runtime.client, build.contextDir, image, build.dockerfile, build.buildArgs);
+    return image;
+  }
+  if (target.buildType === "railpack") {
+    if (runtime.kind === "podman") {
+      throw new Error(
+        "Railpack needs Docker's BuildKit and this runtime is Podman. Choose Nixpacks or a Dockerfile.",
+      );
+    }
+    const { plan, summary } = await readRailpackPlan(deploymentId, dir, buildArgs);
+    await log("Railpack plan:");
+    for (const line of summary) await log(`  ${line}`);
+    const daemon = await openDaemon();
+    try {
+      await buildRailpackImage({
+        daemonHost: daemon.host,
+        ownBuilder: !(await storesImagesInContainerd(runtime.client)),
+        contextDir: dir,
+        plan,
+        image,
+        cacheKey: target.applicationId,
+        variables: buildArgs,
+      });
+    } finally {
+      await daemon.close();
+    }
+    return image;
+  }
   await buildImage(runtime.client, dir, image, "Dockerfile", buildArgs);
   return image;
 }

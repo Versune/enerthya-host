@@ -9,7 +9,7 @@ import { signInToInstall } from "./support/install-auth";
  * `depends_on`, the entry's HTTP check and the published port.
  *
  * The git remote is a bare repository built from e2e/fixtures/compose-stack and
- * served over smart HTTP by e2e/support/compose-fixture-server.mjs; the worker
+ * served over smart HTTP by e2e/support/git-fixture-server.mjs; the worker
  * refuses file:// URLs, so the fixture has to arrive through the same clone
  * path a real repository does.
  */

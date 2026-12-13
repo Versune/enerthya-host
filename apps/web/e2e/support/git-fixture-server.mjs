@@ -1,9 +1,9 @@
 #!/usr/bin/env node
 /**
- * Serves the Compose fixture as a git repository the worker can clone.
+ * Serves the fixture projects as git repositories the worker can clone.
  *
  * The worker only accepts http(s) and ssh URLs, so a `file://` checkout is not
- * an option. This starts at run time, commits the committed fixture to a bare
+ * an option. This starts at run time, commits each committed fixture to a bare
  * repository and answers the two smart-HTTP routes `git clone --depth 1` uses.
  * Playwright starts it as a webServer (see playwright.installer.config.ts).
  *
@@ -20,9 +20,9 @@ import { promisify } from "node:util";
 
 const execFileAsync = promisify(execFile);
 const here = dirname(fileURLToPath(import.meta.url));
-const fixture = resolve(here, "../fixtures/compose-stack");
+const fixtures = resolve(here, "../fixtures");
+const repositories = ["compose-stack", "node-app"];
 const port = Number(process.env.COMPOSE_FIXTURE_PORT ?? 8931);
-const repoName = "compose-stack";
 const root = await mkdtemp(join(tmpdir(), "enerthya-compose-fixture-"));
 
 async function git(args, cwd) {
@@ -30,14 +30,14 @@ async function git(args, cwd) {
   return stdout;
 }
 
-async function prepareRepository() {
+async function prepareRepository(repoName) {
   const work = join(root, `${repoName}-work`);
-  await cp(fixture, work, { recursive: true });
+  await cp(join(fixtures, repoName), work, { recursive: true });
   await git(["init", "-q", "-b", "main"], work);
   await git(["config", "user.name", "Enerthya CI"], work);
   await git(["config", "user.email", "ci@enerthya.invalid"], work);
   await git(["add", "-A"], work);
-  await git(["commit", "-q", "-m", "Compose fixture from docs/compose-example.md"], work);
+  await git(["commit", "-q", "-m", `Fixture ${repoName}`], work);
   const bare = join(root, `${repoName}.git`);
   await git(["clone", "-q", "--bare", work, bare]);
   return bare;
@@ -52,7 +52,7 @@ function serviceHeader(service) {
   ]);
 }
 
-await prepareRepository();
+for (const name of repositories) await prepareRepository(name);
 
 const server = createServer(async (request, response) => {
   const url = new URL(request.url ?? "/", `http://127.0.0.1:${port}`);
@@ -66,12 +66,12 @@ const server = createServer(async (request, response) => {
     response.writeHead(404).end("not found");
     return;
   }
-  // One repository: the fixture, and nothing else on this loopback server.
-  if (match[1] !== repoName) {
+  // The fixtures, and nothing else on this loopback server.
+  if (!repositories.includes(match[1])) {
     response.writeHead(404).end("not found");
     return;
   }
-  const repo = join(root, `${repoName}.git`);
+  const repo = join(root, `${match[1]}.git`);
 
   // Protocol v2 is negotiated through a header; pass it to upload-pack, which
   // otherwise advertises v0 and still supports the shallow clone the worker asks for.
@@ -122,7 +122,7 @@ const server = createServer(async (request, response) => {
 });
 
 server.listen(port, "127.0.0.1", () => {
-  process.stdout.write(`compose fixture at http://127.0.0.1:${port}/${repoName}.git\n`);
+  process.stdout.write(`fixtures at http://127.0.0.1:${port}/{${repositories}}.git\n`);
 });
 
 async function stop() {

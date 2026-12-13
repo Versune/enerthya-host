@@ -20,7 +20,12 @@ export const applicationSource = pgEnum("application_source", ["git", "image"]);
  */
 export const applicationKind = pgEnum("application_kind", ["web", "service", "compose"]);
 
-export const buildType = pgEnum("build_type", ["dockerfile", "nixpacks", "docker-compose"]);
+export const buildType = pgEnum("build_type", [
+  "dockerfile",
+  "nixpacks",
+  "docker-compose",
+  "railpack",
+]);
 
 export const deploymentStatus = pgEnum("deployment_status", [
   "queued",

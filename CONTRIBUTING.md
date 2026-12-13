@@ -61,9 +61,8 @@ a check as passing in the pull request template if you did not run it.
 
 ## Not in scope
 
-Nixpacks and Docker Compose builds, Windows-native containers, a hosted/SaaS version, billing,
-and a CLI as the primary interface. They are refused with an explicit message or documented as a
-limitation, never left as a disabled control.
+Windows-native containers, a hosted/SaaS version, billing, and a CLI as the primary interface. They are
+refused with an explicit message or documented as a limitation, never left as a disabled control.
 
 ## Security
 

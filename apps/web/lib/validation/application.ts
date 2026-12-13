@@ -153,7 +153,7 @@ const applicationFields = z.object({
    * A Compose stack builds each service from its own build key, so the form
    * does not ask for one; the row records the stack's strategy instead.
    */
-  buildType: z.enum(["dockerfile", "nixpacks", "docker-compose"]).default("dockerfile"),
+  buildType: z.enum(["dockerfile", "nixpacks", "docker-compose", "railpack"]).default("dockerfile"),
   port: z.coerce
     .number()
     .int("The port must be a whole number.")
@@ -193,6 +193,7 @@ export const applicationSchema = applicationFields
   );
 
 export type ApplicationInput = z.infer<typeof applicationSchema>;
+export type BuildType = ApplicationInput["buildType"];
 
 /**
  * What can change after creation. The environment, the server and the kind are
@@ -206,6 +207,7 @@ export const applicationSettingsSchema = z
     gitUrl: applicationFields.shape.gitUrl,
     dockerImage: applicationFields.shape.dockerImage,
     gitBranch: applicationFields.shape.gitBranch.unwrap(),
+    buildType: applicationFields.shape.buildType.unwrap(),
     port: applicationFields.shape.port,
     healthcheckPath: applicationFields.shape.healthcheckPath.unwrap(),
     volumes: applicationFields.shape.volumes.unwrap(),

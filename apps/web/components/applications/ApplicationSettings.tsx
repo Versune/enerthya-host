@@ -3,8 +3,9 @@
 import { Settings2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useState } from "react";
-import { applicationSettingsSchema } from "@/lib/validation/application";
+import { applicationSettingsSchema, type BuildType } from "@/lib/validation/application";
 import { firstIssue } from "@/lib/validation/auth";
+import { BuildField } from "./BuildField";
 import { DataPathsField, dataPathLines } from "./DataPathsField";
 import { ResourceFields } from "./ResourceFields";
 
@@ -15,6 +16,7 @@ type EditableApplication = {
   sourceType: "git" | "image";
   gitUrl: string | null;
   gitBranch: string;
+  buildType: BuildType;
   dockerImage: string | null;
   port: number;
   healthcheckPath: string;
@@ -35,6 +37,7 @@ export function ApplicationSettings({ application }: { application: EditableAppl
     source: useId(),
     address: useId(),
     branch: useId(),
+    build: useId(),
     port: useId(),
     path: useId(),
     mounts: useId(),
@@ -48,6 +51,7 @@ export function ApplicationSettings({ application }: { application: EditableAppl
   const [sourceType, setSourceType] = useState(application.sourceType);
   const [gitUrl, setGitUrl] = useState(application.gitUrl ?? "");
   const [gitBranch, setGitBranch] = useState(application.gitBranch);
+  const [buildType, setBuildType] = useState(application.buildType);
   const [dockerImage, setDockerImage] = useState(application.dockerImage ?? "");
   const [port, setPort] = useState(String(application.port));
   const [healthcheckPath, setHealthcheckPath] = useState(application.healthcheckPath);
@@ -73,6 +77,7 @@ export function ApplicationSettings({ application }: { application: EditableAppl
       sourceType,
       gitUrl,
       gitBranch,
+      buildType,
       dockerImage,
       port,
       healthcheckPath,
@@ -197,6 +202,9 @@ export function ApplicationSettings({ application }: { application: EditableAppl
                   deployment.
                 </p>
               </div>
+              {kind === "compose" ? null : (
+                <BuildField id={ids.build} value={buildType} onChange={setBuildType} />
+              )}
             </>
           ) : (
             <div className="field">
