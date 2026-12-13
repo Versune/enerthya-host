@@ -1,0 +1,279 @@
+"use client";
+
+import { Settings2 } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { useEffect, useId, useState } from "react";
+import { applicationSettingsSchema } from "@/lib/validation/application";
+import { firstIssue } from "@/lib/validation/auth";
+
+type EditableApplication = {
+  id: string;
+  name: string;
+  kind: "web" | "service" | "compose";
+  sourceType: "git" | "image";
+  gitUrl: string | null;
+  gitBranch: string;
+  dockerImage: string | null;
+  port: number;
+  healthcheckPath: string;
+  volumes: { source: string; target: string }[] | null;
+};
+
+/**
+ * Changes the settings the next deployment reads. Saving never touches the
+ * running container, and the notice says so.
+ */
+export function ApplicationSettings({ application }: { application: EditableApplication }) {
+  const router = useRouter();
+  const ids = {
+    name: useId(),
+    source: useId(),
+    address: useId(),
+    branch: useId(),
+    port: useId(),
+    path: useId(),
+    mounts: useId(),
+  };
+  const { kind } = application;
+
+  const [name, setName] = useState(application.name);
+  const [sourceType, setSourceType] = useState(application.sourceType);
+  const [gitUrl, setGitUrl] = useState(application.gitUrl ?? "");
+  const [gitBranch, setGitBranch] = useState(application.gitBranch);
+  const [dockerImage, setDockerImage] = useState(application.dockerImage ?? "");
+  const [port, setPort] = useState(String(application.port));
+  const [healthcheckPath, setHealthcheckPath] = useState(application.healthcheckPath);
+  const [mounts, setMounts] = useState(
+    (application.volumes ?? []).map((volume) => `${volume.source}:${volume.target}`).join("\n"),
+  );
+  const [error, setError] = useState<string | null>(null);
+  const [saved, setSaved] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [hydrated, setHydrated] = useState(false);
+  useEffect(() => setHydrated(true), []);
+
+  const onSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    setError(null);
+    setSaved(false);
+
+    const parsed = applicationSettingsSchema.safeParse({
+      name,
+      sourceType,
+      gitUrl,
+      gitBranch,
+      dockerImage,
+      port,
+      healthcheckPath,
+      // One per line, "host path:container path".
+      volumes: mounts
+        .split("\n")
+        .map((line) => line.trim())
+        .filter(Boolean)
+        .map((line) => {
+          const [source, ...rest] = line.split(":");
+          return { source: source ?? "", target: rest.join(":") };
+        }),
+    });
+    if (!parsed.success) {
+      setError(firstIssue(parsed.error));
+      return;
+    }
+
+    setSubmitting(true);
+    try {
+      const response = await fetch(`/api/applications/${application.id}`, {
+        method: "PATCH",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify(parsed.data),
+      });
+      if (!response.ok) {
+        const body = (await response.json().catch(() => ({}))) as { error?: string };
+        setError(body.error ?? `The panel answered ${response.status}.`);
+        return;
+      }
+      setSaved(true);
+      router.refresh();
+    } catch {
+      setError("The panel could not be reached. Nothing was saved.");
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  return (
+    <section className="page__section">
+      <h2 className="section-head__title">Settings</h2>
+      <p className="page__lede">
+        Saved settings apply from the next deployment; the running container keeps the ones it
+        started with. The environment, the server and the type are fixed once an application exists.
+      </p>
+
+      <details className="add-project">
+        <summary className="btn btn--quiet">
+          <Settings2 size={16} strokeWidth={1.75} aria-hidden />
+          Edit settings
+        </summary>
+        <form
+          className="form server-form"
+          noValidate
+          data-hydrated={hydrated ? "true" : undefined}
+          onSubmit={onSubmit}
+        >
+          <div className="field">
+            <label className="field__label" htmlFor={ids.name}>
+              Name
+            </label>
+            <input
+              className="field__input"
+              id={ids.name}
+              value={name}
+              onChange={(event) => setName(event.target.value)}
+              autoComplete="off"
+            />
+          </div>
+
+          {kind === "compose" ? null : (
+            <div className="field">
+              <label className="field__label" htmlFor={ids.source}>
+                Source
+              </label>
+              <select
+                className="field__input"
+                id={ids.source}
+                value={sourceType}
+                onChange={(event) => setSourceType(event.target.value as "git" | "image")}
+              >
+                <option value="git">Git repository</option>
+                <option value="image">Docker image</option>
+              </select>
+            </div>
+          )}
+
+          {sourceType === "git" ? (
+            <>
+              <div className="field">
+                <label className="field__label" htmlFor={ids.address}>
+                  Repository
+                </label>
+                <input
+                  className="field__input"
+                  id={ids.address}
+                  value={gitUrl}
+                  onChange={(event) => setGitUrl(event.target.value)}
+                  placeholder="https://github.com/owner/repo or git@github.com:owner/repo.git"
+                  autoCapitalize="none"
+                  spellCheck={false}
+                />
+              </div>
+              <div className="field">
+                <label className="field__label" htmlFor={ids.branch}>
+                  Branch
+                </label>
+                <input
+                  className="field__input"
+                  id={ids.branch}
+                  value={gitBranch}
+                  onChange={(event) => setGitBranch(event.target.value)}
+                  autoCapitalize="none"
+                  spellCheck={false}
+                />
+                <p className="field__hint">
+                  Auto-deploy follows this branch as soon as you save: the next push to it queues a
+                  deployment.
+                </p>
+              </div>
+            </>
+          ) : (
+            <div className="field">
+              <label className="field__label" htmlFor={ids.address}>
+                Image
+              </label>
+              <input
+                className="field__input"
+                id={ids.address}
+                value={dockerImage}
+                onChange={(event) => setDockerImage(event.target.value)}
+                placeholder="nginx:1.27-alpine"
+                autoCapitalize="none"
+                spellCheck={false}
+              />
+            </div>
+          )}
+
+          {kind === "web" ? (
+            <div className="field">
+              <label className="field__label" htmlFor={ids.port}>
+                Port
+              </label>
+              <input
+                className="field__input"
+                id={ids.port}
+                type="number"
+                min={1}
+                max={65535}
+                value={port}
+                onChange={(event) => setPort(event.target.value)}
+              />
+              <p className="field__hint">
+                The port the process listens on inside the container. A rollback uses this port too,
+                so an older image that listened elsewhere would fail its health check.
+              </p>
+            </div>
+          ) : null}
+
+          {kind === "service" ? (
+            <div className="field">
+              <label className="field__label" htmlFor={ids.mounts}>
+                Mounts: one per line, host path:container path
+              </label>
+              <textarea
+                className="field__input"
+                id={ids.mounts}
+                rows={3}
+                value={mounts}
+                onChange={(event) => setMounts(event.target.value)}
+                placeholder={`/data/enerthya/apps/${application.id}/config.yml:/app/config.yml`}
+                spellCheck={false}
+              />
+            </div>
+          ) : (
+            <div className="field">
+              <label className="field__label" htmlFor={ids.path}>
+                Health check path
+              </label>
+              <input
+                className="field__input"
+                id={ids.path}
+                value={healthcheckPath}
+                onChange={(event) => setHealthcheckPath(event.target.value)}
+                autoCapitalize="none"
+                spellCheck={false}
+              />
+              <p className="field__hint">Must answer 2xx before a deployment takes the traffic.</p>
+            </div>
+          )}
+
+          <div className="form__actions">
+            <button className="btn" type="submit" disabled={submitting}>
+              {submitting ? "Saving…" : "Save settings"}
+            </button>
+          </div>
+
+          {saved ? (
+            <p className="status" role="status">
+              <strong>Settings saved.</strong>
+              They apply from the next deployment.
+            </p>
+          ) : null}
+          {error ? (
+            <p className="status" role="alert">
+              <strong>The panel refused the request.</strong>
+              {error}
+            </p>
+          ) : null}
+        </form>
+      </details>
+    </section>
+  );
+}

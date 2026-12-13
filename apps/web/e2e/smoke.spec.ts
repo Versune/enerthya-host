@@ -266,8 +266,25 @@ test.describe
       await expect(row).toBeVisible();
       await expect(row).toContainText("example/app");
 
-      // A queue failure also records a deployment and must fit on the Overview.
       const application = await row.getByRole("link", { name: "E2E App" }).getAttribute("href");
+
+      // Settings can change after creation, and survive a reload.
+      await page.goto(application ?? "/applications");
+      const settings = page.locator("details", { hasText: "Edit settings" });
+      await settings.locator("summary").click();
+      await expect(settings.locator('form[data-hydrated="true"]')).toBeVisible();
+      await settings.getByLabel("Branch").fill("release");
+      await settings.getByLabel("Port").fill("8080");
+      await settings.getByLabel("Health check path").fill("/health");
+      await settings.getByRole("button", { name: "Save settings" }).click();
+      await expect(settings.getByText("Settings saved.")).toBeVisible();
+      await page.reload();
+      await expect(page.locator(".page__lede").first()).toContainText("release");
+      await expect(page.locator(".page__lede").first()).toContainText(":8080");
+      await settings.locator("summary").click();
+      await expect(settings.getByLabel("Health check path")).toHaveValue("/health");
+
+      // A queue failure also records a deployment and must fit on the Overview.
       const deployment = await page.request.post(`/api${application}/deploy`);
       expect([202, 503]).toContain(deployment.status());
       const desktop = page.viewportSize();

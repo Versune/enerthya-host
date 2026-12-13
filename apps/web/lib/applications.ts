@@ -1,6 +1,7 @@
 import { randomBytes, randomUUID } from "node:crypto";
 import { decryptSecret, encryptSecret } from "@enerthya/core/crypto";
 import { generateDeployKey, publicKeyFromPrivate } from "@enerthya/core/deploy-key";
+import { isPermittedMountSource } from "@enerthya/core/mounts";
 import { enqueueApplicationRemoval } from "@enerthya/core/queue";
 import { toSlug } from "@enerthya/core/slug";
 import { bindMountRefusal, targetRefusal } from "@enerthya/core/target";
@@ -19,14 +20,22 @@ import {
   selectApplications,
   selectDeployHook,
   setWebhookSecret,
+  updateApplicationSettings,
 } from "@enerthya/db";
 import { QueueUnavailableError } from "./databases";
 import { MAX_APPLICATIONS_PER_ORGANIZATION, QuotaExceededError } from "./quota";
+import type { ApplicationSettingsInput } from "./validation/application";
 
 export type ApplicationRow = ApplicationSummary;
 
 /** The chosen server is not one this application can be placed on. */
 export class PlacementError extends Error {}
+
+/** The new settings do not fit what this application already is. */
+export class SettingsError extends Error {}
+
+/** A deployment of this application is using the settings right now. */
+export class ApplicationBusyError extends Error {}
 
 export function listApplications(organizationId: string): Promise<ApplicationRow[]> {
   return selectApplications(getDb(), organizationId);
@@ -110,6 +119,64 @@ export async function createApplication(
     deployKeyEncrypted:
       input.sourceType === "git" ? encryptSecret(generateDeployKey().privateKey) : null,
   });
+}
+
+/**
+ * Changes how the next deployment is built and checked. The running container
+ * is not touched. Returns false when the application is not this organization's.
+ */
+export async function updateApplication(
+  organizationId: string,
+  id: string,
+  input: ApplicationSettingsInput,
+): Promise<boolean> {
+  const db = getDb();
+  const current = await selectApplication(db, organizationId, id);
+  if (!current) return false;
+
+  if (current.kind === "compose" && input.sourceType !== "git") {
+    throw new SettingsError(
+      "A Compose stack is read from the repository; it cannot deploy an image.",
+    );
+  }
+  if (input.volumes.length > 0) {
+    if (current.kind !== "service") {
+      throw new SettingsError("Only a background service can mount host paths.");
+    }
+    // The id exists now, so the worker's rule can be applied here instead of
+    // storing a path that would fail the next deployment.
+    const refused = input.volumes.find((volume) => !isPermittedMountSource(volume.source, id));
+    if (refused) {
+      throw new SettingsError(
+        `${refused.source} cannot be mounted. Paths under /data/enerthya must be inside /data/enerthya/apps/${id}/.`,
+      );
+    }
+    const remoteRefusal = bindMountRefusal(input.volumes, current.serverIsLocal === false);
+    if (remoteRefusal) throw new SettingsError(remoteRefusal);
+  }
+
+  const isGit = input.sourceType === "git";
+  // An application created from an image has no deploy key. One that already has
+  // a key keeps it: it may be registered with the Git host.
+  const needsKey = isGit && !(await selectDeployHook(db, id))?.deployKeyEncrypted;
+
+  const outcome = await updateApplicationSettings(db, organizationId, id, {
+    name: input.name,
+    sourceType: input.sourceType,
+    gitUrl: isGit ? input.gitUrl : null,
+    gitBranch: input.gitBranch,
+    dockerImage: isGit ? null : (input.dockerImage ?? null),
+    port: input.port,
+    healthcheckPath: input.healthcheckPath,
+    volumes: input.volumes.length > 0 ? input.volumes : null,
+    ...(needsKey ? { deployKeyEncrypted: encryptSecret(generateDeployKey().privateKey) } : {}),
+  });
+  if (outcome === "busy") {
+    throw new ApplicationBusyError(
+      "A deployment of this application is queued or running. Wait for it to finish, then save again.",
+    );
+  }
+  return outcome === "updated";
 }
 
 /**

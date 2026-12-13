@@ -133,8 +133,9 @@ procedure.
   remote servers take an SSH key encrypted with AES-256-GCM, and a probe reports the runtime,
   pinning the SSH host key on first connect and refusing a changed one.
 - Also works: projects with production and staging environments created in one step, applications
-  attached to an environment with a Git repository or an image plus their build settings, and
-  write endpoints guarded by the caller's role (owner/admin write, member reads).
+  attached to an environment with a Git repository or an image plus their build settings, which
+  an owner or admin can edit later and which apply from the next deployment, and write endpoints
+  guarded by the caller's role (owner/admin write, member reads).
 - Also works: deployments. Pressing Deploy writes a deployment row and a BullMQ job; the worker
   pulls an image (or clones a repository and builds its Dockerfile), starts the container on a
   published port, waits for its health check, and only then stops the previous container for that
