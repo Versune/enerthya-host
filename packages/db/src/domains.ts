@@ -1,7 +1,7 @@
-import { and, desc, eq, inArray } from "drizzle-orm";
+import { and, desc, eq, inArray, sql } from "drizzle-orm";
 import type { Database } from "./client";
 import { applicationInOrganization } from "./deployments";
-import { applications, deployments, domains } from "./schema";
+import { applications, deployments, domains, servers } from "./schema";
 
 export type DomainSummary = {
   id: string;
@@ -91,6 +91,11 @@ export type DomainRoute = { hostname: string; port: number };
  * Every domain whose application has a running deployment with a published
  * port. One route per application: the newest running deployment wins, which is
  * what the swap left serving.
+ *
+ * The proxy runs on this machine, so an application whose newest deployment is
+ * on a remote host gets no route: its port belongs to that host, and the same
+ * number here may be another application. It does not fall back to an older
+ * local deployment either, which is no longer the one serving.
  */
 export async function selectDomainRoutes(db: Database): Promise<DomainRoute[]> {
   const rows = await db
@@ -98,15 +103,28 @@ export async function selectDomainRoutes(db: Database): Promise<DomainRoute[]> {
       hostname: domains.hostname,
       applicationId: domains.applicationId,
       port: deployments.hostPort,
+      isLocal: servers.isLocal,
     })
     .from(domains)
     .innerJoin(applications, eq(domains.applicationId, applications.id))
     .innerJoin(deployments, eq(deployments.applicationId, applications.id))
+    // A deployment recorded before it carried a server follows its application,
+    // as the worker does; no server at all means this machine.
+    .leftJoin(
+      servers,
+      eq(servers.id, sql`coalesce(${deployments.serverId}, ${applications.serverId})`),
+    )
     .where(and(eq(deployments.status, "running"), inArray(applications.kind, ROUTABLE_KINDS)))
     .orderBy(desc(deployments.finishedAt));
 
   const newestPort = new Map<string, number>();
+  const remote = new Set<string>();
   for (const row of rows) {
+    if (remote.has(row.applicationId)) continue;
+    if (row.isLocal === false && !newestPort.has(row.applicationId)) {
+      remote.add(row.applicationId);
+      continue;
+    }
     const port = row.port;
     if (
       port !== null &&

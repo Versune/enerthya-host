@@ -22,7 +22,7 @@ function recordingDb(answer: (query: Query) => unknown[][]) {
 
 describe("selectDomainRoutes", () => {
   it("asks for web and compose applications, and not for background services", async () => {
-    const { db, queries } = recordingDb(() => [["stack.example.com", "app-1", 32001]]);
+    const { db, queries } = recordingDb(() => [["stack.example.com", "app-1", 32001, true]]);
 
     expect(await selectDomainRoutes(db)).toEqual([{ hostname: "stack.example.com", port: 32001 }]);
     expect(queries).toHaveLength(1);
@@ -31,16 +31,35 @@ describe("selectDomainRoutes", () => {
 
   it("routes every hostname to the newest running deployment", async () => {
     const { db } = recordingDb(() => [
-      ["a.example.com", "app-1", 32002],
-      ["b.example.com", "app-1", 32002],
-      ["a.example.com", "app-1", 32001],
-      ["b.example.com", "app-1", 32001],
+      ["a.example.com", "app-1", 32002, true],
+      ["b.example.com", "app-1", 32002, null],
+      ["a.example.com", "app-1", 32001, true],
+      ["b.example.com", "app-1", 32001, null],
     ]);
 
     expect(await selectDomainRoutes(db)).toEqual([
       { hostname: "a.example.com", port: 32002 },
       { hostname: "b.example.com", port: 32002 },
     ]);
+  });
+
+  it("publishes nothing for an application now served by a remote host", async () => {
+    const { db } = recordingDb(() => [
+      ["moved.example.com", "app-1", 32002, false],
+      ["here.example.com", "app-2", 32003, true],
+      ["moved.example.com", "app-1", 32001, true],
+    ]);
+
+    expect(await selectDomainRoutes(db)).toEqual([{ hostname: "here.example.com", port: 32003 }]);
+  });
+
+  it("routes an application that came back from a remote host", async () => {
+    const { db } = recordingDb(() => [
+      ["back.example.com", "app-1", 32002, true],
+      ["back.example.com", "app-1", 32001, false],
+    ]);
+
+    expect(await selectDomainRoutes(db)).toEqual([{ hostname: "back.example.com", port: 32002 }]);
   });
 });
 
