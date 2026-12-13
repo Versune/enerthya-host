@@ -1,6 +1,8 @@
 # Enerthya Host
 
-![Enerthya Host — prove your backups restore](docs/hero.png)
+[![Scenes from the Enerthya Host film: a Postgres backup is restored into an isolated copy, compared table by table, and only then marked verified](docs/film-preview.webp)](docs/film-en.mp4)
+
+[Watch the film](docs/film-en.mp4) (54 seconds, with sound) · [em português](docs/film-pt.mp4)
 
 **The self-hosted PaaS that proves your PostgreSQL backups restore.**
 
