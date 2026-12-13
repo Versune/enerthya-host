@@ -16,8 +16,10 @@
  *   GET {INSTALLER_URL}/api/deployments/example/preview?organization={orgId}
  *
  * A single preview runs first so a worker outage cannot be mistaken for a cap
- * refusal. Then 160 concurrent GETs exercise the slot window. At least one must
- * be a 503, none may be a 500, and the panel must still be ready afterwards.
+ * refusal. Terminal streams then take every slot: each one holds its slot for as
+ * long as it stays open, so the result does not depend on how fast the panel
+ * answers. With all of them held the preview must be a 503, and it must work
+ * again once they close.
  */
 
 const rawBase = process.env.INSTALLER_URL;
@@ -33,13 +35,13 @@ if (!cookie) {
 }
 
 const base = rawBase.replace(/\/+$/, "");
-const BURST = 160;
 const MAX_LISTENERS = 32;
+const PREVIEWS = 5;
+const REFUSAL_TIMEOUT_MS = 20_000;
+const RELEASE_TIMEOUT_MS = 20_000;
 const REQUEST_TIMEOUT_MS = 20_000;
 const READY_TIMEOUT_MS = 15_000;
-// The preview route answers "The worker could not reach the NGINX example." when
-// the helper returns null, which is the same reply for the cap and a timeout.
-const capMessage = /too many open streams|too many open listeners|could not reach|unavailable/i;
+const capMessage = /too many open streams/i;
 
 const results = [];
 
@@ -114,71 +116,85 @@ if (typeof deployment?.id !== "string" || deployment.status !== "running") {
 }
 console.log(`The guided example deployment is ${deployment.id}`);
 
-// 2. Prove the route and the worker answer before the burst.
+// 2. Prove the route and the worker answer while there are free slots.
 const previewPath = `/api/deployments/example/preview?organization=${encodeURIComponent(
   organizationId,
 )}`;
 const baseline = await request(previewPath, { headers: { cookie, origin: base } });
 record(
-  "the preview answers before the burst",
+  "the preview answers while there are free slots",
   baseline.status === 200,
   baseline.status === 0 ? `request failed: ${baseline.error}` : `status ${baseline.status}`,
 );
 
 if (baseline.status !== 200) {
-  console.error(
-    "FAIL: the preview is unhealthy before the burst, so a 503 would not prove the cap",
-  );
+  console.error("FAIL: the preview is unhealthy, so a 503 would not prove the cap");
   process.exit(1);
 }
 
-// 3. Fire the burst. Every fetch starts before any is awaited, so the panel sees
-//    the requests concurrently.
-const burst = await Promise.all(
-  Array.from({ length: BURST }, () => request(previewPath, { headers: { cookie, origin: base } })),
+const applicationsResponse = await request("/api/applications", { headers: { cookie } });
+const applicationId = parseJson(applicationsResponse.body)?.applications?.find(
+  (application) => application.name === "Example app",
+)?.id;
+if (!applicationId) {
+  console.error("FAIL: the example application was not listed, so no stream can hold a slot");
+  process.exit(1);
+}
+
+// 3. Take every slot with streams that stay open until `holders` is aborted. The
+//    panel sends nothing before the shell writes, so an accepted stream is one
+//    that has not answered. A refusal proves that every slot was taken.
+const holders = new AbortController();
+const refused = await Promise.race([
+  Promise.any(
+    Array.from({ length: MAX_LISTENERS + 1 }, async (_, index) => {
+      const response = await fetch(
+        `${base}/api/applications/${applicationId}/terminal/stream?session=cap-${index}`,
+        { headers: { cookie }, signal: holders.signal },
+      );
+      if (response.status !== 503) throw new Error(`status ${response.status}`);
+      return response.text();
+    }),
+  ).catch((error) => `no refusal: ${error.errors?.[0] ?? error}`),
+  new Promise((resolve) => setTimeout(resolve, REFUSAL_TIMEOUT_MS, "no refusal in time")),
+]);
+record(
+  `stream ${MAX_LISTENERS + 1} is refused, and names the cap`,
+  capMessage.test(refused),
+  refused.slice(0, 120),
 );
 
-const counts = new Map();
-for (const entry of burst) counts.set(entry.status, (counts.get(entry.status) ?? 0) + 1);
-const summary = [...counts.entries()]
-  .sort(([left], [right]) => left - right)
-  .map(([status, count]) => `${status} x${count}`)
-  .join(", ");
-const refusals = burst.filter((entry) => entry.status === 503);
-const capped = refusals.filter((entry) => capMessage.test(entry.body));
-const serverErrors = burst.filter((entry) => entry.status === 500);
-const transportErrors = burst.filter((entry) => entry.status === 0);
-
-record(
-  "no preview request answers 500",
-  serverErrors.length === 0,
-  `${serverErrors.length} of ${BURST} answered 500 (${summary || "no responses"})`,
+const previews = await Promise.all(
+  Array.from({ length: PREVIEWS }, () =>
+    request(previewPath, { headers: { cookie, origin: base } }),
+  ),
 );
+const statuses = previews.map((entry) => entry.status || entry.error).join(", ");
 record(
-  "the burst gets a response from every request",
-  transportErrors.length === 0,
-  transportErrors.length === 0
-    ? `${BURST} responses received`
-    : `${transportErrors.length} request(s) failed: ${transportErrors[0].error}`,
-);
-record(
-  `at least one of ${BURST} concurrent previews is refused`,
-  refusals.length >= 1,
-  `${refusals.length} answered 503 (${summary || "no responses"})`,
-);
-record(
-  "a refused preview names the cap or an unreachable worker",
-  capped.length >= 1,
-  refusals.length === 0
-    ? "no 503 to inspect"
-    : `${capped.length} of ${refusals.length} matched the expected message`,
+  "every preview is refused while the slots are taken",
+  previews.every((entry) => entry.status === 503),
+  statuses,
 );
 
-// 4. The panel must still answer its readiness probe after the burst.
+// 4. Closing the streams gives the slots back.
+holders.abort();
+const releaseDeadline = Date.now() + RELEASE_TIMEOUT_MS;
+let recovered = await request(previewPath, { headers: { cookie, origin: base } });
+while (recovered.status !== 200 && Date.now() < releaseDeadline) {
+  await new Promise((resolve) => setTimeout(resolve, 500));
+  recovered = await request(previewPath, { headers: { cookie, origin: base } });
+}
+record(
+  "the preview answers again once the streams close",
+  recovered.status === 200,
+  recovered.status === 0 ? `request failed: ${recovered.error}` : `status ${recovered.status}`,
+);
+
+// 5. The panel must still answer its readiness probe.
 const ready = await request("/api/ready", { headers: { cookie } }, READY_TIMEOUT_MS);
 const readyBody = parseJson(ready.body);
 record(
-  "the panel is still ready after the burst",
+  "the panel is still ready",
   ready.status === 200 && readyBody?.status === "ready",
   ready.status === 0
     ? `request failed: ${ready.error}`
@@ -191,5 +207,5 @@ if (failed > 0) {
   process.exit(1);
 }
 console.log(
-  `PASS: the shared ${MAX_LISTENERS}-LISTEN cap refuses concurrent previews and the panel recovers`,
+  `PASS: the shared ${MAX_LISTENERS}-LISTEN cap refuses a preview and the panel recovers`,
 );

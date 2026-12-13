@@ -34,15 +34,45 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
   }
 
   const encoder = new TextEncoder();
+  let closed = false;
+  let heartbeat: ReturnType<typeof setInterval> | null = null;
+  let listener: ReturnType<typeof listenToChannel> | null = null;
+  let controllerRef: { close: () => void } | null = null;
+
+  // Every way out ends here, so the slot always comes back: the tab that closes
+  // before the connection is ready, and the connection that never is.
+  const close = async () => {
+    if (closed) return;
+    closed = true;
+    if (heartbeat !== null) clearInterval(heartbeat);
+    release();
+    await listener?.close();
+    try {
+      controllerRef?.close();
+    } catch {
+      // The client went away first.
+    }
+  };
+
   const stream = new ReadableStream<Uint8Array>({
     async start(controller) {
-      let closed = false;
+      controllerRef = controller;
       const send = (event: string, data: string) => {
         if (closed) return;
-        controller.enqueue(encoder.encode(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`));
+        try {
+          controller.enqueue(encoder.encode(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`));
+        } catch {
+          void close();
+        }
       };
 
-      const listener = listenToChannel(url, "terminal_output", (payload) => {
+      request.signal.addEventListener("abort", () => void close());
+      if (request.signal.aborted) {
+        await close();
+        return;
+      }
+
+      listener = listenToChannel(url, "terminal_output", (payload) => {
         try {
           const parsed = JSON.parse(payload) as Payload;
           // A session belongs to one application: a panel user who learns an
@@ -54,27 +84,16 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
           // A malformed frame is dropped, not forwarded.
         }
       });
-      await listener.ready;
-
-      const heartbeat = setInterval(() => send("ping", ""), 15_000);
-
-      const close = async () => {
-        if (closed) return;
-        closed = true;
-        clearInterval(heartbeat);
-        await listener.close();
-        release();
-        try {
-          controller.close();
-        } catch {
-          // The client went away first.
-        }
-      };
-
-      request.signal.addEventListener("abort", () => void close());
+      try {
+        await listener.ready;
+      } catch {
+        await close();
+        return;
+      }
+      if (!closed) heartbeat = setInterval(() => send("ping", ""), 15_000);
     },
     cancel() {
-      // The reader closed the stream; the listener is released by abort.
+      void close();
     },
   });
 
