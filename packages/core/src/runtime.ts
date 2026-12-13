@@ -36,6 +36,8 @@ export type CreateContainerSpec = {
   network?: string;
   /** Names the container answers to on that network. */
   networkAliases?: string[];
+  /** Further networks, joined before the process starts. */
+  joinNetworks?: string[];
   /** Docker health check, already parsed from the Compose file. */
   healthcheck?: {
     test: string[];
@@ -248,6 +250,16 @@ export async function createAndStart(
       ...resourceHostConfig(spec),
     },
   });
+
+  try {
+    for (const network of spec.joinNetworks ?? []) {
+      await connectToNetwork(client, network, container.id);
+    }
+  } catch (error) {
+    // The caller never learns this id, so nothing else would remove it.
+    await container.remove({ force: true }).catch(() => undefined);
+    throw error;
+  }
 
   await container.start();
   if (!publish) return { id: container.id, hostPort: 0 };
@@ -527,6 +539,20 @@ export async function ensureNetwork(
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
     if (!/already exists/i.test(message)) throw error;
+  }
+}
+
+/** Connects a container, running or not; one that is already connected is fine. */
+export async function connectToNetwork(
+  client: Docker,
+  network: string,
+  containerId: string,
+): Promise<void> {
+  try {
+    await client.getNetwork(network).connect({ Container: containerId });
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    if (!/already (exists|connected|attached)/i.test(message)) throw error;
   }
 }
 

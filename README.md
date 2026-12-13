@@ -147,9 +147,9 @@ procedure.
   environment variables encrypted at rest with a build-time/runtime split.
 - Also works: real-time deploy logs and a web terminal carried over Postgres channels, the shell
   running as a TTY exec in the worker so the panel never holds the runtime socket.
-- Also works: managed Postgres databases created in one step, scheduled backups to S3-compatible
-  storage, each one verified by an actual restore, with an interval and a retention window per
-  database.
+- Also works: managed Postgres databases created in one step and reachable by name from the
+  applications of the same environment, scheduled backups to S3-compatible storage, each one
+  verified by an actual restore, with an interval and a retention window per database.
 - Also works: host metrics (CPU, memory, disk, uptime) and per-container CPU and memory, drawn
   from the live window; failure notifications over Discord, a generic webhook and email, the last
   rendered and sent by the worker so the relay credentials never reach the panel; members, roles

@@ -91,6 +91,9 @@ vi.mock("@enerthya/db", () => ({
   selectDeploymentStatus: async () => "running",
 }));
 
+vi.mock("../src/environment-network", () => ({
+  applicationNetworks: async () => ["enerthya-env-env_1"],
+}));
 vi.mock("../src/notify", () => ({ notifyFailure: async () => undefined }));
 vi.mock("../src/naming", () => ({ imageTagFor: (slug: string, id: string) => `${slug}:${id}` }));
 

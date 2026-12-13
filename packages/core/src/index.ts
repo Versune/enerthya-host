@@ -38,6 +38,7 @@ export { type Role, roleAtLeast } from "./roles";
 export {
   buildImage,
   connectRuntime,
+  connectToNetwork,
   containerName,
   createAndStart,
   createNetwork,

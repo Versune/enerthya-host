@@ -33,6 +33,7 @@ import { startDatabaseWorker } from "./database-worker";
 import { runDeployment } from "./deploy";
 import { expireQueuedDeployments, failDeploymentJob } from "./deploy-recovery";
 import { startEmailServer } from "./email-server";
+import { startEnvironmentNetworks } from "./environment-network";
 import { startExampleServer } from "./example-server";
 import { startHostStatsServer } from "./host-stats-server";
 import { logger } from "./log";
@@ -196,6 +197,7 @@ if (redisUrl) {
     // a customer dump. Clear those before this process starts new backups.
     void sweepVerificationContainers();
     startOrphanSweep();
+    startEnvironmentNetworks();
     startBackupScheduler(redisUrl);
     logger.info({ intervalMs: 300_000 }, "backup scheduler running");
     startEmailServer(databaseUrl);
