@@ -26,6 +26,7 @@ import {
   updateBackup,
 } from "@enerthya/db";
 import tar from "tar-fs";
+import { parseTableRows, TABLE_ROWS_QUERY, withDatabaseSnapshot } from "./database-snapshot";
 import { logger } from "./log";
 
 const BACKUP_DIR = process.env.ENERTHYA_BACKUP_DIR ?? "/data/enerthya/backups";
@@ -64,49 +65,18 @@ async function waitReady(runtime: RuntimeConnection, containerId: string): Promi
   throw new Error("The verification server did not accept connections within 90s.");
 }
 
-/**
- * Row counts per table, in one round trip. A table count alone cannot see an
- * empty copy that kept the schema; comparing the rows can. The `query_to_xml`
- * trick runs one `count(*)` per table inside a single statement, so the panel
- * pays one exec per side instead of one per table.
- */
+/** Rows per table of a copy nobody else writes to. */
 async function tableRowCounts(
   runtime: RuntimeConnection,
   containerId: string,
   database: string,
   user: string,
 ): Promise<TableRows[]> {
-  const query = [
-    "select table_name,",
-    "(xpath('/row/c/text()', query_to_xml(format('select count(*) as c from %I.%I', table_schema, table_name), false, true, '')))[1]::text::bigint as rows",
-    "from information_schema.tables",
-    "where table_schema = 'public' and table_type = 'BASE TABLE'",
-    "order by table_name",
-  ].join(" ");
-
   const { code, output } = await execCapture(runtime.client, containerId, [
-    "psql",
-    "-U",
-    user,
-    "-d",
-    database,
-    "-tA",
-    "-F",
-    "\t",
-    "-c",
-    query,
+    ...["psql", "-U", user, "-d", database, "-tA", "-F", "\t", "-c", TABLE_ROWS_QUERY],
   ]);
   if (code !== 0) throw new Error(`Counting rows failed: ${output.toString().slice(0, 300)}`);
-
-  return output
-    .toString()
-    .split("\n")
-    .map((line) => line.trim())
-    .filter((line) => line.length > 0)
-    .map((line) => {
-      const [table, rows] = line.split("\t");
-      return { table: table ?? line, rows: Number.parseInt(rows ?? "0", 10) || 0 };
-    });
+  return parseTableRows(output.toString());
 }
 
 /**
@@ -143,14 +113,26 @@ export async function runBackup(backupId: string): Promise<void> {
     });
     if (!source) throw new Error("The database container is not running.");
 
-    const dump = await execCapture(runtime.client, source.Id, [
-      "pg_dump",
-      "-U",
-      credentials.username,
-      "-Fc",
-      "-d",
-      credentials.database,
-    ]);
+    // The rows are counted in the instant the dump is taken from, so an
+    // application writing meanwhile cannot make a good copy look broken.
+    const { client } = runtime;
+    const { dump, sourceRows } = await withDatabaseSnapshot(
+      client,
+      source.Id,
+      { user: credentials.username, database: credentials.database },
+      async (snapshot) => ({
+        sourceRows: snapshot.rows,
+        dump: await execCapture(client, source.Id, [
+          "pg_dump",
+          "-U",
+          credentials.username,
+          "-Fc",
+          `--snapshot=${snapshot.id}`,
+          "-d",
+          credentials.database,
+        ]),
+      }),
+    );
     if (dump.code !== 0) {
       throw new Error(`pg_dump failed: ${dump.output.toString().slice(-300)}`);
     }
@@ -159,13 +141,6 @@ export async function runBackup(backupId: string): Promise<void> {
     await mkdir(BACKUP_DIR, { recursive: true });
     dumpPath = join(BACKUP_DIR, `${backupId}.dump`);
     await writeFile(dumpPath, dump.output);
-
-    const sourceRows = await tableRowCounts(
-      runtime,
-      source.Id,
-      credentials.database,
-      credentials.username,
-    );
 
     // A second server, nothing mounted, no published port: if the dump is
     // broken this is where it shows.
