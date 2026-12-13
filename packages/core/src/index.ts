@@ -52,6 +52,7 @@ export {
   isVolumeMountedBy,
   listApplicationContainers,
   missingRuntimeMessage,
+  openExecSession,
   openTerminal,
   pullImage,
   type RuntimeConnection,

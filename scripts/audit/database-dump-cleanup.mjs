@@ -328,6 +328,19 @@ async function main() {
     containersBefore === "" ? "no container carries the database label" : containersBefore,
   );
 
+  // A database in use: rows keep arriving while it is dumped and counted. The
+  // loop ends with the container.
+  const [databaseContainer] = containersBefore.split("\n");
+  const sql = 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -qc';
+  docker([
+    ...["exec", databaseContainer, "sh", "-c"],
+    `${sql} "create table audit_events(id bigserial primary key, note text); insert into audit_events(note) select repeat('x', 200) from generate_series(1, 200000)"`,
+  ]);
+  docker([
+    ...["exec", "-d", databaseContainer, "sh", "-c"],
+    `while :; do ${sql} "insert into audit_events(note) values ('x')"; done`,
+  ]);
+
   const backupResponse = await mutate(`/api/databases/${databaseId}/backups`, "POST");
   if (backupResponse.status !== 202 && backupResponse.status !== 201) {
     throw new Error(
@@ -348,7 +361,7 @@ async function main() {
       backup.status === "succeeded" || backup.status === "verified" || Boolean(backup.verifiedAt)
     );
   });
-  record("the backup reaches succeeded", true, `status ${backup?.status}`);
+  record("the backup of a database in use reaches succeeded", true, `status ${backup?.status}`);
 
   const dumpPath = backup?.storagePath ?? readStoragePath(databaseId, backupId);
   let dumpBefore = null;

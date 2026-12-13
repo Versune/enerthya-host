@@ -44,7 +44,8 @@ version, platform, step and a relevant log excerpt with credentials removed.
 A backup row starts as `scheduled`. The worker runs `pg_dump`, uploads the dump when an
 S3-compatible bucket is configured, then restores it into an isolated Postgres instance. The
 backup becomes `verified` only when that restore succeeds and the public-schema table count
-matches; otherwise it stays failed and records the reason. Each database has its own schedule and
+matches; otherwise it stays failed and records the reason. The rows are counted in the same instant
+the dump is taken from, so a database in use is verified exactly too. Each database has its own schedule and
 retention window, and the panel shows the recorded history rather than a synthesized verdict.
 
 The same rule applies to deploys: a container is moved into service only after its health check

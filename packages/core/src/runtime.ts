@@ -652,6 +652,85 @@ export async function execInContainer(
   return info.ExitCode ?? 1;
 }
 
+export type ExecSession = {
+  /** Writes to the process and resolves with what it printed before `marker`. */
+  ask: (input: string, marker: string) => Promise<string>;
+  close: () => void;
+};
+
+/**
+ * A process inside the container that stays open between requests, with its
+ * input and output connected. No TTY, so nothing is echoed back or reformatted.
+ */
+export async function openExecSession(
+  client: Docker,
+  containerId: string,
+  command: string[],
+): Promise<ExecSession> {
+  const exec = await client.getContainer(containerId).exec({
+    Cmd: command,
+    AttachStdin: true,
+    AttachStdout: true,
+    AttachStderr: true,
+  });
+  const stream = await exec.start({ hijack: true, stdin: true });
+
+  let output = "";
+  let errors = "";
+  let ended = false;
+  let check = () => {};
+  const collect = (append: (text: string) => void) =>
+    new Writable({
+      write(chunk: Buffer, _encoding, callback) {
+        append(chunk.toString("utf8"));
+        check();
+        callback();
+      },
+    });
+  client.modem.demuxStream(
+    stream,
+    collect((text) => {
+      output += text;
+    }),
+    collect((text) => {
+      errors += text;
+    }),
+  );
+  const finish = () => {
+    ended = true;
+    check();
+  };
+  stream.on("end", finish);
+  stream.on("close", finish);
+  stream.on("error", finish);
+
+  return {
+    ask(input, marker) {
+      return new Promise((resolve, reject) => {
+        check = () => {
+          const at = output.indexOf(marker);
+          if (at !== -1) {
+            const answer = output.slice(0, at);
+            output = output.slice(at + marker.length);
+            check = () => {};
+            resolve(answer);
+          } else if (ended) {
+            check = () => {};
+            reject(
+              new Error(`${command[0]} ended early: ${(errors || output).trim().slice(-300)}`),
+            );
+          }
+        };
+        stream.write(input);
+        check();
+      });
+    },
+    close() {
+      stream.end();
+    },
+  };
+}
+
 export type TerminalSession = {
   write: (data: string) => void;
   resize: (cols: number, rows: number) => Promise<void>;
