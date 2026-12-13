@@ -39,6 +39,7 @@ import { logger } from "./log";
 import { startLogServer } from "./log-server";
 import { reconcileOrganizationTeardowns, startOrganizationWorker } from "./organization-worker";
 import { startOrphanSweep } from "./orphan-sweep";
+import { startPortSync } from "./port-sync";
 import { startProjectWorker } from "./project-worker";
 import { startProxyServer } from "./proxy-server";
 import { startStatsServer } from "./stats-server";
@@ -206,6 +207,7 @@ if (redisUrl) {
     });
     startTerminalServer(databaseUrl);
     startProxyServer(databaseUrl);
+    startPortSync();
     logger.info("terminal server listening on terminal_start");
   } else
     logger.warn("DATABASE_URL is not set; logs, metrics and backup scheduling are unavailable");

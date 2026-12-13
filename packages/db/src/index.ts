@@ -11,6 +11,7 @@ export * from "./locks";
 export * from "./members";
 export * from "./notifications";
 export * from "./projects";
+export * from "./published-ports";
 export * from "./registration";
 export * from "./schema";
 export * from "./servers";

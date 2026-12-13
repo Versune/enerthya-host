@@ -13,10 +13,12 @@ import { logger } from "./log";
  * loopback), so a domain added or removed sends a notification and the worker
  * republishes. The same code runs on boot: a Caddy that restarted empty is
  * repaired without waiting for the next deployment.
+ *
+ * Returns false when another publish held the lock and this one did not run.
  */
-export async function publishAllRoutes(): Promise<void> {
+export async function publishAllRoutes(): Promise<boolean> {
   const adminUrl = process.env.CADDY_ADMIN_URL;
-  if (!adminUrl) return;
+  if (!adminUrl) return true;
   const result = await withAdvisoryLock(
     getDb(),
     "proxy:routes",
@@ -24,6 +26,7 @@ export async function publishAllRoutes(): Promise<void> {
     { waitMs: 60_000 },
   );
   if (!result.locked) logger.warn("route publish skipped: another publish is running");
+  return result.locked;
 }
 
 export function startProxyServer(databaseUrl: string): ChannelListener {
