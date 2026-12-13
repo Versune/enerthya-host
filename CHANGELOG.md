@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.12.53](https://github.com/Versune/enerthya-host/compare/v0.12.52...v0.12.53) (2026-12-13)
+
+
+### Features
+
+* check whether each domain works and say why not ([#253](https://github.com/Versune/enerthya-host/issues/253)) ([1de79e6](https://github.com/Versune/enerthya-host/commit/1de79e64406ba349c85abc2597370d10809e34ef))
+
+
+### Bug Fixes
+
+* **worker:** ship the SSH library in the release ([#252](https://github.com/Versune/enerthya-host/issues/252)) ([84b7b96](https://github.com/Versune/enerthya-host/commit/84b7b96b39c076d9c663659eaef8d7523a9a7b7d))
+
 ## [0.12.52](https://github.com/Versune/enerthya-host/compare/v0.12.51...v0.12.52) (2026-12-13)
 
 
