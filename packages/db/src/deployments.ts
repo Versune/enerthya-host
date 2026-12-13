@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { and, count, desc, eq, inArray, isNotNull, isNull, lt, max, sql } from "drizzle-orm";
+import { and, count, desc, eq, inArray, isNotNull, isNull, lt, max, ne, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import type { Database } from "./client";
 import { type ChannelListener, listenToChannel } from "./listen";
@@ -72,6 +72,7 @@ export type DeploymentTarget = {
   sourceType: (typeof applications.$inferSelect)["sourceType"];
   kind: (typeof applications.$inferSelect)["kind"];
   volumes: (typeof applications.$inferSelect)["volumes"];
+  dataPaths: (typeof applications.$inferSelect)["dataPaths"];
   gitUrl: string | null;
   gitBranch: string;
   dockerImage: string | null;
@@ -224,6 +225,7 @@ export async function selectDeploymentTarget(
       sourceType: applications.sourceType,
       kind: applications.kind,
       volumes: applications.volumes,
+      dataPaths: applications.dataPaths,
       gitUrl: applications.gitUrl,
       gitBranch: applications.gitBranch,
       dockerImage: applications.dockerImage,
@@ -243,6 +245,30 @@ export async function selectDeploymentTarget(
     .where(eq(deployments.id, deploymentId))
     .limit(1);
   return row ?? null;
+}
+
+/**
+ * The deployment whose containers serve an application, apart from the one being
+ * run: the newest that reached `running`, as the route table reads it.
+ */
+export async function selectServingDeployment(
+  db: Database,
+  applicationId: string,
+  exceptId: string,
+): Promise<string | null> {
+  const [row] = await db
+    .select({ id: deployments.id })
+    .from(deployments)
+    .where(
+      and(
+        eq(deployments.applicationId, applicationId),
+        eq(deployments.status, "running"),
+        ne(deployments.id, exceptId),
+      ),
+    )
+    .orderBy(desc(deployments.finishedAt))
+    .limit(1);
+  return row?.id ?? null;
 }
 
 export type RollbackCandidate = {

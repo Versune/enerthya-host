@@ -52,7 +52,11 @@ test.describe
       await page.getByLabel("Organization").fill(ORGANIZATION);
       await page.getByRole("button", { name: "Create account" }).click();
 
-      await expect(page.getByRole("heading", { name: ORGANIZATION })).toBeVisible();
+      // The first visit to the dashboard compiles it. A retry cannot help here:
+      // the account exists by then and registration is closed.
+      await expect(page.getByRole("heading", { name: ORGANIZATION })).toBeVisible({
+        timeout: 30_000,
+      });
       await expect(page.getByText(`Signed in as ${NAME}`)).toBeVisible();
     });
 
@@ -276,6 +280,7 @@ test.describe
       await settings.getByLabel("Branch").fill("release");
       await settings.getByLabel("Port").fill("8080");
       await settings.getByLabel("Health check path").fill("/health");
+      await settings.getByLabel("Data folders").fill("/app/data");
       await settings.getByRole("button", { name: "Save settings" }).click();
       await expect(settings.getByText("Settings saved.")).toBeVisible();
       await page.reload();
@@ -283,6 +288,7 @@ test.describe
       await expect(page.locator(".page__lede").first()).toContainText(":8080");
       await settings.locator("summary").click();
       await expect(settings.getByLabel("Health check path")).toHaveValue("/health");
+      await expect(settings.getByLabel("Data folders")).toHaveValue("/app/data");
 
       // A queue failure also records a deployment and must fit on the Overview.
       const deployment = await page.request.post(`/api${application}/deploy`);
@@ -345,7 +351,12 @@ test.describe
       if (desktop) await page.setViewportSize(desktop);
       await page.goto("/applications");
 
+      // It keeps data, so removing it asks first and keeps the data by default.
       await row.getByRole("button", { name: "Remove" }).click();
+      await expect(row.getByRole("checkbox", { name: /Also delete its data/ })).not.toBeChecked();
+      await row.getByRole("button", { name: "Cancel" }).click();
+      await row.getByRole("button", { name: "Remove" }).click();
+      await row.getByRole("button", { name: "Remove application" }).click();
       await expect(page.getByText("E2E App")).toHaveCount(0);
 
       // Leave the account with no projects so later tests see the empty state.

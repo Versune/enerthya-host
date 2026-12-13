@@ -16,6 +16,8 @@ export type ApplicationSummary = {
   healthcheckPath: string;
   /** Host paths a background service mounts; null means none. */
   volumes: { source: string; target: string }[] | null;
+  /** Folders in the container that survive a deployment; null means none. */
+  dataPaths: string[] | null;
   environmentId: string;
   environmentName: string;
   environmentSlug: string;
@@ -45,6 +47,7 @@ export async function selectApplications(
       port: applications.port,
       healthcheckPath: applications.healthcheckPath,
       volumes: applications.volumes,
+      dataPaths: applications.dataPaths,
       environmentId: applications.environmentId,
       environmentName: environments.name,
       environmentSlug: environments.slug,
@@ -81,6 +84,7 @@ export async function selectApplication(
       port: applications.port,
       healthcheckPath: applications.healthcheckPath,
       volumes: applications.volumes,
+      dataPaths: applications.dataPaths,
       environmentId: applications.environmentId,
       environmentName: environments.name,
       environmentSlug: environments.slug,
@@ -171,6 +175,7 @@ export type ApplicationSettings = Pick<
   | "port"
   | "healthcheckPath"
   | "volumes"
+  | "dataPaths"
   | "deployKeyEncrypted"
 >;
 

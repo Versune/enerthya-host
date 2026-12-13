@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useId, useState } from "react";
 import { applicationSettingsSchema } from "@/lib/validation/application";
 import { firstIssue } from "@/lib/validation/auth";
+import { DataPathsField, dataPathLines } from "./DataPathsField";
 
 type EditableApplication = {
   id: string;
@@ -17,6 +18,7 @@ type EditableApplication = {
   port: number;
   healthcheckPath: string;
   volumes: { source: string; target: string }[] | null;
+  dataPaths: string[] | null;
 };
 
 /**
@@ -33,6 +35,7 @@ export function ApplicationSettings({ application }: { application: EditableAppl
     port: useId(),
     path: useId(),
     mounts: useId(),
+    data: useId(),
   };
   const { kind } = application;
 
@@ -46,6 +49,7 @@ export function ApplicationSettings({ application }: { application: EditableAppl
   const [mounts, setMounts] = useState(
     (application.volumes ?? []).map((volume) => `${volume.source}:${volume.target}`).join("\n"),
   );
+  const [dataPaths, setDataPaths] = useState((application.dataPaths ?? []).join("\n"));
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -65,6 +69,7 @@ export function ApplicationSettings({ application }: { application: EditableAppl
       dockerImage,
       port,
       healthcheckPath,
+      dataPaths: dataPathLines(dataPaths),
       // One per line, "host path:container path".
       volumes: mounts
         .split("\n")
@@ -252,6 +257,10 @@ export function ApplicationSettings({ application }: { application: EditableAppl
               />
               <p className="field__hint">Must answer 2xx before a deployment takes the traffic.</p>
             </div>
+          )}
+
+          {kind === "compose" ? null : (
+            <DataPathsField id={ids.data} value={dataPaths} onChange={setDataPaths} />
           )}
 
           <div className="form__actions">

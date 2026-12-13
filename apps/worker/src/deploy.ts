@@ -3,6 +3,7 @@ import { tmpdir } from "node:os";
 import { join, resolve, sep } from "node:path";
 import { type ComposePlan, type ComposeService, planStack } from "@enerthya/core/compose";
 import { decryptSecret } from "@enerthya/core/crypto";
+import { dataVolumeName } from "@enerthya/core/data-paths";
 import { isPermittedMountSource } from "@enerthya/core/mounts";
 import { publishRoutes } from "@enerthya/core/proxy";
 import { redactCredentials } from "@enerthya/core/redact";
@@ -63,8 +64,10 @@ import {
 } from "./compose";
 import { isStepDone } from "./deploy-steps";
 import { applicationNetworks } from "./environment-network";
+import { pausePreviousVersion, resumePreviousVersion } from "./handover";
 import { imageTagFor } from "./naming";
 import { notifyFailure } from "./notify";
+import { syncPublishedPorts } from "./port-sync";
 
 /**
  * Clones one branch into `dir` and returns the commit that was cloned. The
@@ -113,7 +116,8 @@ export async function cloneRepository(
  *
  * A failure removes the container this deployment created and leaves the
  * previous one running: a broken release never takes traffic away from a
- * working one.
+ * working one. An application that keeps data is the exception: its previous
+ * version stops first and is started again when the new one fails.
  */
 export async function runDeployment(
   deploymentId: string,
@@ -200,7 +204,8 @@ async function trackDeploymentAttempt(
  *
  * A failure removes the container this deployment created and leaves the
  * previous one running: a broken release never takes traffic away from a
- * working one.
+ * working one. An application that keeps data is the exception: its previous
+ * version stops first and is started again when the new one fails.
  */
 async function executeDeployment(
   db: Database,
@@ -364,6 +369,18 @@ async function executeDeployment(
     // Managed databases run on this machine; a remote host has no way to them.
     const networks = remote ? [] : await applicationNetworks(runtime.client, target.environmentId);
     if (compose) {
+      // Resolved before anything stops, because this can refuse the deployment.
+      compose.volumes = await resolveComposeVolumes(
+        runtime.client,
+        { id: target.applicationId, slug: target.applicationSlug },
+        compose.plan.volumes,
+      );
+    }
+    const dataPaths = compose ? [] : (target.dataPaths ?? []);
+    if (compose ? compose.volumes.size > 0 : dataPaths.length + (target.volumes?.length ?? 0) > 0) {
+      await pausePreviousVersion(runtime.client, target.applicationId, deploymentId, log);
+    }
+    if (compose) {
       // Every service starts on the deployment's own network, in the order the
       // file asked for; the entry is the only one that publishes a port.
       const started = await startComposeStack(
@@ -422,6 +439,18 @@ async function executeDeployment(
           }
           volume.source = resolved;
         }
+        const labels = {
+          "enerthya.managed": "true",
+          "enerthya.application": target.applicationId,
+        };
+        const dataVolumes = dataPaths.map((path) => ({
+          source: dataVolumeName(target.applicationId, path),
+          target: path,
+        }));
+        for (const volume of dataVolumes) {
+          await ensureVolume(runtime.client, volume.source, labels);
+          await log(`Data folder ${volume.target}: volume ${volume.source}.`);
+        }
         const service = target.kind === "service";
         const started = await createAndStart(runtime.client, {
           name,
@@ -431,10 +460,9 @@ async function executeDeployment(
           memoryMb: 512,
           nanoCpus: 1_000_000_000,
           pidsLimit: 512,
-          volumes: target.volumes ?? undefined,
+          volumes: [...(target.volumes ?? []), ...dataVolumes],
           labels: {
-            "enerthya.managed": "true",
-            "enerthya.application": target.applicationId,
+            ...labels,
             "enerthya.environment": target.environmentId,
             "enerthya.deployment": deploymentId,
           },
@@ -593,29 +621,80 @@ async function executeDeployment(
         );
       }
     }
+    // The previous version may have been stopped for this one, by this run or by
+    // a worker that died during it.
+    let resumed = false;
+    let outcome = message;
+    try {
+      resumed = await resumePreviousVersion(db, cleanup, target.applicationId, deploymentId, log);
+    } catch (resumeError) {
+      const reason = resumeError instanceof Error ? resumeError.message : String(resumeError);
+      outcome = `${message} The previous version could not be started again, so nothing is serving: ${reason}`;
+    }
     await recordStep(db, deploymentId, currentStep, "failed", { error: message }).catch(
       () => undefined,
     );
-    await log(`Failed: ${message}`);
+    await log(`Failed: ${outcome}`);
     void notifyFailure(target.applicationId, {
       applicationName: target.applicationName,
       applicationId: target.applicationId,
       deploymentId,
-      error: message,
+      error: outcome,
     });
     await transitionDeployment(
       db,
       deploymentId,
       ["building", "deploying", "healthcheck", "running"],
       "failed",
-      { error: message, finishedAt: new Date() },
+      { error: outcome, finishedAt: new Date() },
     );
     // A deployment that failed after it was promoted must stop being the
     // route's answer: the previous deployment is still `running`, so
     // republishing hands the domain back to the container that never stopped.
-    if (promoted) await publishDomainRoutes();
+    if (resumed) await followRestartedVersion(deploymentId);
+    if (promoted || resumed) await publishDomainRoutes();
   } finally {
     if (contextDir) await rm(contextDir, { recursive: true, force: true }).catch(() => undefined);
+  }
+}
+
+/** A container that was started again publishes another port; store it now. */
+async function followRestartedVersion(deploymentId: string): Promise<void> {
+  // The periodic check does the same within seconds if this one fails.
+  await syncPublishedPorts().catch((error: unknown) =>
+    console.error(
+      `[enerthya-worker] could not read the ports after ${deploymentId}: ${error instanceof Error ? error.message : String(error)}`,
+    ),
+  );
+}
+
+/**
+ * Puts the previous version back for a deployment that was marked failed from
+ * outside its run: the worker died, or the queue gave up on the job. Without
+ * this an application that keeps data would stay stopped until someone deploys.
+ */
+export async function recoverPreviousVersion(deploymentId: string): Promise<void> {
+  const db = getDb();
+  const target = await selectDeploymentTarget(db, deploymentId);
+  if (!target) return;
+  const result = await withApplicationLock(
+    db,
+    target.applicationId,
+    async () => {
+      const server = await resolveDeploymentServer(db, target);
+      const runtime = await connectServerRuntime(
+        server && !server.isLocal ? serverTransport(server) : null,
+      );
+      if (!runtime) return false;
+      return resumePreviousVersion(db, runtime.client, target.applicationId, deploymentId, (line) =>
+        appendDeploymentLog(db, deploymentId, line).catch(() => undefined),
+      );
+    },
+    { waitMs: 60_000 },
+  );
+  if (result.locked && result.value) {
+    await followRestartedVersion(deploymentId);
+    await publishDomainRoutes();
   }
 }
 
@@ -1002,13 +1081,7 @@ async function startComposeStack(
   deployment.failingService = null;
 
   // The network is per deployment and the volumes per application: a new stack
-  // starts beside the old one, and its data outlives both. Volumes are resolved
-  // first, because that can refuse the deployment.
-  deployment.volumes = await resolveComposeVolumes(
-    client,
-    { id: target.applicationId, slug: target.applicationSlug },
-    deployment.plan.volumes,
-  );
+  // starts on its own, and its data outlives both.
   await ensureNetwork(client, deployment.plan.network, labels);
   for (const [name, volume] of deployment.volumes) {
     await ensureVolume(client, volume, labels);

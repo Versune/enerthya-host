@@ -90,6 +90,8 @@ repository, branch, deploy key and env vars are the stack's, not one service's.
    today. Only then does the proxy upstream move.
 5. `swap` is unchanged for the entry service. `stop` removes the previous stack **after** the swap,
    in reverse dependency order, and keeps named volumes (data outlives a deployment).
+   A stack with named volumes is the exception: its previous version stops before the new one
+   starts, because two containers writing to one volume can corrupt it.
 6. Failure path mirrors today's: the new stack is removed, the previous one keeps traffic, and each
    `deployment_service` row records why.
 
@@ -134,8 +136,6 @@ learn about services.
 
 ## Open questions
 
-- Named volumes on application delete: keep or remove? The managed-database flow removes its volume
-  today; a compose stack may hold data the operator expects to survive.
 - Per-service secrets: today env vars are per application and encrypted. A `worker` service usually
   needs a different set from the web service. Out of scope for v1, but the schema should not block it.
 - Multiple entry services (an app plus an admin UI on another hostname) — a later design.

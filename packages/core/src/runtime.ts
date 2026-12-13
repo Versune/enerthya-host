@@ -595,6 +595,33 @@ export async function isVolumeMountedBy(
   return containers.some((container) => container.Mounts?.some((mount) => mount.Name === name));
 }
 
+/**
+ * Destroys every volume of an application and returns the ones that are still
+ * mounted elsewhere, which the runtime refuses to remove. Any other failure is
+ * thrown, so a retry can finish the work.
+ */
+export async function removeApplicationVolumes(
+  client: Docker,
+  applicationId: string,
+): Promise<string[]> {
+  const prefix = `enerthya-app-${applicationId}-`;
+  const volumes = ((await client.listVolumes()).Volumes ?? []).filter(
+    (volume) =>
+      volume.Labels?.["enerthya.application"] === applicationId || volume.Name.startsWith(prefix),
+  );
+  const inUse: string[] = [];
+  for (const volume of volumes) {
+    try {
+      await client.getVolume(volume.Name).remove();
+    } catch (error) {
+      const { statusCode } = error as { statusCode?: number };
+      if (statusCode === 409) inUse.push(volume.Name);
+      else if (statusCode !== 404) throw error;
+    }
+  }
+  return inUse;
+}
+
 export async function removeVolume(client: Docker, name: string): Promise<void> {
   try {
     await client.getVolume(name).remove();

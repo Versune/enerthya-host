@@ -6,6 +6,7 @@ const connect = vi.fn();
 const list = vi.fn();
 const stop = vi.fn();
 const publish = vi.fn();
+const removeVolumes = vi.fn();
 const events: string[] = [];
 
 vi.mock("@enerthya/db", () => ({
@@ -21,6 +22,10 @@ vi.mock("@enerthya/db", () => ({
 vi.mock("@enerthya/core/runtime", () => ({
   connectRuntime: () => connect(),
   listApplicationContainers: (...args: unknown[]) => list(...args),
+  removeApplicationVolumes: (_client: unknown, id: string) => {
+    events.push("volumes");
+    return removeVolumes(id);
+  },
   stopAndRemove: (...args: unknown[]) => {
     events.push("stop");
     return stop(...args);
@@ -53,6 +58,7 @@ describe("runApplicationRemoval", () => {
       return true;
     });
     publish.mockResolvedValue(undefined);
+    removeVolumes.mockReset().mockResolvedValue([]);
   });
 
   it("stops every container before deleting the row, then republishes", async () => {
@@ -60,6 +66,25 @@ describe("runApplicationRemoval", () => {
     await runApplicationRemoval("app_1", "org_1");
     expect(stop).toHaveBeenCalledTimes(2);
     expect(events).toEqual(["stop", "stop", "delete", "publish"]);
+  });
+
+  it("destroys the data only when asked, after the containers and before the row", async () => {
+    select.mockResolvedValue({ id: "app_1" });
+    await runApplicationRemoval("app_1", "org_1");
+    expect(removeVolumes).not.toHaveBeenCalled();
+
+    events.length = 0;
+    await runApplicationRemoval("app_1", "org_1", { deleteData: true });
+    expect(events).toEqual(["stop", "stop", "volumes", "delete", "publish"]);
+  });
+
+  it("keeps the row when the data could not be destroyed, so a retry can finish", async () => {
+    select.mockResolvedValue({ id: "app_1" });
+    removeVolumes.mockRejectedValue(new Error("the runtime is gone"));
+    await expect(runApplicationRemoval("app_1", "org_1", { deleteData: true })).rejects.toThrow(
+      "the runtime is gone",
+    );
+    expect(remove).not.toHaveBeenCalled();
   });
 
   it("still publishes when an earlier attempt already deleted the row", async () => {
