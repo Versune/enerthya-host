@@ -1,5 +1,5 @@
 import { smtpConfigFromEnv } from "@enerthya/core/smtp";
-import { type ChannelListener, getDb, listenToChannel } from "@enerthya/db";
+import { type ChannelListener, listenToChannel } from "@enerthya/db";
 import nodemailer, { type Transporter } from "nodemailer";
 import { logger } from "./log";
 
@@ -29,8 +29,6 @@ function mailer(): Transporter | null {
  * it asks over a channel, the way it asks for container output.
  */
 export function startEmailServer(databaseUrl: string): ChannelListener {
-  const db = getDb();
-
   return listenToChannel(databaseUrl, "email_send", (payload) => {
     void (async () => {
       let request: EmailRequest;
