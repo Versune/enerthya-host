@@ -48,7 +48,9 @@ matches; otherwise it stays failed and records the reason. Each database has its
 retention window, and the panel shows the recorded history rather than a synthesized verdict.
 
 The same rule applies to deploys: a container is moved into service only after its health check
-answers 2xx. A release that fails leaves the previous container running.
+answers 2xx. A release that fails leaves the previous container running. An application that keeps data
+is handed over differently: its previous version stops before the new one starts, so only one of them
+ever writes, and it is started again if the new one fails.
 
 ## Architecture
 
@@ -158,6 +160,9 @@ procedure.
 - Also works: a service-template catalog — NGINX, Uptime Kuma, Grafana and n8n — where creating a
   template stores an image application, encrypts the variables it needs and queues the first
   deployment.
+- Also works: data folders. A folder of an application is kept in a Docker volume across deployments;
+  Uptime Kuma, Grafana and n8n from the catalog use one. Removing the application keeps the volume
+  unless you ask for the data to go. The panel does not back these volumes up.
 - Also works: Compose workloads. A `docker-compose.yml` in the repository deploys with one entry
   service taking traffic and the rest on the application network. See
   [Compose workloads](docs/compose-workloads.md) for the supported subset.

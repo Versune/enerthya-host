@@ -1,3 +1,4 @@
+import { dataPathRefusal, MAX_DATA_PATHS } from "@enerthya/core/data-paths";
 import { isAcceptableRepositoryUrl } from "@enerthya/core/git-url";
 import { isPermittedMountSource } from "@enerthya/core/mounts";
 import { z } from "zod";
@@ -20,6 +21,24 @@ function requireSource(
       path: ["dockerImage"],
       message: "Enter the image reference.",
     });
+  }
+}
+
+/** One folder has one owner: a second mount on it would hide the first. */
+function refuseRepeatedFolders(
+  value: { dataPaths: string[]; volumes: { target: string }[] },
+  context: z.RefinementCtx,
+): void {
+  const seen = new Set<string>();
+  for (const path of [...value.dataPaths, ...value.volumes.map((volume) => volume.target)]) {
+    if (seen.has(path)) {
+      context.addIssue({
+        code: "custom",
+        path: ["dataPaths"],
+        message: `${path} is listed twice.`,
+      });
+    }
+    seen.add(path);
   }
 }
 
@@ -72,6 +91,19 @@ const applicationFields = z.object({
     )
     .max(8, "Use at most 8 mounts.")
     .default([]),
+  /** Folders in the container kept in a volume across deployments. */
+  dataPaths: z
+    .array(
+      z
+        .string()
+        .trim()
+        .superRefine((value, context) => {
+          const refusal = dataPathRefusal(value);
+          if (refusal) context.addIssue({ code: "custom", message: `${value}: ${refusal}` });
+        }),
+    )
+    .max(MAX_DATA_PATHS, `Use at most ${MAX_DATA_PATHS} data folders.`)
+    .default([]),
   gitUrl: z
     .string()
     .trim()
@@ -119,6 +151,14 @@ const applicationFields = z.object({
 export const applicationSchema = applicationFields
   .superRefine((value, context) => {
     requireSource(value, context);
+    refuseRepeatedFolders(value, context);
+    if (value.kind === "compose" && value.dataPaths.length > 0) {
+      context.addIssue({
+        code: "custom",
+        path: ["dataPaths"],
+        message: "A Compose stack declares its volumes in docker-compose.yml.",
+      });
+    }
     // The stack is the repository's docker-compose.yml, so there is no image
     // reference to pull and no build type to choose.
     if (value.kind === "compose" && value.sourceType !== "git") {
@@ -150,7 +190,11 @@ export const applicationSettingsSchema = z
     port: applicationFields.shape.port,
     healthcheckPath: applicationFields.shape.healthcheckPath.unwrap(),
     volumes: applicationFields.shape.volumes.unwrap(),
+    dataPaths: applicationFields.shape.dataPaths.unwrap(),
   })
-  .superRefine(requireSource);
+  .superRefine((value, context) => {
+    requireSource(value, context);
+    refuseRepeatedFolders(value, context);
+  });
 
 export type ApplicationSettingsInput = z.infer<typeof applicationSettingsSchema>;

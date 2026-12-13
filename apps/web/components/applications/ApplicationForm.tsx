@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useId, useState } from "react";
 import { applicationSchema } from "@/lib/validation/application";
 import { firstIssue } from "@/lib/validation/auth";
+import { DataPathsField, dataPathLines } from "./DataPathsField";
 
 type EnvironmentOption = { id: string; label: string };
 
@@ -33,6 +34,7 @@ export function ApplicationForm({
     port: useId(),
     kind: useId(),
     mounts: useId(),
+    data: useId(),
   };
 
   const [name, setName] = useState("");
@@ -52,6 +54,7 @@ export function ApplicationForm({
   );
   const [port, setPort] = useState("3000");
   const [mounts, setMounts] = useState("");
+  const [dataPaths, setDataPaths] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [hydrated, setHydrated] = useState(false);
@@ -77,6 +80,7 @@ export function ApplicationForm({
       sourceType,
       kind,
       volumes,
+      dataPaths: kind === "compose" ? [] : dataPathLines(dataPaths),
       gitUrl,
       dockerImage,
       gitBranch,
@@ -332,6 +336,10 @@ export function ApplicationForm({
           />
         </div>
       ) : null}
+
+      {kind === "compose" ? null : (
+        <DataPathsField id={ids.data} value={dataPaths} onChange={setDataPaths} />
+      )}
 
       <div className="form__actions">
         <button className="btn" type="submit" disabled={submitting}>

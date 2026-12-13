@@ -641,6 +641,34 @@
   box-shadow: none;
 }
 
+.btn--destructive:hover {
+  border-color: color-mix(in srgb, var(--danger) 40%, var(--rule));
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+
+.removal {
+  max-width: 28rem;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.removal legend {
+  padding: 0;
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+
+.removal__choice {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  min-height: 2.75rem;
+  color: var(--ink-80);
+  font-size: var(--text-sm);
+}
+
 /* ---- disclosures ---------------------------------------------------------- */
 
 .add-server,

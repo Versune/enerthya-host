@@ -38,6 +38,7 @@ export async function createApplicationFromTemplate(
     sourceType: "image",
     kind: "web",
     volumes: [],
+    dataPaths: [...template.dataPaths],
     dockerImage: template.image,
     gitBranch: "main",
     buildType: "dockerfile",

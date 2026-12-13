@@ -30,7 +30,7 @@ import { startApplicationWorker } from "./application-worker";
 import { expireRestores, sweepVerificationContainers } from "./backup";
 import { startBackupScheduler } from "./backup-scheduler";
 import { startDatabaseWorker } from "./database-worker";
-import { runDeployment } from "./deploy";
+import { recoverPreviousVersion, runDeployment } from "./deploy";
 import { expireQueuedDeployments, failDeploymentJob } from "./deploy-recovery";
 import { startEmailServer } from "./email-server";
 import { startEnvironmentNetworks } from "./environment-network";
@@ -85,6 +85,9 @@ async function reconcileInterruptedDeployments(redisUrl: string): Promise<void> 
     if (failed) {
       await markDeploymentAttemptsLost(db, deploymentId);
       logger.warn({ deploymentId }, "deployment lost its worker; marked failed");
+      await recoverPreviousVersion(deploymentId).catch((error: unknown) =>
+        logger.error({ deploymentId, err: error }, "could not restore the previous version"),
+      );
     }
   }
 
@@ -126,7 +129,9 @@ export function startWorker(redisUrl: string): Worker<DeployJob> {
     // flight with an open attempt.
     void failDeploymentJob(deploymentId, `The deployment job failed: ${error.message}`, getDb())
       .then((failed) => {
-        if (failed) logger.warn({ deploymentId }, "deployment failed by the queue");
+        if (!failed) return;
+        logger.warn({ deploymentId }, "deployment failed by the queue");
+        return recoverPreviousVersion(deploymentId);
       })
       .catch((recoveryError: unknown) =>
         logger.error(
