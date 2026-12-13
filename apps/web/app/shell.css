@@ -721,6 +721,18 @@
   margin-top: var(--s-5);
 }
 
+/* Source, repository and branch: the address is the long one. */
+.server-form__row--source { grid-template-columns: 1fr 2fr 1fr; }
+
+/* The narrow column is the port between a host and a user. A row of two fields
+   would squeeze its second one into it. `:where` leaves the phone rule below
+   in charge. */
+.server-form__row:where(:has(> :nth-child(2):last-child)) {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.server-form__row + .field { margin-top: var(--s-5); }
+
 .schedule-form__row {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -761,11 +773,15 @@
 }
 
 .field--inline {
-  flex-direction: row;
+  display: flex;
   align-items: center;
   gap: var(--s-2);
   margin-top: var(--s-4);
 }
+
+/* Choices that belong together sit closer than separate fields. */
+fieldset > .field--inline,
+fieldset > .field--inline + .field--inline { margin-top: var(--s-2); }
 
 .field--inline input[type="checkbox"] { accent-color: var(--accent); }
 

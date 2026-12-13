@@ -106,9 +106,9 @@ volume (`<project>_backups`), which survives recreating and upgrading the worker
 the same host as the database it protects, so it covers a bad deploy, not a lost machine. Set the
 S3 values for anything you mean to keep.
 
-Email uses one relay for the whole install: deployment notices and team invitations both leave
+Email uses one relay for the whole install: failure notices and team invitations both leave
 through it. With `ENERTHYA_SMTP_HOST` and `ENERTHYA_SMTP_FROM` set, an invited address receives
-the invitation link and an email channel receives the deployment-failure notice. Without them
+the invitation link and an email channel receives the failure notices. Without them
 the panel still creates the invitation and shows the link on the Members screen, and the worker
 logs that it skipped the send.
 

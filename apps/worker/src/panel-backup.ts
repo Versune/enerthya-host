@@ -29,6 +29,7 @@ import {
 import { withDatabaseSnapshot } from "./database-snapshot";
 import { verifyDump } from "./dump-verification";
 import { logger } from "./log";
+import { notifyPanelBackupFailure, notifyPanelBackupRecovery } from "./notify";
 
 const CHECK_MS = 5 * 60_000;
 const INTERRUPTED_MS = 30 * 60_000;
@@ -114,11 +115,13 @@ async function copyPanel(id: string, directory: string): Promise<void> {
       note: describeVerifiedRestore(expected),
     });
     logger.info({ backupId: id, destination: s3 ? "s3" : "local" }, "panel backup verified");
+    await notifyPanelBackupRecovery();
   } catch (error) {
     await rm(path, { force: true }).catch(() => undefined);
     const message = error instanceof Error ? error.message : String(error);
     await finishPanelBackup(db, id, { status: "failed", error: message });
     logger.error({ backupId: id, error: message }, "panel backup failed");
+    await notifyPanelBackupFailure(id, message);
   }
 }
 
@@ -141,7 +144,13 @@ export async function runPanelBackups(directory: string, now = new Date()): Prom
   const db = getDb();
   // One copy at a time across every worker.
   await withAdvisoryLock(db, "panel-backup", async () => {
-    await failInterruptedPanelBackups(db, new Date(now.getTime() - INTERRUPTED_MS));
+    const interrupted = await failInterruptedPanelBackups(
+      db,
+      new Date(now.getTime() - INTERRUPTED_MS),
+    );
+    for (const backup of interrupted) {
+      await notifyPanelBackupFailure(backup.id, "Interrupted before the backup finished.");
+    }
     const [newest] = await selectPanelBackups(db, 1);
     if (isPanelBackupDue(newest ?? null, now)) await requestPanelBackup(db, randomUUID());
 

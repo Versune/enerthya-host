@@ -24,7 +24,7 @@ See the [latest published release](https://github.com/Versune/enerthya-host/rele
 | Backups | `pg_dump`, a restore into a throwaway server before it counts, and upload to an S3-compatible bucket when configured |
 | Managed Postgres | one-click database with its own volume and a generated password, provisioned by the worker |
 | Metrics | CPU and memory per running container, sampled on demand by the worker |
-| Notifications | Discord webhook or generic endpoint on `deployment.failed`, URL encrypted at rest |
+| Notifications | Discord, generic webhook or email on `deployment.failed`, `backup.failed` and `domain.failed`, chosen per channel; the destination is encrypted at rest |
 | Container log | the running container's output, requested over a Postgres channel and tailed by the worker |
 | Deploy log | Each deployment records every step, from the claim to the swap or the failure |
 | Domains | per application, published to a generated Caddy config; TLS is Caddy's job |

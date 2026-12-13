@@ -26,6 +26,7 @@ import tar from "tar-fs";
 import { withDatabaseSnapshot } from "./database-snapshot";
 import { tableRowCounts, verifyDump } from "./dump-verification";
 import { logger } from "./log";
+import { notifyBackupFailure, notifyBackupRecovery } from "./notify";
 
 const BACKUP_DIR = process.env.ENERTHYA_BACKUP_DIR ?? "/data/enerthya/backups";
 
@@ -143,14 +144,17 @@ export async function runBackup(backupId: string): Promise<void> {
       finishedAt: new Date(),
       error: `sha256 ${checksum}; ${describeVerifiedRestore(sourceRows)}`,
     });
+    await notifyBackupRecovery(backup.databaseId);
   } catch (error) {
     // A dump that could not be restored is not a backup; do not keep it.
     if (dumpPath) await rm(dumpPath, { force: true }).catch(() => undefined);
+    const message = error instanceof Error ? error.message : "The backup failed.";
     await updateBackup(db, backupId, {
       status: "failed",
       finishedAt: new Date(),
-      error: error instanceof Error ? error.message : "The backup failed.",
+      error: message,
     });
+    await notifyBackupFailure(backupId, message);
     throw error;
   }
 }

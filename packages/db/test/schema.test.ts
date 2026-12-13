@@ -22,6 +22,7 @@ const EXPECTED_TABLES = [
   "organization_teardown",
   "panel_backup",
   "project",
+  "sent_notice",
   "server",
   "session",
   "two_factor",

@@ -1,11 +1,14 @@
-import { and, desc, eq } from "drizzle-orm";
+import { and, desc, eq, inArray, lt, sql } from "drizzle-orm";
 import type { Database } from "./client";
 import {
   applications,
+  databases,
   environments,
+  members,
   notificationChannels,
-  organizations,
   projects,
+  sentNotices,
+  users,
 } from "./schema";
 
 export type NotificationChannelSummary = {
@@ -68,13 +71,34 @@ export async function deleteNotificationChannel(
   return rows.length > 0;
 }
 
-/**
- * Delivery targets for one application: the enabled channels of its
- * organization, filtered to the channels that asked for this event.
- */
+/** Whose channels hear about a failure. `install` is the account that set it up. */
+export type NoticeScope = { applicationId: string } | { databaseId: string } | "install";
+
+function organizationsOf(db: Database, scope: NoticeScope) {
+  if (scope === "install") {
+    return db
+      .select({ id: members.organizationId })
+      .from(members)
+      .innerJoin(users, eq(members.userId, users.id))
+      .where(and(eq(users.installOwner, true), eq(members.role, "owner")));
+  }
+  const owned = db
+    .select({ id: projects.organizationId })
+    .from(projects)
+    .innerJoin(environments, eq(projects.id, environments.projectId));
+  return "applicationId" in scope
+    ? owned
+        .innerJoin(applications, eq(environments.id, applications.environmentId))
+        .where(eq(applications.id, scope.applicationId))
+    : owned
+        .innerJoin(databases, eq(environments.id, databases.environmentId))
+        .where(eq(databases.id, scope.databaseId));
+}
+
+/** The enabled channels in scope that asked for this event. */
 export async function selectDeliveryTargets(
   db: Database,
-  applicationId: string,
+  scope: NoticeScope,
   event: string,
 ): Promise<DeliveryTarget[]> {
   const rows = await db
@@ -85,11 +109,40 @@ export async function selectDeliveryTargets(
       events: notificationChannels.events,
     })
     .from(notificationChannels)
-    .innerJoin(organizations, eq(notificationChannels.organizationId, organizations.id))
-    .innerJoin(projects, eq(projects.organizationId, organizations.id))
-    .innerJoin(environments, eq(projects.id, environments.projectId))
-    .innerJoin(applications, eq(environments.id, applications.environmentId))
-    .where(and(eq(applications.id, applicationId), eq(notificationChannels.enabled, true)));
+    .where(
+      and(
+        inArray(notificationChannels.organizationId, organizationsOf(db, scope)),
+        eq(notificationChannels.enabled, true),
+      ),
+    );
 
   return rows.filter((row) => row.events.includes(event));
+}
+
+/** Rows of things that were deleted while they failed; nothing else drops them. */
+const FORGOTTEN_AFTER_MS = 7 * 24 * 3_600_000;
+
+/**
+ * Takes the right to send one notice. False when it was already sent after
+ * `before`, by this worker or by another one.
+ */
+export async function claimNotice(db: Database, id: string, before: Date): Promise<boolean> {
+  await db
+    .delete(sentNotices)
+    .where(lt(sentNotices.sentAt, new Date(Date.now() - FORGOTTEN_AFTER_MS)));
+  const rows = await db
+    .insert(sentNotices)
+    .values({ id })
+    .onConflictDoUpdate({
+      target: sentNotices.id,
+      set: { sentAt: sql`now()` },
+      setWhere: lt(sentNotices.sentAt, before),
+    })
+    .returning({ id: sentNotices.id });
+  return rows.length > 0;
+}
+
+/** Forgets a notice, so the next failure is reported at once. */
+export async function clearNotice(db: Database, id: string): Promise<void> {
+  await db.delete(sentNotices).where(eq(sentNotices.id, id));
 }

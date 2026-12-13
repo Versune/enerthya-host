@@ -7,6 +7,7 @@ import {
   type NotificationChannelSummary,
   selectNotificationChannels,
 } from "@enerthya/db";
+import type { NotificationInput } from "@/lib/validation/notification";
 
 export type ChannelRow = NotificationChannelSummary;
 
@@ -14,11 +15,7 @@ export function listChannels(organizationId: string): Promise<ChannelRow[]> {
   return selectNotificationChannels(getDb(), organizationId);
 }
 
-export type ChannelInput =
-  | { name: string; type: "discord" | "webhook"; url: string }
-  | { name: string; type: "email"; to: string };
-
-export async function addChannel(organizationId: string, input: ChannelInput): Promise<void> {
+export async function addChannel(organizationId: string, input: NotificationInput): Promise<void> {
   // The secret stays the destination only; SMTP settings live in the install's
   // environment, shared by every email channel.
   const config = input.type === "email" ? { to: input.to } : { url: input.url };
@@ -28,7 +25,7 @@ export async function addChannel(organizationId: string, input: ChannelInput): P
     name: input.name,
     type: input.type,
     configEncrypted: encryptSecret(JSON.stringify(config)),
-    events: ["deployment.failed"],
+    events: input.events,
   });
 }
 

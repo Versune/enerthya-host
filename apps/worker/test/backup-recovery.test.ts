@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const stale = vi.fn();
 const update = vi.fn();
 const enqueue = vi.fn();
+const failed = vi.fn();
 
 vi.mock("@enerthya/db", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@enerthya/db")>()),
@@ -13,6 +14,9 @@ vi.mock("@enerthya/db", async (importOriginal) => ({
 vi.mock("@enerthya/core/queue", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@enerthya/core/queue")>()),
   enqueueBackupJob: (...args: unknown[]) => enqueue(...args),
+}));
+vi.mock("../src/notify", () => ({
+  notifyBackupFailure: async (id: string, error: string) => failed(id, error),
 }));
 vi.mock("../src/log", () => ({ logger: { info: vi.fn(), error: vi.fn(), warn: vi.fn() } }));
 
@@ -25,6 +29,7 @@ describe("backup recovery", () => {
     stale.mockReset();
     update.mockReset().mockResolvedValue(undefined);
     enqueue.mockReset().mockResolvedValue(undefined);
+    failed.mockReset();
   });
 
   it("re-enqueues stale scheduled backups and fails stale running ones", async () => {
@@ -54,6 +59,7 @@ describe("backup recovery", () => {
       finishedAt: NOW,
       error: "Interrupted before the backup finished.",
     });
+    expect(failed).toHaveBeenCalledExactlyOnceWith("b2", "Interrupted before the backup finished.");
   });
 
   it("does nothing when every backup is accounted for", async () => {

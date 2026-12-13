@@ -13,15 +13,21 @@ import {
   updateDomainCheck,
 } from "@enerthya/db";
 import { logger } from "./log";
+import { notifyDomainFailure, notifyDomainRecovery } from "./notify";
 
 const INTERVAL_MS = 10_000;
 const CONCURRENCY = 4;
 /** How long to wait before believing that a working domain stopped working. */
 const CONFIRM_AFTER_MS = 5_000;
+/**
+ * How long a domain has to stay down before anyone is told. A deployment that
+ * stops the previous version first leaves it without an answer for a moment.
+ */
+const REPORT_AFTER_MS = 2 * 60_000;
 
 const NOT_DEPLOYED: DomainVerdict = {
   status: "pending",
-  detail: "Nothing is deployed to serve it yet.",
+  detail: "Nothing is deployed to serve it.",
   issuedAt: null,
   expiresAt: null,
 };
@@ -74,7 +80,18 @@ async function checkDomain(domain: DomainToCheck, routed: Set<string>): Promise<
       "domain status changed",
     );
   }
-  await updateDomainCheck(getDb(), domain.id, verdict);
+  const now = new Date();
+  // Only a domain that worked can stop working: one that still waits for its
+  // DNS is already explained where it was added.
+  const failingSince =
+    verdict.status === "active" ? null : domain.status === "active" ? now : domain.failingSince;
+  await updateDomainCheck(getDb(), domain.id, { ...verdict, failingSince });
+
+  if (!failingSince) {
+    if (domain.failingSince) await notifyDomainRecovery(domain.id);
+  } else if (now.getTime() - failingSince.getTime() >= REPORT_AFTER_MS) {
+    await notifyDomainFailure(domain, verdict.detail ?? "It does not answer.");
+  }
 }
 
 /** Checks the domains that are due: often until one works, rarely afterwards. */

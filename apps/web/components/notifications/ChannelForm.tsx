@@ -1,5 +1,10 @@
 "use client";
 
+import {
+  NOTIFICATION_EVENTS,
+  type NotificationEvent,
+  notificationEventLabel,
+} from "@enerthya/core/notification-events";
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useState } from "react";
 import { firstIssue } from "@/lib/validation/auth";
@@ -7,11 +12,12 @@ import { notificationSchema } from "@/lib/validation/notification";
 
 export function ChannelForm() {
   const router = useRouter();
-  const ids = { name: useId(), type: useId(), url: useId(), to: useId() };
+  const ids = { name: useId(), type: useId(), url: useId(), to: useId(), events: useId() };
   const [name, setName] = useState("");
   const [type, setType] = useState<"discord" | "webhook" | "email">("discord");
   const [url, setUrl] = useState("");
   const [to, setTo] = useState("");
+  const [events, setEvents] = useState<NotificationEvent[]>([...NOTIFICATION_EVENTS]);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [hydrated, setHydrated] = useState(false);
@@ -22,7 +28,7 @@ export function ChannelForm() {
     setError(null);
 
     const parsed = notificationSchema.safeParse(
-      type === "email" ? { name, type, to } : { name, type, url },
+      type === "email" ? { name, type, to, events } : { name, type, url, events },
     );
     if (!parsed.success) {
       setError(firstIssue(parsed.error));
@@ -44,6 +50,7 @@ export function ChannelForm() {
       setName("");
       setUrl("");
       setTo("");
+      setEvents([...NOTIFICATION_EVENTS]);
       router.refresh();
     } finally {
       setSaving(false);
@@ -123,6 +130,33 @@ export function ChannelForm() {
           />
         </div>
       )}
+
+      <fieldset className="field">
+        <legend className="field__label">Report</legend>
+        {NOTIFICATION_EVENTS.map((event) => (
+          <div className="field field--inline" key={event}>
+            <input
+              id={`${ids.events}-${event}`}
+              type="checkbox"
+              checked={events.includes(event)}
+              onChange={(change) =>
+                setEvents((chosen) =>
+                  change.target.checked
+                    ? [...chosen, event]
+                    : chosen.filter((other) => other !== event),
+                )
+              }
+            />
+            <label className="field__label" htmlFor={`${ids.events}-${event}`}>
+              {notificationEventLabel(event)}
+            </label>
+          </div>
+        ))}
+        <p className="field__hint">
+          A backup that keeps failing and a domain that stays down are reported once a day until
+          they work again.
+        </p>
+      </fieldset>
 
       <div className="form__actions">
         <button className="btn" type="submit" disabled={saving}>

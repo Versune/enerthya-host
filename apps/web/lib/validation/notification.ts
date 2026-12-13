@@ -1,3 +1,4 @@
+import { NOTIFICATION_EVENTS } from "@enerthya/core/notification-events";
 import { z } from "zod";
 
 const name = z.string().trim().min(2, "Use at least 2 characters.").max(60);
@@ -62,6 +63,13 @@ export function isPublicWebhookUrl(value: string): boolean {
   return true;
 }
 
+/** Without a choice a channel hears about every failure. */
+const events = z
+  .array(z.enum(NOTIFICATION_EVENTS))
+  .min(1, "Choose at least one event.")
+  .transform((chosen) => NOTIFICATION_EVENTS.filter((event) => chosen.includes(event)))
+  .default([...NOTIFICATION_EVENTS]);
+
 /**
  * Discord and webhooks are a URL; email is a recipient. The discriminated union
  * keeps the API and the form on the same rule.
@@ -76,11 +84,13 @@ export const notificationSchema = z.discriminatedUnion("type", [
         isPublicWebhookUrl,
         "Use a public https:// endpoint; loopback and private addresses are refused.",
       ),
+    events,
   }),
   z.object({
     name,
     type: z.literal("email"),
     to: z.email({ error: "Enter the address that should receive the notices." }),
+    events,
   }),
 ]);
 
