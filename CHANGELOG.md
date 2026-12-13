@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.1.0](https://github.com/Versune/enerthya-host/compare/v1.0.0...v1.1.0) (2026-12-13)
+
+
+### Features
+
+* remove images nobody needs any more ([#271](https://github.com/Versune/enerthya-host/issues/271)) ([8a4ad7c](https://github.com/Versune/enerthya-host/commit/8a4ad7c79ec37911e2f372350f733f57242d95d1))
+
 ## [1.0.0](https://github.com/Versune/enerthya-host/compare/v0.12.57...v1.0.0) (2026-12-13)
 
 
