@@ -275,6 +275,34 @@ export async function createAndStart(
   return { id: container.id, hostPort };
 }
 
+/** What the server has to give. */
+export async function readServerCapacity(
+  client: Docker,
+): Promise<{ memoryBytes: number; cpus: number }> {
+  const info = (await client.info()) as { MemTotal?: number; NCPU?: number };
+  return { memoryBytes: info.MemTotal ?? 0, cpus: info.NCPU ?? 0 };
+}
+
+/**
+ * Whether the system stopped this container for using too much memory. The
+ * runtime forgets it each time it starts the container again, and a restart
+ * policy does that within seconds, so a container that restarts is asked more
+ * than once.
+ */
+export async function ranOutOfMemory(client: Docker, containerId: string): Promise<boolean> {
+  for (let attempt = 0; attempt < 5; attempt += 1) {
+    const info = await client
+      .getContainer(containerId)
+      .inspect()
+      .catch(() => null);
+    if (!info) return false;
+    if (info.State.OOMKilled) return true;
+    if (info.State.Running && info.RestartCount === 0) return false;
+    await new Promise((resolve) => setTimeout(resolve, 1_000));
+  }
+  return false;
+}
+
 export async function readContainerStats(
   client: Docker,
   containerId: string,

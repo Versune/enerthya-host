@@ -7,6 +7,7 @@ import { dataVolumeName } from "@enerthya/core/data-paths";
 import { isPermittedMountSource } from "@enerthya/core/mounts";
 import { publishRoutes } from "@enerthya/core/proxy";
 import { redactCredentials } from "@enerthya/core/redact";
+import { describeLimits, limitsRefusal, nanoCpus } from "@enerthya/core/resources";
 import {
   buildImage,
   containerName,
@@ -18,6 +19,8 @@ import {
   missingRuntimeMessage,
   pullImage,
   type RuntimeConnection,
+  ranOutOfMemory,
+  readServerCapacity,
   removeNetwork,
   stopAndRemove,
   waitForContainerHealthy,
@@ -286,6 +289,15 @@ async function executeDeployment(
   }
   await log(`Runtime: ${runtime.kind} at ${runtime.address}.`);
 
+  // Asked before anything is built, and before a version that keeps data stops.
+  const capacity = await readServerCapacity(runtime.client).catch(() => null);
+  const limitsProblem = capacity ? limitsRefusal(target, capacity) : null;
+  if (limitsProblem) {
+    await failBeforeWork(db, deploymentId, log, limitsProblem);
+    return;
+  }
+  await log(`Limits: ${describeLimits(target)}${target.kind === "compose" ? " per service" : ""}.`);
+
   let contextDir: string | null = null;
   let containerId: string | null = null;
   // Filled when a compose stack is read: the names the plan chose and the one
@@ -457,8 +469,8 @@ async function executeDeployment(
           image,
           containerPort,
           publishPort: !service,
-          memoryMb: 512,
-          nanoCpus: 1_000_000_000,
+          memoryMb: target.memoryMb,
+          nanoCpus: nanoCpus(target),
           pidsLimit: 512,
           volumes: [...(target.volumes ?? []), ...dataVolumes],
           labels: {
@@ -590,7 +602,20 @@ async function executeDeployment(
       );
     }
   } catch (error) {
-    const message = error instanceof Error ? error.message : "The deployment failed.";
+    let message = error instanceof Error ? error.message : "The deployment failed.";
+    // Asked before the container goes. "Did not answer" alone would send the
+    // operator to look for a bug that is a limit.
+    const started = compose
+      ? [...compose.containers.values()].map((container) => container.id)
+      : containerId
+        ? [containerId]
+        : [];
+    for (const id of started) {
+      if (await ranOutOfMemory(runtime.client, id).catch(() => false)) {
+        message += ` The container ran out of memory: its limit is ${target.memoryMb} MB. Raise it in the application's settings.`;
+        break;
+      }
+    }
     // A dropped SSH connection rejects every in-flight API call, including the
     // cleanup calls on the same client. Reconnect once — the cache evicted the
     // dead connection — and remove what this run created, so the host is left
@@ -1220,8 +1245,8 @@ async function ensureServiceContainer(
     image,
     containerPort,
     publishPort: planned.entry,
-    memoryMb: 512,
-    nanoCpus: 1_000_000_000,
+    memoryMb: target.memoryMb,
+    nanoCpus: nanoCpus(target),
     pidsLimit: 512,
     volumes: composeVolumeMounts(deployment.volumes, service),
     command: service.command ? ["/bin/sh", "-c", service.command] : undefined,

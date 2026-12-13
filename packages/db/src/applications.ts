@@ -18,6 +18,9 @@ export type ApplicationSummary = {
   volumes: { source: string; target: string }[] | null;
   /** Folders in the container that survive a deployment; null means none. */
   dataPaths: string[] | null;
+  memoryMb: number;
+  /** Thousandths of a processor. */
+  cpuMillis: number;
   environmentId: string;
   environmentName: string;
   environmentSlug: string;
@@ -48,6 +51,8 @@ export async function selectApplications(
       healthcheckPath: applications.healthcheckPath,
       volumes: applications.volumes,
       dataPaths: applications.dataPaths,
+      memoryMb: applications.memoryMb,
+      cpuMillis: applications.cpuMillis,
       environmentId: applications.environmentId,
       environmentName: environments.name,
       environmentSlug: environments.slug,
@@ -85,6 +90,8 @@ export async function selectApplication(
       healthcheckPath: applications.healthcheckPath,
       volumes: applications.volumes,
       dataPaths: applications.dataPaths,
+      memoryMb: applications.memoryMb,
+      cpuMillis: applications.cpuMillis,
       environmentId: applications.environmentId,
       environmentName: environments.name,
       environmentSlug: environments.slug,
@@ -176,6 +183,8 @@ export type ApplicationSettings = Pick<
   | "healthcheckPath"
   | "volumes"
   | "dataPaths"
+  | "memoryMb"
+  | "cpuMillis"
   | "deployKeyEncrypted"
 >;
 

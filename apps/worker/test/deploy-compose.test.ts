@@ -27,6 +27,8 @@ const state = vi.hoisted(() => ({
   >,
   /** Volumes already on the host → the application that created each one. */
   volumes: {} as Record<string, string>,
+  /** Whether the system stopped a container of this run for its memory. */
+  outOfMemory: false,
   /** Whether a previous version was stopped for this deployment. */
   paused: false,
   /** Volumes this application's current containers mount. */
@@ -46,6 +48,8 @@ const target = {
   sourceType: "git" as const,
   kind: "compose" as const,
   volumes: null,
+  memoryMb: 512,
+  cpuMillis: 1000,
   gitUrl: "https://example.com/storefront.git",
   gitBranch: "main",
   dockerImage: null,
@@ -99,6 +103,8 @@ vi.mock("@enerthya/core/transport", () => ({
 }));
 
 vi.mock("@enerthya/core/runtime", () => ({
+  readServerCapacity: async () => ({ memoryBytes: 8 * 1024 ** 3, cpus: 4 }),
+  ranOutOfMemory: async () => state.outOfMemory,
   containerName: (slug: string, id: string) => `enerthya-${slug}-${id.slice(0, 8)}`,
   createAndStart: async (_client: unknown, spec: Record<string, unknown>) => {
     const name = spec.name as string;
@@ -274,6 +280,8 @@ describe("runDeployment — a multi-service compose stack", () => {
     state.volumes = {};
     state.mounted = [];
     state.paused = false;
+    state.outOfMemory = false;
+    Object.assign(target, { memoryMb: 512, cpuMillis: 1000 });
     state.previous.length = 0;
     state.containers = {};
     state.failService = null;
@@ -525,6 +533,46 @@ services:
         { source: "enerthya-app-app_1-site-data", target: "/usr/share/nginx/html" },
       ]);
       expect(failureMessage()).toBeUndefined();
+    });
+  });
+
+  describe("limits", () => {
+    const one = `
+services:
+  web:
+    image: nginx:1.29-alpine
+    ports: ["8080:80"]
+  worker:
+    image: busybox:1.36
+    depends_on: [web]
+`;
+
+    it("gives every service what the application was set to", async () => {
+      state.compose = one;
+      Object.assign(target, { memoryMb: 2048, cpuMillis: 1500 });
+      await runDeployment("dep_1");
+      expect(state.createSpecs).toHaveLength(2);
+      for (const spec of state.createSpecs) {
+        expect(spec).toMatchObject({ memoryMb: 2048, nanoCpus: 1_500_000_000 });
+      }
+    });
+
+    it("refuses more than the server has before touching anything", async () => {
+      state.compose = one;
+      Object.assign(target, { cpuMillis: 6000 });
+      await runDeployment("dep_1");
+      expect(failureMessage()).toMatch(/asks for 6 CPUs and the server has 4/);
+      expect(state.calls.filter((call) => !call.startsWith("transition:"))).toEqual([]);
+    });
+
+    it("says that the memory was the problem when it was", async () => {
+      state.compose = one;
+      state.failService = "-worker";
+      state.outOfMemory = true;
+      await runDeployment("dep_1");
+      expect(failureMessage()).toMatch(
+        /the runtime refused .* ran out of memory: its limit is 512 MB/,
+      );
     });
   });
 

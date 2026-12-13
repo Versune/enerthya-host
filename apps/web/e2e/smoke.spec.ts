@@ -311,11 +311,14 @@ test.describe
       await settings.getByLabel("Port").fill("8080");
       await settings.getByLabel("Health check path").fill("/health");
       await settings.getByLabel("Data folders").fill("/app/data");
+      await settings.getByLabel("Memory (MB)").fill("2048");
+      await settings.getByLabel("CPUs").fill("1.5");
       await settings.getByRole("button", { name: "Save settings" }).click();
       await expect(settings.getByText("Settings saved.")).toBeVisible();
       await page.reload();
       await expect(page.locator(".page__lede").first()).toContainText("release");
       await expect(page.locator(".page__lede").first()).toContainText(":8080");
+      await expect(page.locator(".page__lede").first()).toContainText("2 GB · 1.5 CPUs");
       await settings.locator("summary").click();
       await expect(settings.getByLabel("Health check path")).toHaveValue("/health");
       await expect(settings.getByLabel("Data folders")).toHaveValue("/app/data");

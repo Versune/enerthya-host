@@ -6,6 +6,7 @@ import { useEffect, useId, useState } from "react";
 import { applicationSettingsSchema } from "@/lib/validation/application";
 import { firstIssue } from "@/lib/validation/auth";
 import { DataPathsField, dataPathLines } from "./DataPathsField";
+import { ResourceFields } from "./ResourceFields";
 
 type EditableApplication = {
   id: string;
@@ -19,6 +20,8 @@ type EditableApplication = {
   healthcheckPath: string;
   volumes: { source: string; target: string }[] | null;
   dataPaths: string[] | null;
+  memoryMb: number;
+  cpuMillis: number;
 };
 
 /**
@@ -36,6 +39,8 @@ export function ApplicationSettings({ application }: { application: EditableAppl
     path: useId(),
     mounts: useId(),
     data: useId(),
+    memory: useId(),
+    cpus: useId(),
   };
   const { kind } = application;
 
@@ -50,6 +55,8 @@ export function ApplicationSettings({ application }: { application: EditableAppl
     (application.volumes ?? []).map((volume) => `${volume.source}:${volume.target}`).join("\n"),
   );
   const [dataPaths, setDataPaths] = useState((application.dataPaths ?? []).join("\n"));
+  const [memoryMb, setMemoryMb] = useState(String(application.memoryMb));
+  const [cpus, setCpus] = useState(String(application.cpuMillis / 1000));
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -70,6 +77,8 @@ export function ApplicationSettings({ application }: { application: EditableAppl
       port,
       healthcheckPath,
       dataPaths: dataPathLines(dataPaths),
+      memoryMb,
+      cpus,
       // One per line, "host path:container path".
       volumes: mounts
         .split("\n")
@@ -262,6 +271,15 @@ export function ApplicationSettings({ application }: { application: EditableAppl
           {kind === "compose" ? null : (
             <DataPathsField id={ids.data} value={dataPaths} onChange={setDataPaths} />
           )}
+
+          <ResourceFields
+            ids={ids}
+            memoryMb={memoryMb}
+            cpus={cpus}
+            onMemory={setMemoryMb}
+            onCpus={setCpus}
+            perService={kind === "compose"}
+          />
 
           <div className="form__actions">
             <button className="btn" type="submit" disabled={submitting}>

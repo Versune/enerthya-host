@@ -69,6 +69,9 @@ export async function createApplication(
     volumes: { source: string; target: string }[];
     /** Folders in the container kept in a volume; absent means none. */
     dataPaths?: string[];
+    /** Absent means the defaults of core/resources. */
+    memoryMb?: number;
+    cpus?: number;
     gitUrl?: string;
     dockerImage?: string;
     gitBranch: string;
@@ -111,6 +114,8 @@ export async function createApplication(
     kind: input.kind,
     volumes: input.volumes.length > 0 ? input.volumes : null,
     dataPaths: input.dataPaths?.length ? input.dataPaths : null,
+    memoryMb: input.memoryMb,
+    cpuMillis: input.cpus === undefined ? undefined : Math.round(input.cpus * 1000),
     gitUrl: input.sourceType === "git" ? (input.gitUrl ?? null) : null,
     gitBranch: input.gitBranch,
     dockerImage: input.sourceType === "image" ? (input.dockerImage ?? null) : null,
@@ -179,6 +184,8 @@ export async function updateApplication(
     healthcheckPath: input.healthcheckPath,
     volumes: input.volumes.length > 0 ? input.volumes : null,
     dataPaths: input.dataPaths?.length ? input.dataPaths : null,
+    memoryMb: input.memoryMb,
+    cpuMillis: Math.round(input.cpus * 1000),
     ...(needsKey ? { deployKeyEncrypted: encryptSecret(generateDeployKey().privateKey) } : {}),
   });
   if (outcome === "busy") {

@@ -1,6 +1,14 @@
 import { dataPathRefusal, MAX_DATA_PATHS } from "@enerthya/core/data-paths";
 import { isAcceptableRepositoryUrl } from "@enerthya/core/git-url";
 import { isPermittedMountSource } from "@enerthya/core/mounts";
+import {
+  DEFAULT_CPUS,
+  DEFAULT_MEMORY_MB,
+  MAX_CPUS,
+  MAX_MEMORY_MB,
+  MIN_CPUS,
+  MIN_MEMORY_MB,
+} from "@enerthya/core/resources";
 import { z } from "zod";
 
 /** The chosen source needs its own address, at creation and on every edit. */
@@ -91,6 +99,17 @@ const applicationFields = z.object({
     )
     .max(8, "Use at most 8 mounts.")
     .default([]),
+  memoryMb: z.coerce
+    .number("Enter the memory in MB.")
+    .int("Enter the memory as a whole number of MB.")
+    .min(MIN_MEMORY_MB, `Give the container at least ${MIN_MEMORY_MB} MB of memory.`)
+    .max(MAX_MEMORY_MB, `Use at most ${MAX_MEMORY_MB} MB of memory.`)
+    .default(DEFAULT_MEMORY_MB),
+  cpus: z.coerce
+    .number("Enter how many CPUs.")
+    .min(MIN_CPUS, `Give the container at least ${MIN_CPUS} of a CPU.`)
+    .max(MAX_CPUS, `Use at most ${MAX_CPUS} CPUs.`)
+    .default(DEFAULT_CPUS),
   /** Folders in the container kept in a volume across deployments. */
   dataPaths: z
     .array(
@@ -191,6 +210,8 @@ export const applicationSettingsSchema = z
     healthcheckPath: applicationFields.shape.healthcheckPath.unwrap(),
     volumes: applicationFields.shape.volumes.unwrap(),
     dataPaths: applicationFields.shape.dataPaths.unwrap(),
+    memoryMb: applicationFields.shape.memoryMb.unwrap(),
+    cpus: applicationFields.shape.cpus.unwrap(),
   })
   .superRefine((value, context) => {
     requireSource(value, context);

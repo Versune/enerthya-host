@@ -45,6 +45,8 @@ const body = {
   healthcheckPath: "/health",
   volumes: [],
   dataPaths: [],
+  memoryMb: 512,
+  cpus: 1,
 };
 
 function patch(value: unknown) {
@@ -127,6 +129,21 @@ describe("PATCH /api/applications/[id]", () => {
     const response = await patch({ ...body, sourceType: "image", dockerImage: "nginx:1.27" });
     expect(response.status).toBe(400);
     expect(await errorOf(response)).toMatch(/Compose stack/);
+  });
+
+  it("stores the limits, half a CPU included, and refuses to go without", async () => {
+    expect((await patch({ ...body, memoryMb: "2048", cpus: "0.5" })).status).toBe(200);
+    expect(state.written).toMatchObject({ memoryMb: 2048, cpuMillis: 500 });
+    for (const limits of [
+      { memoryMb: "" },
+      { memoryMb: 32 },
+      { memoryMb: 512.5 },
+      { cpus: 0 },
+      { cpus: "two" },
+      { cpus: undefined },
+    ]) {
+      expect((await patch({ ...body, ...limits })).status, JSON.stringify(limits)).toBe(400);
+    }
   });
 
   it("stores data folders, and refuses them on a Compose stack", async () => {
