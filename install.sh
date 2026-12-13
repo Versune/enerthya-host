@@ -562,6 +562,20 @@ fi
 docker tag "enerthya-host:$VERSION" enerthya-host:latest ||
   say "  $VERSION is running. The latest image tag could not be updated."
 
+# The release before this one stays, to step back to by hand. An older one can be
+# downloaded again. Docker refuses to remove an image a container still uses,
+# such as another install's.
+if [ -n "$PREVIOUS" ] && [ "$PREVIOUS" != "$VERSION" ]; then
+  for old in "$DATA_DIR"/source/*/; do
+    release="$(basename "$old")"
+    case "$release" in "$VERSION"|"$PREVIOUS") continue ;; esac
+    [ -f "$old/.verified" ] || continue
+    docker image rm "enerthya-host:$release" >/dev/null 2>&1 || true
+    rm -rf "${old%/}"
+    say "  Removed the old release $release"
+  done
+fi
+
 PUBLIC_IP="$(curl -4fsS --max-time 5 https://ifconfig.io 2>/dev/null || true)"
 
 say ""

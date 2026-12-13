@@ -89,6 +89,7 @@ describe("buildRailpackImage", () => {
       plan: "{}",
       image: "enerthya/shop:1",
       cacheKey: "app-1",
+      labels: { "enerthya.application": "app-1" },
       variables,
     });
   beforeEach(() => {
@@ -111,6 +112,7 @@ describe("buildRailpackImage", () => {
         "id=API_KEY,env=ENERTHYA_SECRET_0",
         "id=DOCKER_HOST,env=ENERTHYA_SECRET_1",
         "cache-key=app-1",
+        "enerthya.application=app-1",
       ]),
     );
     expect(options.extendEnv).toBe(false);

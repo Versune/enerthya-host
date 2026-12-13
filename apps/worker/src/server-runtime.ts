@@ -13,6 +13,7 @@ import {
   selectApplicationServers,
   selectContainerServer,
 } from "@enerthya/db";
+import { removeImages } from "./image-cleanup";
 
 /** The transport target for a remote server row. The key stays in memory. */
 export function serverTransport(server: RemoteServer): ServerTarget {
@@ -41,7 +42,7 @@ export async function connectContainerHost(containerId: string): Promise<Runtime
 }
 
 /**
- * Stops and removes an application's containers on one host. Volumes stay
+ * Removes an application's containers and images on one host. Volumes stay
  * unless they were asked for; the names of those still in use are returned.
  */
 export async function removeApplicationFrom(
@@ -53,6 +54,7 @@ export async function removeApplicationFrom(
   for (const container of await listApplicationContainers(client, applicationId)) {
     await stopAndRemove(client, container.id);
   }
+  await removeImages(client, applicationId, { keep: 0 });
   return deleteData ? removeApplicationVolumes(client, applicationId) : [];
 }
 

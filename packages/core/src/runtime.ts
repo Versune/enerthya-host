@@ -170,9 +170,15 @@ export async function buildImage(
   tag: string,
   dockerfile = "Dockerfile",
   buildArgs: Record<string, string> = {},
+  labels: Record<string, string> = {},
 ): Promise<void> {
   const context = tar.pack(contextDir);
-  const stream = await client.buildImage(context, { t: tag, dockerfile, buildargs: buildArgs });
+  const stream = await client.buildImage(context, {
+    t: tag,
+    dockerfile,
+    buildargs: buildArgs,
+    labels,
+  });
   await new Promise<void>((resolve, reject) => {
     client.modem.followProgress(
       stream,
