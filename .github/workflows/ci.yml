@@ -106,19 +106,43 @@ jobs:
             sudo touch "/data/enerthya/source/$1/.verified"
           }
           stage v0.0.0-ci-a
+      - name: A development stack is already running here
+        run: |
+          set -euo pipefail
+          sudo docker compose up -d --wait
+          sudo docker compose exec -T postgres psql -U enerthya -d enerthya -c 'create table mine (id int)'
+          sudo docker compose ps -q | sort >/tmp/development-stack
       - name: Install and wait for ready
         run: |
           set -euo pipefail
           sudo bash install.sh --version v0.0.0-ci-a --bind 127.0.0.1 --port 8420 --url http://127.0.0.1:8420 --with-runtime
           curl -fsS --noproxy '*' http://127.0.0.1:8420/api/ready
+          sudo grep -q '^COMPOSE_PROJECT_NAME=enerthya-host$' /data/enerthya/.env
+      - name: The development stack was left alone
+        run: |
+          set -euo pipefail
+          sudo docker compose ps -q | sort | diff /tmp/development-stack -
+          test "$(sudo docker compose exec -T postgres psql -U enerthya -d enerthya -tAc "select count(*) from pg_tables where schemaname = 'public'")" = 1
+      - name: A second install does not take over the proxy
+        run: |
+          set -euo pipefail
+          sudo mkdir -p /data/second/source
+          sudo cp -a /data/enerthya/source/v0.0.0-ci-a /data/second/source/
+          if sudo ENERTHYA_HOME=/data/second bash install.sh --version v0.0.0-ci-a --with-runtime; then
+            echo "a second install with its own worker was accepted"
+            exit 1
+          fi
+          sudo grep -h 'Another proxy already answers' /data/second/install-*.log
+          test -z "$(sudo docker ps -aq --filter label=com.docker.compose.project=enerthya-host-2)"
       - name: Deploy the example and the compose stack through the real worker
         run: |
           set -euo pipefail
           # The compose spec reads deployment_service itself. The panel container
           # already holds the database URL in its environment; swap its Compose
           # hostname for the host port the install publishes.
-          PANEL_ENV="$(sudo docker inspect enerthya-panel-1 --format '{{range .Config.Env}}{{println .}}{{end}}')"
-          export INSTALLER_DATABASE_URL="$(printf '%s\n' "$PANEL_ENV" | grep '^DATABASE_URL=' | cut -d= -f2- | sed 's/@postgres:5432/@127.0.0.1:5432/')"
+          PANEL_ENV="$(sudo docker inspect enerthya-host-panel-1 --format '{{range .Config.Env}}{{println .}}{{end}}')"
+          DB_PORT="$(sudo grep '^POSTGRES_PORT=' /data/enerthya/.env | cut -d= -f2-)"
+          export INSTALLER_DATABASE_URL="$(printf '%s\n' "$PANEL_ENV" | grep '^DATABASE_URL=' | cut -d= -f2- | sed "s/@postgres:5432/@127.0.0.1:$DB_PORT/")"
           pnpm --filter @enerthya/web exec playwright install --with-deps chromium
           # The example card is only offered while the organization has no
           # deployments, so the installer spec runs before the compose stack.
@@ -171,7 +195,7 @@ jobs:
           done
           q "select status, note, error from panel_backup where id = 'ci-copy'"
           test "$status" = succeeded
-          sudo docker cp enerthya-worker-1:/data/enerthya/panel-backups/ci-copy.dump /tmp/panel.dump
+          sudo docker cp enerthya-host-worker-1:/data/enerthya/panel-backups/ci-copy.dump /tmp/panel.dump
           KEY="$(sudo grep '^ENCRYPTION_KEY=' /data/enerthya/.env | cut -d= -f2-)"
           applications="$(q 'select count(*) from application')"
           test "$applications" -gt 0
