@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.12.55](https://github.com/Versune/enerthya-host/compare/v0.12.54...v0.12.55) (2026-12-13)
+
+
+### Features
+
+* **deploy:** say why a container did not stay up, with its last output ([#259](https://github.com/Versune/enerthya-host/issues/259)) ([b823d89](https://github.com/Versune/enerthya-host/commit/b823d89bf268fe7cd32023d8e221f99c3c3db703))
+* set the memory and CPU of each application ([#258](https://github.com/Versune/enerthya-host/issues/258)) ([bc874fd](https://github.com/Versune/enerthya-host/commit/bc874fdf826e8905c486926280d3b9585c7f808b))
+
 ## [0.12.54](https://github.com/Versune/enerthya-host/compare/v0.12.53...v0.12.54) (2026-12-13)
 
 
