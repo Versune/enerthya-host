@@ -62,6 +62,7 @@ import {
   resolveComposeVolumes,
 } from "./compose";
 import { isStepDone } from "./deploy-steps";
+import { applicationNetworks } from "./environment-network";
 import { imageTagFor } from "./naming";
 import { notifyFailure } from "./notify";
 
@@ -360,6 +361,8 @@ async function executeDeployment(
 
     currentStep = "container";
     let hostPort = 0;
+    // Managed databases run on this machine; a remote host has no way to them.
+    const networks = remote ? [] : await applicationNetworks(runtime.client, target.environmentId);
     if (compose) {
       // Every service starts on the deployment's own network, in the order the
       // file asked for; the entry is the only one that publishes a port.
@@ -370,6 +373,7 @@ async function executeDeployment(
         deploymentId,
         compose,
         variables.runtime,
+        networks,
         log,
       );
       containerId = started.containerId;
@@ -435,6 +439,7 @@ async function executeDeployment(
             "enerthya.deployment": deploymentId,
           },
           env: variables.runtime,
+          joinNetworks: networks,
         });
         containerId = started.id;
         hostPort = started.hostPort;
@@ -986,6 +991,7 @@ async function startComposeStack(
   deploymentId: string,
   deployment: ComposeDeployment,
   runtimeEnv: string[],
+  networks: string[],
   log: (line: string) => Promise<unknown>,
 ): Promise<{ containerId: string; hostPort: number }> {
   const client = runtime.client;
@@ -1036,6 +1042,7 @@ async function startComposeStack(
       planned,
       image,
       runtimeEnv,
+      networks,
       log,
     );
     deployment.containers.set(serviceName, container);
@@ -1115,6 +1122,7 @@ async function ensureServiceContainer(
   planned: { service: string; name: string; entry: boolean },
   image: string,
   runtimeEnv: string[],
+  networks: string[],
   log: (line: string) => Promise<unknown>,
 ): Promise<{ id: string; hostPort: number }> {
   const client = runtime.client;
@@ -1146,6 +1154,7 @@ async function ensureServiceContainer(
     command: service.command ? ["/bin/sh", "-c", service.command] : undefined,
     network: deployment.plan.network,
     networkAliases: [service.name],
+    joinNetworks: networks,
     healthcheck: service.healthcheck ?? undefined,
     labels: {
       "enerthya.managed": "true",

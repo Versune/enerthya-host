@@ -10,7 +10,7 @@ import { ScheduleForm } from "@/components/databases/ScheduleForm";
 import { Reveal } from "@/components/motion/Reveal";
 import { PageHeader } from "@/components/shell/PageHeader";
 import { currentOrganization } from "@/lib/current-org";
-import { connectionString, listLatestBackups, listManagedDatabases } from "@/lib/databases";
+import { connectionStrings, listLatestBackups, listManagedDatabases } from "@/lib/databases";
 import { listProjects } from "@/lib/projects";
 
 export const dynamic = "force-dynamic";
@@ -39,11 +39,11 @@ export default async function DatabasesPage() {
     })),
   );
 
-  const connections = new Map<string, string>();
+  const connections = new Map<string, { fromApplications: string; fromHost: string }>();
   if (canWrite) {
     for (const database of databases) {
-      const url = await connectionString(context.organization.id, database);
-      if (url) connections.set(database.id, url);
+      const urls = await connectionStrings(context.organization.id, database);
+      if (urls) connections.set(database.id, urls);
     }
   }
 
@@ -72,7 +72,7 @@ export default async function DatabasesPage() {
         <Reveal>
           <ul className="projects">
             {databases.map((database) => {
-              const url = connections.get(database.id);
+              const urls = connections.get(database.id);
               const backup = latestBackup.get(database.id);
               return (
                 <li className="project" key={database.id}>
@@ -82,7 +82,20 @@ export default async function DatabasesPage() {
                       {database.engine} {database.version} · {database.projectName} ·{" "}
                       {database.environmentSlug}
                     </span>
-                    {url ? <code className="deployment__meta">{url}</code> : null}
+                    {urls ? (
+                      <dl className="connection">
+                        <dt>
+                          From applications in {database.projectName} · {database.environmentSlug}
+                        </dt>
+                        <dd>
+                          <code>{urls.fromApplications}</code>
+                        </dd>
+                        <dt>From this host</dt>
+                        <dd>
+                          <code>{urls.fromHost}</code>
+                        </dd>
+                      </dl>
+                    ) : null}
                     {backup ? (
                       <span className="deployment__meta backup-history__note">
                         last backup: {backup.status}

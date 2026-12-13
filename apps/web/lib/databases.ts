@@ -1,5 +1,6 @@
 import { randomBytes, randomUUID } from "node:crypto";
 import { decryptSecret, encryptSecret } from "@enerthya/core/crypto";
+import { type DatabaseCredentials, databaseUrls } from "@enerthya/core/database-address";
 import {
   enqueueBackupJob,
   enqueueDatabaseJob,
@@ -33,21 +34,16 @@ export function listManagedDatabases(organizationId: string): Promise<DatabaseRo
   return selectManagedDatabases(getDb(), organizationId);
 }
 
-/** The connection string an operator copies; only admins ever see it. */
-export async function connectionString(
+/** The connection strings an operator copies; only admins ever see them. */
+export async function connectionStrings(
   organizationId: string,
   database: DatabaseRow,
-): Promise<string | null> {
+): Promise<{ fromApplications: string; fromHost: string } | null> {
   if (database.status !== "running" || !database.port) return null;
   const row = await selectManagedDatabaseCredentials(getDb(), organizationId, database.id);
   if (!row) return null;
-  const credentials = JSON.parse(decryptSecret(row.credentialsEncrypted)) as {
-    username: string;
-    password: string;
-    database: string;
-  };
-  const password = encodeURIComponent(credentials.password);
-  return `postgres://${credentials.username}:${password}@127.0.0.1:${database.port}/${credentials.database}`;
+  const credentials = JSON.parse(decryptSecret(row.credentialsEncrypted)) as DatabaseCredentials;
+  return databaseUrls(database.id, credentials, database.port);
 }
 
 /** Turns a database's automatic backups on (interval set) or off (null). */

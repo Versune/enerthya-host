@@ -1147,6 +1147,19 @@
   font-size: 0.8125rem;
 }
 
+.connection {
+  margin: var(--s-1) 0;
+  color: var(--ink-60);
+  font-size: var(--text-xs);
+}
+
+.connection dd {
+  margin: 0 0 var(--s-1);
+  color: var(--ink-80);
+  font-family: var(--font-mono);
+  overflow-wrap: anywhere;
+}
+
 .backup-history__note { overflow-wrap: anywhere; }
 
 .backup-history__status { justify-self: start; }

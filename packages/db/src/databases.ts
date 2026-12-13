@@ -94,6 +94,7 @@ export async function deleteManagedDatabase(
 
 export type ManagedDatabaseJobRow = {
   id: string;
+  environmentId: string;
   name: string;
   engine: (typeof databases.$inferSelect)["engine"];
   version: string;
@@ -135,6 +136,34 @@ export async function selectDatabaseVolumeNames(
   return new Set(rows.map((row) => row.volumeName));
 }
 
+/** Whether an application deployed to this environment has a database to reach. */
+export async function environmentHasDatabase(
+  db: Database,
+  environmentId: string,
+): Promise<boolean> {
+  const rows = await db
+    .select({ id: databases.id })
+    .from(databases)
+    .where(eq(databases.environmentId, environmentId))
+    .limit(1);
+  return rows.length > 0;
+}
+
+/** Every environment that has a managed database, with the ids of its databases. */
+export async function selectDatabaseEnvironments(db: Database): Promise<Map<string, string[]>> {
+  const rows = await db
+    .select({ id: databases.id, environmentId: databases.environmentId })
+    .from(databases);
+  const environmentsById = new Map<string, string[]>();
+  for (const row of rows) {
+    environmentsById.set(row.environmentId, [
+      ...(environmentsById.get(row.environmentId) ?? []),
+      row.id,
+    ]);
+  }
+  return environmentsById;
+}
+
 export async function selectManagedDatabaseForWorker(
   db: Database,
   id: string,
@@ -142,6 +171,7 @@ export async function selectManagedDatabaseForWorker(
   const [row] = await db
     .select({
       id: databases.id,
+      environmentId: databases.environmentId,
       name: databases.name,
       engine: databases.engine,
       version: databases.version,

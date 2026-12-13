@@ -1,5 +1,6 @@
 import { rm } from "node:fs/promises";
 import { decryptSecret } from "@enerthya/core/crypto";
+import { type DatabaseCredentials, databaseContainerName } from "@enerthya/core/database-address";
 import { DATABASE_QUEUE, type DatabaseJob, redisConnection } from "@enerthya/core/queue";
 import {
   connectRuntime,
@@ -20,14 +21,10 @@ import {
 } from "@enerthya/db";
 import { Worker } from "bullmq";
 import { dropRestore, runBackup, runRestore } from "./backup";
+import { attachEnvironment } from "./environment-network";
+import { logger } from "./log";
 
 const READY_TIMEOUT_MS = 90_000;
-
-type Credentials = { username: string; password: string; database: string };
-
-function containerName(id: string): string {
-  return `enerthya-db-${id.slice(0, 8)}`;
-}
 
 /** Polls `pg_isready` until the server accepts connections. */
 async function waitForPostgres(runtime: RuntimeConnection, containerId: string): Promise<void> {
@@ -57,13 +54,13 @@ export async function provisionDatabase(databaseId: string): Promise<void> {
   const runtime = await connectRuntime();
   if (!runtime) throw new Error("No container runtime answered.");
 
-  const credentials = JSON.parse(decryptSecret(row.credentialsEncrypted)) as Credentials;
+  const credentials = JSON.parse(decryptSecret(row.credentialsEncrypted)) as DatabaseCredentials;
 
   try {
     await ensureVolume(runtime.client, row.volumeName);
 
     const started = await createAndStart(runtime.client, {
-      name: containerName(databaseId),
+      name: databaseContainerName(databaseId),
       image: `postgres:${row.version}-alpine`,
       containerPort: 5432,
       memoryMb: 1024,
@@ -82,6 +79,15 @@ export async function provisionDatabase(databaseId: string): Promise<void> {
     });
 
     await waitForPostgres(runtime, started.id);
+    // Applications already running in the environment can reach it right away.
+    // A failure here is not a failed database: the periodic check tries again.
+    await attachEnvironment(runtime.client, row.environmentId, [databaseId]).catch(
+      (error: unknown) =>
+        logger.warn(
+          { databaseId, error: error instanceof Error ? error.message : String(error) },
+          "could not connect the environment to its new database",
+        ),
+    );
     await updateManagedDatabase(db, databaseId, { status: "running", port: started.hostPort });
   } catch (error) {
     await updateManagedDatabase(db, databaseId, { status: "failed" });

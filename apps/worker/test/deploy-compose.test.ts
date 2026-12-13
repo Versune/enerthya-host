@@ -215,6 +215,9 @@ vi.mock("@enerthya/db", () => ({
   selectDeploymentStatus: async () => "running",
 }));
 
+vi.mock("../src/environment-network", () => ({
+  applicationNetworks: async () => ["enerthya-env-env_1"],
+}));
 vi.mock("../src/notify", () => ({ notifyFailure: async () => undefined }));
 vi.mock("../src/naming", () => ({ imageTagFor: (slug: string, id: string) => `${slug}:${id}` }));
 
@@ -607,6 +610,7 @@ services:
       name: string;
       containerPort: number;
       network: string;
+      joinNetworks: string[];
       networkAliases: string[];
       command: string[];
       env: string[];
@@ -618,6 +622,7 @@ services:
     expect(spec.containerPort).toBe(80);
     expect(spec.network).toBe(network);
     expect(spec.networkAliases).toEqual(["web"]);
+    expect(spec.joinNetworks).toEqual(["enerthya-env-env_1"]);
     expect(spec.command).toEqual(["/bin/sh", "-c", 'nginx -g "daemon off;"']);
     expect(spec.env).toContain("GREETING=hello");
     expect(spec.volumes).toEqual([
