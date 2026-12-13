@@ -163,7 +163,8 @@ test.describe
 
         // A member without write access never sees invitation links.
         await guest.goto("/members");
-        await expect(guest.getByText(invited)).toBeVisible();
+        // Scoped to the page: while it streams, a hidden copy exists outside it.
+        await expect(guest.locator("#main").getByText(invited)).toBeVisible();
         await expect(guest.getByLabel(/^Invitation link for/)).toHaveCount(0);
       } finally {
         await context.close();
