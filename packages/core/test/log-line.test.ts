@@ -18,4 +18,12 @@ describe("boundLogLine", () => {
     const line = "😀".repeat(MAX_NOTIFY_LINE_CHARS + 10);
     expect(Buffer.byteLength(JSON.stringify({ line: boundLogLine(line) }))).toBeLessThan(7900);
   });
+
+  it("stays under the budget for control characters, six bytes each in JSON", () => {
+    const line = "\u001b".repeat(MAX_NOTIFY_LINE_CHARS);
+    expect(Buffer.byteLength(JSON.stringify({ line }))).toBeGreaterThan(8000);
+    const bounded = boundLogLine(line);
+    expect(bounded.endsWith(" … [truncated]")).toBe(true);
+    expect(Buffer.byteLength(JSON.stringify({ line: bounded }))).toBeLessThan(7900);
+  });
 });

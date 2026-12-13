@@ -3,13 +3,15 @@ import {
   type ChannelListener,
   getDb,
   listenToChannel,
-  notifyChannel,
   selectDeploymentContainer,
 } from "@enerthya/db";
+import { createOrderedNotifier } from "./ordered-notifier";
 import { connectContainerHost } from "./server-runtime";
 
 const MAX_FOLLOW_MS = 5 * 60_000;
 const MAX_FOLLOWERS = 20;
+/** Past this many unsent lines the rest are counted, not kept. */
+const MAX_WAITING_LINES = 1000;
 
 /**
  * The panel cannot reach the runtime, so it asks for container output over a
@@ -26,42 +28,35 @@ export function startLogServer(databaseUrl: string): ChannelListener {
 
   return listenToChannel(databaseUrl, "container_log_request", (deploymentId) => {
     void (async () => {
+      const output = createOrderedNotifier(db, "container_log");
+      const say = (line: string) => output.send({ id: deploymentId, line });
+
       const row = await selectDeploymentContainer(db, deploymentId).catch(() => null);
-      if (!row?.containerId) {
-        await notifyChannel(
-          db,
-          "container_log",
-          JSON.stringify({ id: deploymentId, line: "[enerthya] No container to read." }),
-        );
-        return;
-      }
+      if (!row?.containerId) return say("[enerthya] No container to read.");
 
       const runtime = await connectContainerHost(row.containerId).catch((error: Error) => error);
-      if (runtime instanceof Error) {
-        await notifyChannel(
-          db,
-          "container_log",
-          JSON.stringify({ id: deploymentId, line: `[enerthya] ${runtime.message}` }),
-        );
-        return;
-      }
+      if (runtime instanceof Error) return say(`[enerthya] ${runtime.message}`);
 
       if (followers.has(deploymentId)) return;
-      if (followers.size >= MAX_FOLLOWERS) {
-        await notifyChannel(
-          db,
-          "container_log",
-          JSON.stringify({ id: deploymentId, line: "[enerthya] Too many log viewers." }),
-        );
-        return;
-      }
+      if (followers.size >= MAX_FOLLOWERS) return say("[enerthya] Too many log viewers.");
 
+      let skipped = 0;
       const stop = streamContainerLogs(runtime.client, row.containerId, (line) => {
-        void notifyChannel(
-          db,
-          "container_log",
-          JSON.stringify({ id: deploymentId, line: boundLogLine(line) }),
-        );
+        if (skipped === 0 && output.waiting() < MAX_WAITING_LINES) {
+          void say(boundLogLine(line));
+          return;
+        }
+        // Once behind, skip until everything kept has left, so the notice
+        // stands exactly where the lines are missing.
+        if (skipped === 0) {
+          void output.settled().then(() => {
+            void say(
+              `[enerthya] ${skipped} lines skipped: they came faster than they can be shown`,
+            );
+            skipped = 0;
+          });
+        }
+        skipped += 1;
       });
       const timer = setTimeout(() => {
         stop();
