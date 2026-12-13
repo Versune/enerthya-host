@@ -4,8 +4,8 @@
 
 **The self-hosted PaaS that proves your PostgreSQL backups restore.**
 
-One machine, your applications, verified recovery. Deploy a Docker image or build a Git
-repository's Dockerfile: the worker waits for the container's HTTP check before it moves domain
+One machine, your applications, verified recovery. Deploy a Docker image or a Git repository, with or
+without a Dockerfile: the worker waits for the container's HTTP check before it moves domain
 traffic, and a managed Postgres backup only earns `verified` after it has been restored into an
 isolated database and the table count compared.
 
@@ -140,9 +140,12 @@ procedure.
   an owner or admin can edit later and which apply from the next deployment, and write endpoints
   guarded by the caller's role (owner/admin write, member reads).
 - Also works: deployments. Pressing Deploy writes a deployment row and a BullMQ job; the worker
-  pulls an image (or clones a repository and builds its Dockerfile), starts the container on a
+  pulls an image (or clones a repository and builds it), starts the container on a
   published port, waits for its health check, and only then stops the previous container for that
   application. A deployment that fails removes its own container and leaves the old one running.
+- Also works: building a repository without a Dockerfile, with Railpack or Nixpacks. They find the
+  language and write the plan in a container of their own, away from the worker and its secrets. See
+  [Building a repository](docs/builds.md).
 - Also works: guided first deploy on the Overview, with worker readiness, deployment progress
   and an authenticated preview. The installer starts the worker through the opt-in
   `--with-runtime` profile because it mounts the host's container socket.

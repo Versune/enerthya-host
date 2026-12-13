@@ -8,6 +8,33 @@ FROM node:24-alpine
 # neither, so a git-backed deployment fails at the clone step without this.
 RUN apk add --no-cache git openssh-client
 
+# Nixpacks and Railpack read a repository that has no Dockerfile. Both are pinned
+# by checksum; the second version is also in apps/worker/src/railpack.ts. Railpack
+# builds with BuildKit, which needs its own client. On another architecture the
+# panel works without them.
+RUN set -eu; \
+  case "$(uname -m)" in \
+    x86_64) \
+      nixpacks=0f55de7874507b9cf7502113120bd96f2ab6979f78d10eaf2eb2ade9207b3af6; \
+      railpack=3430e5a918f53b8a55aa3a9ee7f8265c1438947ecc587bc7491397cf1d372a60; \
+      railpack_arch=x86_64 ;; \
+    aarch64) \
+      nixpacks=912bd02dd2bb6f9c3a9ed965fe8a68b4aa318dc7a2546e2eca6f2806a894ba39; \
+      railpack=caec7d54b001862d87df480fe6b1d27991bc91910c16dfbc4cb4e65179d355ba; \
+      railpack_arch=arm64 ;; \
+    *) exit 0 ;; \
+  esac; \
+  fetch() { \
+    wget -q -O /tmp/tool.tar.gz "https://github.com/railwayapp/$1/releases/download/$2/$1-$2-$3-unknown-linux-musl.tar.gz"; \
+    echo "$4  /tmp/tool.tar.gz" | sha256sum -c - >/dev/null; \
+    tar -xzf /tmp/tool.tar.gz -C /usr/local/bin "$1"; \
+    rm /tmp/tool.tar.gz; \
+  }; \
+  fetch nixpacks v1.41.0 "$(uname -m)" "$nixpacks"; \
+  fetch railpack v0.46.1 "$railpack_arch" "$railpack"; \
+  apk add --no-cache docker-cli-buildx; \
+  ln -s /usr/libexec/docker/cli-plugins/docker-buildx /usr/local/bin/docker-buildx
+
 WORKDIR /app
 ENV NODE_ENV=production \
     PORT=8420 \

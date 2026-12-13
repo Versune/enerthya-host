@@ -38,6 +38,7 @@ See the [latest published release](https://github.com/Versune/enerthya-host/rele
 | Verified restore | the dump is restored into a throwaway server and compared table by table, not just by table count; the per-table counts are stored with the backup |
 | Restore into a database | a finished backup is restored into `restore_<backup id>` beside the managed database, compared against the recorded counts, and recorded on the row |
 | Restore cleanup | `Drop` on the row removes that database on request, and a 30-minute sweep drops any restore older than `ENERTHYA_RESTORE_TTL_HOURS` (168h) |
+| Builds without a Dockerfile | Railpack and Nixpacks, read in a throwaway container and built on this host or another server; the installer CI deploys a Node project with each |
 | Compose workloads | `docker-compose.yml` from the repository: one entry service takes traffic, the rest stay on the application network; dependency order, health-gated `depends_on`, per-service rows in the panel, failure cleanup that keeps volumes; the installer CI deploys the documented nginx + redis stack through the real worker and asserts both services healthy |
 | Host metrics | CPU, memory, disk and uptime from the machine, polled by the panel over a channel |
 | Email | deployment failures rendered with react-email and sent through SMTP by the worker |
@@ -45,8 +46,7 @@ See the [latest published release](https://github.com/Versune/enerthya-host/rele
 
 ## Later
 
-- The rest of remote hosts: domains, logs, metrics, terminal and databases there. See the
-  [plan](docs/remote-hosts.md).
+- The rest of remote hosts: domains and databases there. See the [plan](docs/remote-hosts.md).
 - Historical metrics.
 - Published container images, so installing pulls an image that CI has tested.
 

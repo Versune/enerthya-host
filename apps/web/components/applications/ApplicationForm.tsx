@@ -3,8 +3,9 @@
 import { DEFAULT_CPUS, DEFAULT_MEMORY_MB } from "@enerthya/core/resources";
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useState } from "react";
-import { applicationSchema } from "@/lib/validation/application";
+import { applicationSchema, type BuildType } from "@/lib/validation/application";
 import { firstIssue } from "@/lib/validation/auth";
+import { BuildField } from "./BuildField";
 import { DataPathsField, dataPathLines } from "./DataPathsField";
 import { ResourceFields } from "./ResourceFields";
 
@@ -53,9 +54,7 @@ export function ApplicationForm({
   const [gitUrl, setGitUrl] = useState("");
   const [dockerImage, setDockerImage] = useState("");
   const [gitBranch, setGitBranch] = useState("main");
-  const [buildType, setBuildType] = useState<"dockerfile" | "nixpacks" | "docker-compose">(
-    "dockerfile",
-  );
+  const [buildType, setBuildType] = useState<BuildType>("dockerfile");
   const [port, setPort] = useState("3000");
   const [mounts, setMounts] = useState("");
   const [dataPaths, setDataPaths] = useState("");
@@ -286,28 +285,9 @@ export function ApplicationForm({
 
       {kind === "compose" ? null : (
         <div className="server-form__row">
-          <div className="field">
-            <label className="field__label" htmlFor={ids.build}>
-              Build
-            </label>
-            <select
-              className="field__input"
-              id={ids.build}
-              value={buildType}
-              onChange={(event) =>
-                setBuildType(event.target.value as "dockerfile" | "nixpacks" | "docker-compose")
-              }
-            >
-              <option value="dockerfile">Dockerfile</option>
-              <option value="nixpacks" disabled>
-                Nixpacks: not supported yet
-              </option>
-            </select>
-            <p className="field__hint">
-              The pipeline builds the repository&apos;s Dockerfile today. Nixpacks is refused with a
-              reason instead of failing silently.
-            </p>
-          </div>
+          {sourceType === "git" ? (
+            <BuildField id={ids.build} value={buildType} onChange={setBuildType} />
+          ) : null}
 
           {kind === "web" ? (
             <div className="field">

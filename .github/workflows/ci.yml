@@ -134,7 +134,7 @@ jobs:
           fi
           sudo grep -h 'Another proxy already answers' /data/second/install-*.log
           test -z "$(sudo docker ps -aq --filter label=com.docker.compose.project=enerthya-host-2)"
-      - name: Deploy the example and the compose stack through the real worker
+      - name: Deploy the example, the compose stack and a project without a Dockerfile
         run: |
           set -euo pipefail
           # The compose spec reads deployment_service itself. The panel container
@@ -148,6 +148,7 @@ jobs:
           # deployments, so the installer spec runs before the compose stack.
           INSTALLER_URL=http://127.0.0.1:8420 pnpm --filter @enerthya/web exec playwright test --config=playwright.installer.config.ts e2e/installer.spec.ts
           INSTALLER_URL=http://127.0.0.1:8420 pnpm --filter @enerthya/web exec playwright test --config=playwright.installer.config.ts e2e/compose-deploy.spec.ts
+          INSTALLER_URL=http://127.0.0.1:8420 pnpm --filter @enerthya/web exec playwright test --config=playwright.installer.config.ts e2e/project-build.spec.ts
       - name: Upgrade keeps the install state
         run: |
           set -euo pipefail

@@ -113,8 +113,8 @@ showing a disabled control.
 6. ~~Servers over SSH~~ (done: encrypted key, probe, host-key pinning)
 7. ~~Projects, environments, applications~~ (done: source, build type, webhook, deploy key)
 8. ~~Deploy pipeline~~ (done: clone → build the Dockerfile → health check → swap → rollback;
-   Compose stacks deploy within the subset in `docs/compose-workloads.md`; Nixpacks builds are
-   refused with an explicit message, not implemented)
+   Compose stacks deploy within the subset in `docs/compose-workloads.md`; Railpack and Nixpacks
+   build a repository without a Dockerfile, read in a throwaway container: `docs/builds.md`)
 9. ~~Domains and automatic SSL through the generated proxy~~ (done with Caddy; proven against a live
    DNS record and Let's Encrypt; the worker checks each domain and records why one does not work)
 10. ~~Env vars, encrypted, build-time vs runtime~~ (done)
@@ -140,10 +140,8 @@ Each stage ships working. A placeholder is not a stage.
   `RELEASE_PLEASE_TOKEN`: a fine-grained PAT with **Contents: write** and **Pull requests: write**
   on this repository. Without that secret the release workflow fails at "create pull request".
 - Commit messages are Conventional Commits because they decide the next version.
-- Before 1.0 the cadence is deliberately slow: `feat` and `fix` bump the **patch** (0.12.1), a
-  breaking change bumps the **minor** (0.13.0). A deliberate milestone is a commit footer —
-  `Release-As: 1.0.0` — not a stream of 0.x bumps. Merge the release PR when a slice is worth
-  shipping, not after every merge.
+- Since 1.0 the versions follow the commits: `fix` bumps the patch, `feat` the minor, a breaking
+  change the major. Merge the release PR when a slice is worth shipping, not after every merge.
 - CodeQL uses **GitHub's default setup**. Do not add `.github/workflows/codeql.yml`: an advanced
   configuration cannot upload alongside the default setup.
 - Dependabot updates npm and Actions weekly and groups dev minors.

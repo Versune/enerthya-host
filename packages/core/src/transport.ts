@@ -1,5 +1,8 @@
+import { mkdtemp, rm } from "node:fs/promises";
 import { Agent } from "node:http";
 import { createServer, type Server as NetServer, type Socket } from "node:net";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import type { Duplex } from "node:stream";
 import Docker from "dockerode";
 import { Client, type ClientChannel } from "ssh2";
@@ -409,6 +412,59 @@ export async function connectServerRuntime(
   }
 
   return { client, address, kind };
+}
+
+/**
+ * The address of a server's daemon for a program that is not dockerode. This
+ * machine's is the one the worker uses; a remote one becomes a unix socket here
+ * whose connections are SSH channels, so that program never sees the key.
+ */
+export async function openDaemonSocket(
+  target: ServerTarget | null | undefined,
+  local: RuntimeConnection,
+): Promise<{ host: string; close: () => Promise<void> }> {
+  if (!target || target.isLocal) {
+    const host = process.env.DOCKER_HOST || `unix://${local.address}`;
+    return { host, close: async () => undefined };
+  }
+  const { client, channels } = await getTransport(target);
+  const socketPath = target.socketPath ?? "";
+  const directory = await mkdtemp(join(tmpdir(), "enerthya-daemon-"));
+  const sockets = new Set<Socket>();
+  // The client says it is done by closing its half and still reads the answer.
+  const server = createServer({ allowHalfOpen: true }, (socket) => {
+    sockets.add(socket);
+    // Counted like the requests of dockerode, so a long build is never idle.
+    channels.active += 1;
+    channels.touch();
+    socket.on("error", () => socket.destroy());
+    socket.on("close", () => {
+      sockets.delete(socket);
+      channels.active = Math.max(0, channels.active - 1);
+      channels.touch();
+    });
+    openDaemonChannel(client, socketPath).then(
+      (channel) => {
+        channel.on("error", () => socket.destroy());
+        channel.on("close", () => socket.destroy());
+        socket.pipe(channel).pipe(socket);
+      },
+      () => socket.destroy(),
+    );
+  });
+  const path = join(directory, "docker.sock");
+  await new Promise<void>((resolve, reject) => {
+    server.once("error", reject);
+    server.listen(path, resolve);
+  });
+  return {
+    host: `unix://${path}`,
+    close: async () => {
+      for (const socket of sockets) socket.destroy();
+      await new Promise<void>((resolve) => server.close(() => resolve()));
+      await rm(directory, { recursive: true, force: true });
+    },
+  };
 }
 
 /**

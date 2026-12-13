@@ -169,6 +169,13 @@
       "when": 1797170578734,
       "tag": "0023_pink_sally_floyd",
       "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1797177234355,
+      "tag": "0024_flashy_thunderbird",
+      "breakpoints": true
     }
   ]
 }
