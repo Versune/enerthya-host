@@ -28,7 +28,7 @@ else is a validation error that names the key, not a silent skip.
 | `services.<name>.environment` | plain values only; secrets stay in the panel's encrypted env vars |
 | `services.<name>.command` | string form only |
 | `services.<name>.depends_on` | ordering and health wait, no `condition` variants beyond `service_healthy` |
-| `services.<name>.volumes` | **named volumes only**, created and labelled by Enerthya |
+| `services.<name>.volumes` | **named volumes only**, created and labelled by Enerthya, one per application |
 | `services.<name>.healthcheck` | `test`, `interval`, `timeout`, `retries`, `start_period` |
 | `services.<name>.ports` | read to pick the **entry** service; binding stays the panel's decision |
 
@@ -118,6 +118,7 @@ learn about services.
 | `depends_on` is mistaken for readiness | only `condition: service_healthy` waits for a healthcheck; the panel labels the rest "started" |
 | A failed stack leaves half a network, volumes and containers behind | the failure path removes the stack by label; the orphan sweep already covers leftovers by label |
 | Build contexts escape the repository (`../`) | the plan rejects any context outside the checkout |
+| Two stacks with the same name share data | the volume name carries the application id; a stack still mounting a shared volume from an earlier release is refused with the copy command, never moved to an empty one |
 | Existing deployments regress | `kind = compose` is a new branch; single-container applications take the current path untouched |
 
 ## Milestones

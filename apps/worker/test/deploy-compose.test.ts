@@ -25,6 +25,10 @@ const state = vi.hoisted(() => ({
       NetworkSettings: { Ports: Record<string, Array<{ HostPort: string }>> };
     }
   >,
+  /** Volumes already on the host → the application that created each one. */
+  volumes: {} as Record<string, string>,
+  /** Volumes this application's current containers mount. */
+  mounted: [] as string[],
   /** Suffix of a container name `createAndStart` must refuse. */
   failService: null as string | null,
   /** When set, every container health wait blocks until it resolves. */
@@ -123,6 +127,12 @@ vi.mock("@enerthya/core/runtime", () => ({
   ensureNetwork: async (_client: unknown, name: string) => {
     state.calls.push(`network:${name}`);
   },
+  inspectVolume: async (_client: unknown, name: string) => {
+    const owner = state.volumes[name];
+    return owner === undefined ? null : { labels: { "enerthya.application": owner } };
+  },
+  isVolumeMountedBy: async (_client: unknown, _app: string, name: string) =>
+    state.mounted.includes(name),
   ensureVolume: async (_client: unknown, name: string) => {
     state.calls.push(`volume:${name}`);
   },
@@ -246,6 +256,8 @@ describe("runDeployment — a multi-service compose stack", () => {
     state.inserted.length = 0;
     state.services.length = 0;
     state.createSpecs.length = 0;
+    state.volumes = {};
+    state.mounted = [];
     state.previous.length = 0;
     state.containers = {};
     state.failService = null;
@@ -299,8 +311,8 @@ services:
     expect(firstCreate).toBeGreaterThanOrEqual(0);
     for (const call of [
       `network:${network}`,
-      "volume:enerthya-storefront-cache-data",
-      "volume:enerthya-storefront-site-data",
+      "volume:enerthya-app-app_1-cache-data",
+      "volume:enerthya-app-app_1-site-data",
     ]) {
       const at = state.calls.indexOf(call);
       expect(at).toBeGreaterThanOrEqual(0);
@@ -438,6 +450,68 @@ services:
     expect(publishRoutes).toHaveBeenCalledTimes(1);
   });
 
+  describe("volumes named by an earlier release", () => {
+    const legacy = "enerthya-storefront-site-data";
+    const withVolume = `
+services:
+  web:
+    image: nginx:1.29-alpine
+    ports: ["8080:80"]
+    volumes:
+      - site-data:/usr/share/nginx/html
+`;
+
+    it("keeps the data of the application that created the volume", async () => {
+      state.compose = withVolume;
+      state.volumes = { [legacy]: "app_1" };
+      state.mounted = [legacy];
+
+      await runDeployment("dep_1");
+
+      expect(state.createSpecs[0]?.volumes).toEqual([
+        { source: legacy, target: "/usr/share/nginx/html" },
+      ]);
+    });
+
+    it("gives an application its own volume when the old name is someone else's", async () => {
+      state.compose = withVolume;
+      state.volumes = { [legacy]: "app_other" };
+
+      await runDeployment("dep_1");
+
+      expect(state.createSpecs[0]?.volumes).toEqual([
+        { source: "enerthya-app-app_1-site-data", target: "/usr/share/nginx/html" },
+      ]);
+    });
+
+    it("refuses to move a stack off a shared volume it is still using", async () => {
+      state.compose = withVolume;
+      state.volumes = { [legacy]: "app_other" };
+      state.mounted = [legacy];
+
+      await runDeployment("dep_1");
+
+      expect(createOrder()).toEqual([]);
+      expect(state.calls.some((call) => call.startsWith("volume:"))).toBe(false);
+      expect(publishRoutes).not.toHaveBeenCalled();
+      expect(failureMessage()).toContain("another application created");
+      expect(failureMessage()).toContain("enerthya-app-app_1-site-data");
+    });
+
+    it("uses the copied volume once the operator has made it", async () => {
+      state.compose = withVolume;
+      state.volumes = { [legacy]: "app_other", "enerthya-app-app_1-site-data": "" };
+      state.mounted = [legacy];
+
+      await runDeployment("dep_1");
+
+      expect(state.createSpecs[0]?.volumes).toEqual([
+        { source: "enerthya-app-app_1-site-data", target: "/usr/share/nginx/html" },
+      ]);
+      expect(failureMessage()).toBeUndefined();
+    });
+  });
+
   it("stops the started services in reverse order and removes the network when one fails", async () => {
     state.compose = `
 services:
@@ -524,7 +598,7 @@ services:
 
     expect(state.calls).toContain("pull:nginx:1.29-alpine");
     expect(state.calls).toContain(`network:${network}`);
-    expect(state.calls).toContain("volume:enerthya-storefront-site-data");
+    expect(state.calls).toContain("volume:enerthya-app-app_1-site-data");
     expect(state.calls.indexOf("health:new-enerthya-storefront-dep_1-web")).toBeLessThan(
       state.calls.indexOf("http-healthy"),
     );
@@ -547,7 +621,7 @@ services:
     expect(spec.command).toEqual(["/bin/sh", "-c", 'nginx -g "daemon off;"']);
     expect(spec.env).toContain("GREETING=hello");
     expect(spec.volumes).toEqual([
-      { source: "enerthya-storefront-site-data", target: "/usr/share/nginx/html" },
+      { source: "enerthya-app-app_1-site-data", target: "/usr/share/nginx/html" },
     ]);
     expect(spec.labels["enerthya.service"]).toBe("web");
     expect(spec.labels["enerthya.application"]).toBe("app_1");
