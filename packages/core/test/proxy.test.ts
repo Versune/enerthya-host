@@ -8,7 +8,11 @@ describe("caddyConfig", () => {
     expect(routes).toHaveLength(1);
     expect(routes[0]?.match).toEqual([{ host: ["app.example.com"] }]);
     expect(routes[0]?.handle[0]?.upstreams).toEqual([{ dial: "127.0.0.1:38275" }]);
-    expect(config.apps.http.servers.enerthya.listen).toEqual([":80", ":443"]);
+  });
+
+  it("does not listen on :80, so that Caddy redirects it to https", () => {
+    const config = caddyConfig([{ hostname: "app.example.com", port: 38275 }]);
+    expect(config.apps.http.servers.enerthya.listen).toEqual([":443"]);
   });
 
   it("sorts by hostname so the same set always produces the same document", () => {

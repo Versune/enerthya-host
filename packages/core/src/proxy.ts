@@ -72,7 +72,10 @@ export function caddyConfig(routes: ProxyRoute[]): CaddyConfig {
       http: {
         servers: {
           [PROXY_SERVER]: {
-            listen: [":80", ":443"],
+            // Only :443. Caddy opens :80 itself, to answer certificate
+            // challenges and redirect everything else. Listing :80 here made
+            // it serve every domain in plain text as well.
+            listen: [":443"],
             routes: sorted.map((route) => ({
               match: [{ host: [route.hostname] }],
               handle: [
