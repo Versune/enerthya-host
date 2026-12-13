@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { invitationAcceptable } from "@/lib/members";
+import { invitationAcceptable } from "@/lib/registration";
 
 const now = new Date("2026-11-23T12:00:00Z");
 

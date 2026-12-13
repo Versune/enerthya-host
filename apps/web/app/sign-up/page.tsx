@@ -21,7 +21,7 @@ export default async function SignUpPage() {
     return (
       <AuthScreen
         title="Registration is closed."
-        lede="This install already has its account, and this version creates no others."
+        lede="This install already has its account. Anyone else joins through an invitation link."
         ledgerTitle="Why this door is shut"
         ledgerFoot="Registration closed"
         facts={[
@@ -33,7 +33,7 @@ export default async function SignUpPage() {
           {
             term: "Invitations",
             detail:
-              "An owner or admin sends them from the Members screen. A link adds an existing account to the organization; it cannot create a new one yet.",
+              "An owner or admin sends them from the Members screen. Open the link you were sent: it creates your account and adds it to the organization.",
           },
         ]}
       >

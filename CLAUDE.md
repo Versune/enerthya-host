@@ -109,7 +109,7 @@ showing a disabled control.
 2. ~~Complete Drizzle schema~~ (done; migrations 0000–0003)
 3. ~~Dev `docker-compose.yml`~~ (done)
 4. ~~better-auth with the organizations plugin and RBAC~~ (done: API routes enforce owner/admin;
-   an invitation link adds an existing account, but registration stays closed to new invitees)
+   after the first account, registration needs the invitation link)
 5. ~~Dashboard shell~~ (done)
 6. ~~Servers over SSH~~ (done: encrypted key, probe, host-key pinning)
 7. ~~Projects, environments, applications~~ (done: source, build type, webhook, deploy key)

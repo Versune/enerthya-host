@@ -10,6 +10,7 @@ type Invitation = {
   role: string;
   status: string;
   expiresAt: Date | string;
+  link: string;
 };
 
 export function MembersManager({
@@ -106,8 +107,8 @@ export function MembersManager({
             </button>
           </div>
           <p className="field__hint">
-            The invitation is recorded even without a relay; the worker logs that it skipped the
-            email, and the link can be passed by hand.
+            Each pending invitation shows its link below. Without a mail relay, pass it by hand:
+            whoever holds it can create the invited account.
           </p>
         </form>
       ) : null}
@@ -189,6 +190,15 @@ export function MembersManager({
                     {invitation.role} · {invitation.status} · expires{" "}
                     {new Date(invitation.expiresAt).toLocaleDateString()}
                   </span>
+                  {canWrite ? (
+                    <input
+                      className="field__input"
+                      aria-label={`Invitation link for ${invitation.email}`}
+                      value={invitation.link}
+                      readOnly
+                      onFocus={(event) => event.target.select()}
+                    />
+                  ) : null}
                 </div>
                 {canWrite ? (
                   <span className="server__actions">

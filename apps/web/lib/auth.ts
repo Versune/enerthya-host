@@ -63,7 +63,7 @@ function createAuth() {
       enabled: true,
       minPasswordLength: 12,
       // The first account claims the install; after that only an invitation
-      // for the address opens the door (enforced in databaseHooks below).
+      // link for the address opens the door (enforced in databaseHooks below).
       disableSignUp: false,
     },
     emailVerification: {
@@ -95,8 +95,14 @@ function createAuth() {
     databaseHooks: {
       user: {
         create: {
-          before: async (user: { email?: string }) => {
-            const gate = await signUpGate();
+          before: async (
+            user: { email?: string },
+            context: { body?: { invitationId?: unknown } } | null,
+          ) => {
+            const gate = await signUpGate({
+              email: user.email,
+              invitationId: context?.body?.invitationId,
+            });
             if (!gate.allowed) {
               throw new APIError("FORBIDDEN", {
                 message: "Registration is closed on this install. Ask an owner for an invitation.",

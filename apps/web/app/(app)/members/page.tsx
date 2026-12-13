@@ -5,7 +5,7 @@ import { redirect } from "next/navigation";
 import { MembersManager } from "@/components/members/MembersManager";
 import { PageHeader } from "@/components/shell/PageHeader";
 import { currentOrganization } from "@/lib/current-org";
-import { organizationView } from "@/lib/members";
+import { invitationLink, organizationView } from "@/lib/members";
 
 export const dynamic = "force-dynamic";
 
@@ -33,9 +33,9 @@ export default async function MembersPage() {
 
       <MembersManager
         members={view.members ?? []}
-        invitations={(view.invitations ?? []).filter(
-          (invitation) => invitation.status === "pending",
-        )}
+        invitations={(view.invitations ?? [])
+          .filter((invitation) => invitation.status === "pending")
+          .map((invitation) => ({ ...invitation, link: invitationLink(invitation.id) }))}
         canWrite={canWrite}
         currentUserId={context.session?.user.id ?? ""}
       />

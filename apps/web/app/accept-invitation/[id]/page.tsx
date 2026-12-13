@@ -4,7 +4,8 @@ import { AuthScreen } from "@/components/AuthScreen";
 import { AcceptInvitation } from "@/components/members/AcceptInvitation";
 import { InvitationSignUp } from "@/components/members/InvitationSignUp";
 import { getAuth } from "@/lib/auth";
-import { invitationAcceptable, invitationById } from "@/lib/members";
+import { invitationById } from "@/lib/members";
+import { invitationAcceptable } from "@/lib/registration";
 
 export const dynamic = "force-dynamic";
 
@@ -79,6 +80,7 @@ export default async function AcceptInvitationPage({
           id={id}
           email={invitation.email}
           organizationName={invitation.organizationName}
+          verifiesEmail={Boolean(process.env.ENERTHYA_SMTP_HOST)}
         />
       )}
     </AuthScreen>
