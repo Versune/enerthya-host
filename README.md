@@ -159,9 +159,11 @@ procedure.
   `install.sh --restore` brings a lost panel back on a new server, given the copy and the
   `ENCRYPTION_KEY`. See [Back up and restore the panel](docs/install.md#back-up-and-restore-the-panel).
 - Also works: host metrics (CPU, memory, disk, uptime) and per-container CPU and memory, drawn
-  from the live window; failure notifications over Discord, a generic webhook and email, the last
-  rendered and sent by the worker so the relay credentials never reach the panel; members, roles
-  and invitations.
+  from the live window; members, roles and invitations.
+- Also works: notices of a failed deployment, a failed backup (the panel's own included) and a domain
+  that stops working, over Discord, a generic webhook and email. Each channel chooses what it hears.
+  A failure that lasts is repeated once a day. The worker sends the email, so the relay credentials
+  never reach the panel.
 - Also works: a service-template catalog — NGINX, Uptime Kuma, Grafana and n8n — where creating a
   template stores an image application, encrypts the variables it needs and queues the first
   deployment.

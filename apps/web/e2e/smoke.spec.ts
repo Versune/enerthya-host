@@ -248,6 +248,27 @@ test.describe
       await expect(page.getByText("E2E Box")).toHaveCount(0);
     });
 
+    test("a notification channel hears only what it was asked to", async ({ page }) => {
+      await signIn(page);
+      await page.goto("/notifications");
+      await page.getByText("Add a channel").click();
+      const form = page.locator('form[data-hydrated="true"]');
+      await form.getByLabel("Name").fill("ops-alerts");
+      await form.getByLabel("Discord webhook URL").fill("https://example.com/hook");
+      await expect(form.getByRole("checkbox")).toHaveCount(3);
+      for (const event of await form.getByRole("checkbox").all()) await event.uncheck();
+      await form.getByRole("button", { name: "Add channel" }).click();
+      await expect(form.getByRole("alert")).toContainText("Choose at least one event.");
+
+      await form.getByLabel("Failed backups").check();
+      await form.getByLabel("Domains that stop working").check();
+      await form.getByRole("button", { name: "Add channel" }).click();
+      const row = page.locator(".project", { hasText: "ops-alerts" });
+      await expect(row).toContainText("discord · Failed backups, Domains that stop working");
+      await row.getByRole("button", { name: "Remove" }).click();
+      await expect(row).toHaveCount(0);
+    });
+
     test("a project is born with production and staging", async ({ page }) => {
       await signIn(page);
       await page.goto("/projects");

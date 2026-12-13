@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isPublicWebhookUrl } from "../lib/validation/notification";
+import { isPublicWebhookUrl, notificationSchema } from "../lib/validation/notification";
 
 describe("isPublicWebhookUrl", () => {
   it("accepts public https endpoints", () => {
@@ -28,5 +28,28 @@ describe("isPublicWebhookUrl", () => {
   it("rejects non-https and unparseable values", () => {
     expect(isPublicWebhookUrl("http://example.com/hook")).toBe(false);
     expect(isPublicWebhookUrl("not a url")).toBe(false);
+  });
+});
+
+describe("notificationSchema", () => {
+  const channel = { name: "ops", type: "discord", url: "https://example.com/hook" };
+
+  it("asks for every event unless it is told which", () => {
+    expect(notificationSchema.parse(channel).events).toEqual([
+      "deployment.failed",
+      "backup.failed",
+      "domain.failed",
+    ]);
+  });
+
+  it("stores each chosen event once, and refuses none and unknown ones", () => {
+    const events = (chosen: string[]) =>
+      notificationSchema.safeParse({ ...channel, events: chosen });
+    expect(events(["domain.failed", "backup.failed", "domain.failed"]).data?.events).toEqual([
+      "backup.failed",
+      "domain.failed",
+    ]);
+    expect(events([]).success).toBe(false);
+    expect(events(["server.failed"]).success).toBe(false);
   });
 });

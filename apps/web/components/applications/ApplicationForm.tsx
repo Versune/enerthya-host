@@ -218,7 +218,7 @@ export function ApplicationForm({
         ) : null}
       </div>
 
-      <div className="server-form__row">
+      <div className="server-form__row server-form__row--source">
         <div className="field">
           <label className="field__label" htmlFor={ids.source}>
             Source

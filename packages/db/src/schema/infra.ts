@@ -285,6 +285,8 @@ export const domains = pgTable(
     /** What the last check found, in words an operator can act on. */
     statusDetail: text("status_detail"),
     lastCheckedAt: timestamp("last_checked_at", { withTimezone: true }),
+    /** When it stopped working; null while it works and until it first does. */
+    failingSince: timestamp("failing_since", { withTimezone: true }),
     createdAt,
     updatedAt,
   },
@@ -410,6 +412,16 @@ export const notificationChannels = pgTable(
   },
   (table) => [index("notification_channel_org_idx").on(table.organizationId)],
 );
+
+/**
+ * The last notice about a failure that lasts, so it is sent once a day and not
+ * at every check. The row goes when the thing works again.
+ */
+export const sentNotices = pgTable("sent_notice", {
+  /** What failed: `backup:<database>`, `backup:panel` or `domain:<domain>`. */
+  id: text("id").primaryKey(),
+  sentAt: timestamp("sent_at", { withTimezone: true }).notNull().defaultNow(),
+});
 
 export const serversRelations = relations(servers, ({ one, many }) => ({
   organization: one(organizations, {

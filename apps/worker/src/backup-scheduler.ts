@@ -28,6 +28,7 @@ import {
   updateBackup,
 } from "@enerthya/db";
 import { logger } from "./log";
+import { notifyBackupFailure } from "./notify";
 
 const SWEEP_INTERVAL_MS = 5 * 60_000;
 const SCHEDULED_GRACE_MS = 10 * 60_000;
@@ -57,11 +58,9 @@ export async function recoverInterruptedBackups(
     new Date(now.getTime() - RUNNING_GRACE_MS),
   );
   for (const backup of running) {
-    await updateBackup(db, backup.id, {
-      status: "failed",
-      finishedAt: now,
-      error: "Interrupted before the backup finished.",
-    });
+    const error = "Interrupted before the backup finished.";
+    await updateBackup(db, backup.id, { status: "failed", finishedAt: now, error });
+    await notifyBackupFailure(backup.id, error);
   }
 
   return { requeued: scheduled.length, failed: running.length };

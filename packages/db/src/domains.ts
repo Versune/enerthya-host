@@ -61,6 +61,9 @@ export type DomainToCheck = {
   id: string;
   hostname: string;
   status: DomainSummary["status"];
+  failingSince: Date | null;
+  applicationId: string;
+  applicationName: string;
 };
 
 /**
@@ -75,8 +78,16 @@ export async function selectDomainsToCheck(
 ): Promise<DomainToCheck[]> {
   const before = (ms: number) => new Date(now.getTime() - ms);
   return db
-    .select({ id: domains.id, hostname: domains.hostname, status: domains.status })
+    .select({
+      id: domains.id,
+      hostname: domains.hostname,
+      status: domains.status,
+      failingSince: domains.failingSince,
+      applicationId: domains.applicationId,
+      applicationName: applications.name,
+    })
     .from(domains)
+    .innerJoin(applications, eq(domains.applicationId, applications.id))
     .where(
       or(
         isNull(domains.lastCheckedAt),
@@ -96,6 +107,7 @@ export async function updateDomainCheck(
     detail: string | null;
     issuedAt: Date | null;
     expiresAt: Date | null;
+    failingSince: Date | null;
   },
 ): Promise<void> {
   const now = new Date();
@@ -106,6 +118,7 @@ export async function updateDomainCheck(
       statusDetail: result.detail,
       sslIssuedAt: result.issuedAt,
       certificateExpiresAt: result.expiresAt,
+      failingSince: result.failingSince,
       lastCheckedAt: now,
       updatedAt: now,
     })

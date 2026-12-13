@@ -62,15 +62,19 @@ export async function finishPanelBackup(
 }
 
 /** A worker that died mid-copy leaves a row nobody will finish. */
-export async function failInterruptedPanelBackups(db: Database, before: Date): Promise<void> {
-  await db
+export async function failInterruptedPanelBackups(
+  db: Database,
+  before: Date,
+): Promise<{ id: string }[]> {
+  return db
     .update(panelBackups)
     .set({
       status: "failed",
       finishedAt: new Date(),
       error: "Interrupted before the backup finished.",
     })
-    .where(and(eq(panelBackups.status, "running"), lt(panelBackups.startedAt, before)));
+    .where(and(eq(panelBackups.status, "running"), lt(panelBackups.startedAt, before)))
+    .returning({ id: panelBackups.id });
 }
 
 /** Successful copies beyond the newest `keep`, and failures older than `before`. */

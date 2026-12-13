@@ -1,3 +1,4 @@
+import { notificationEventLabel } from "@enerthya/core/notification-events";
 import { roleAtLeast } from "@enerthya/core/roles";
 import { Bell, Plus } from "lucide-react";
 import type { Metadata } from "next";
@@ -28,8 +29,8 @@ export default async function NotificationsPage() {
         title={channels.length === 1 ? "1 channel." : `${channels.length} channels.`}
         icon={<Bell size={22} strokeWidth={1.75} aria-hidden />}
       >
-        Where a failed deployment is reported. The URL is encrypted at rest and only the worker uses
-        it.
+        Where a failed deployment, a failed backup or a domain that stops working is reported. The
+        destination is encrypted at rest and only the worker uses it.
       </PageHeader>
 
       {channels.length === 0 ? (
@@ -38,7 +39,7 @@ export default async function NotificationsPage() {
           <strong className="label">Nothing is notified</strong>
           <p>
             {canWrite
-              ? "Add a Discord webhook or an endpoint below; both receive deployment.failed."
+              ? "Add a Discord webhook, an endpoint or an email address below."
               : "An admin can add channels here."}
           </p>
         </div>
@@ -49,7 +50,7 @@ export default async function NotificationsPage() {
               <div className="project__id">
                 <span className="project__name">{channel.name}</span>
                 <span className="deployment__meta">
-                  {channel.type} · {channel.events.join(", ")}
+                  {channel.type} · {channel.events.map(notificationEventLabel).join(", ")}
                   {channel.enabled ? "" : " · disabled"}
                 </span>
               </div>

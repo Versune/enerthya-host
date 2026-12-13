@@ -678,7 +678,7 @@ async function executeDeployment(
       () => undefined,
     );
     await log(`Failed: ${outcome}`);
-    void notifyFailure(target.applicationId, {
+    void notifyFailure({
       applicationName: target.applicationName,
       applicationId: target.applicationId,
       deploymentId,

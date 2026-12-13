@@ -11,6 +11,9 @@ const finish = vi.fn();
 const remove = vi.fn();
 const verify = vi.fn();
 const exec = vi.fn();
+const interrupted = vi.fn(async (): Promise<{ id: string }[]> => []);
+const failed = vi.fn();
+const recovered = vi.fn();
 
 vi.mock("@enerthya/db", () => ({
   getDb: () => ({}),
@@ -18,7 +21,7 @@ vi.mock("@enerthya/db", () => ({
     locked: true,
     value: await run(),
   }),
-  failInterruptedPanelBackups: async () => undefined,
+  failInterruptedPanelBackups: async () => interrupted(),
   selectPanelBackups: async () => newest(),
   requestPanelBackup: async () => ask(),
   selectScheduledPanelBackup: async () => scheduled(),
@@ -27,6 +30,10 @@ vi.mock("@enerthya/db", () => ({
   selectExpiredPanelBackups: async () => expired(),
   deletePanelBackup: async (_db: unknown, id: string) => remove(id),
   listenToChannel: vi.fn(),
+}));
+vi.mock("../src/notify", () => ({
+  notifyPanelBackupFailure: async (id: string, error: string) => failed(id, error),
+  notifyPanelBackupRecovery: async () => recovered(),
 }));
 vi.mock("@enerthya/core/runtime", () => ({
   connectRuntime: async () => ({
@@ -72,7 +79,8 @@ describe("runPanelBackups", () => {
     expired.mockReset().mockResolvedValue([]);
     ask.mockReset().mockResolvedValue(true);
     exec.mockReset().mockResolvedValue({ code: 0, output: Buffer.from("PGDMP") });
-    for (const mock of [finish, remove, verify]) mock.mockReset().mockResolvedValue(undefined);
+    for (const mock of [finish, remove, verify, failed, recovered])
+      mock.mockReset().mockResolvedValue(undefined);
   });
   afterEach(async () => {
     vi.unstubAllEnvs();
@@ -99,6 +107,18 @@ describe("runPanelBackups", () => {
     });
     expect(finish.mock.calls[0]?.[1]).toMatchObject({ status: "succeeded", destination: "local" });
     expect(await readdir(directory)).toEqual(["copy-1.dump"]);
+    expect(recovered).toHaveBeenCalledOnce();
+    expect(failed).not.toHaveBeenCalled();
+  });
+
+  it("reports a copy whose worker died", async () => {
+    interrupted.mockResolvedValueOnce([{ id: "copy-0" }]);
+    scheduled.mockResolvedValue(null);
+    await runPanelBackups(directory);
+    expect(failed).toHaveBeenCalledExactlyOnceWith(
+      "copy-0",
+      "Interrupted before the backup finished.",
+    );
   });
 
   it("keeps no file that did not restore", async () => {
@@ -108,6 +128,8 @@ describe("runPanelBackups", () => {
       status: "failed",
       error: "Restore verification failed",
     });
+    expect(failed).toHaveBeenCalledExactlyOnceWith("copy-1", "Restore verification failed");
+    expect(recovered).not.toHaveBeenCalled();
     expect(await readdir(directory)).toEqual([]);
   });
 

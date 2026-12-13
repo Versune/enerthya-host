@@ -1,26 +1,44 @@
 import { decryptSecret } from "@enerthya/core/crypto";
+import type { NotificationEvent } from "@enerthya/core/notification-events";
 import { smtpConfigFromEnv } from "@enerthya/core/smtp";
-import { getDb, selectDeliveryTargets } from "@enerthya/db";
+import {
+  claimNotice,
+  clearNotice,
+  type DeliveryTarget,
+  getDb,
+  type NoticeScope,
+  selectBackupJob,
+  selectDeliveryTargets,
+} from "@enerthya/db";
 import { render } from "@react-email/render";
 import nodemailer, { type Transporter } from "nodemailer";
 import { createElement } from "react";
-import { DeploymentFailedEmail } from "./email/deployment-failed";
+import { FailureEmail } from "./email/failure";
 import { logger } from "./log";
 
-export type FailureNotice = {
-  applicationName: string;
-  applicationId: string;
-  deploymentId: string;
+export type Notice = {
+  event: NotificationEvent;
+  /** What happened, such as "Deployment failed". */
+  title: string;
+  /** What it happened to: an application, a database or a hostname. */
+  subject: string;
   error: string;
+  footnote: string;
+  /** The page of the panel that shows it, from the root. */
+  path: string;
+  /** What a webhook receives besides `event` and `error`. */
+  data: Record<string, string>;
 };
 
-/** The message both channel types carry; Discord shows it verbatim. */
-export function formatNotice(notice: FailureNotice): string {
-  return [
-    `Deployment failed: ${notice.applicationName}`,
-    notice.error,
-    `deployment ${notice.deploymentId.slice(0, 8)}`,
-  ].join("\n");
+/** A failure that lasts is reported again after this long. */
+const REPEAT_MS = 24 * 3_600_000;
+const REPEATS = "Repeated once a day until it works again.";
+/** Discord refuses a message over 2000 characters. */
+const DISCORD_MAX = 1_900;
+
+/** The message every channel carries; Discord shows it verbatim. */
+export function formatNotice(notice: Notice): string {
+  return [`${notice.title}: ${notice.subject}`, notice.error, notice.footnote].join("\n");
 }
 
 type EmailConfig = { to?: string };
@@ -40,7 +58,7 @@ function mailer(): Transporter | null {
   return transport;
 }
 
-async function sendEmail(target: { id: string; configEncrypted: string }, notice: FailureNotice) {
+async function sendEmail(target: DeliveryTarget, notice: Notice) {
   const config = JSON.parse(decryptSecret(target.configEncrypted)) as EmailConfig;
   if (!config.to || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(config.to)) {
     logger.warn({ channelId: target.id }, "email channel has no valid recipient");
@@ -57,10 +75,12 @@ async function sendEmail(target: { id: string; configEncrypted: string }, notice
   }
 
   const html = await render(
-    createElement(DeploymentFailedEmail, {
-      applicationName: notice.applicationName,
+    createElement(FailureEmail, {
+      title: notice.title,
+      subject: notice.subject,
       error: notice.error,
-      deploymentId: notice.deploymentId,
+      footnote: notice.footnote,
+      path: notice.path,
       panelUrl: process.env.BETTER_AUTH_URL,
     }),
   );
@@ -68,22 +88,17 @@ async function sendEmail(target: { id: string; configEncrypted: string }, notice
   await sender.sendMail({
     from: smtp.from,
     to: config.to,
-    subject: `Deployment failed: ${notice.applicationName}`,
+    subject: `${notice.title}: ${notice.subject}`,
     text: formatNotice(notice),
     html,
   });
 }
 
 /**
- * Sends `deployment.failed` to every enabled channel of the application's
- * organization that subscribed to it. A channel that refuses is logged and
- * skipped: one bad webhook must not stop the others, and never the deployment.
+ * Sends a notice to each channel. One that refuses is logged and skipped: a bad
+ * webhook must not stop the others, and never the work that failed.
  */
-export async function notifyFailure(applicationId: string, notice: FailureNotice): Promise<void> {
-  const targets = await selectDeliveryTargets(getDb(), applicationId, "deployment.failed").catch(
-    () => [],
-  );
-
+async function deliver(targets: DeliveryTarget[], notice: Notice): Promise<void> {
   for (const target of targets) {
     try {
       if (target.type === "email") {
@@ -95,8 +110,12 @@ export async function notifyFailure(applicationId: string, notice: FailureNotice
       if (!url) continue;
       const body =
         target.type === "discord"
-          ? { content: formatNotice(notice) }
-          : { event: "deployment.failed", ...notice };
+          ? {
+              content: formatNotice(notice).slice(0, DISCORD_MAX),
+              // A name or an error is not allowed to ping a whole server.
+              allowed_mentions: { parse: [] },
+            }
+          : { event: notice.event, ...notice.data, error: notice.error };
       const response = await fetch(url, {
         method: "POST",
         headers: { "content-type": "application/json" },
@@ -120,4 +139,127 @@ export async function notifyFailure(applicationId: string, notice: FailureNotice
       );
     }
   }
+}
+
+/** Reports one event once. Never throws: a notice explains a failure, it is not one. */
+async function report(scope: NoticeScope, notice: Notice): Promise<void> {
+  const targets = await selectDeliveryTargets(getDb(), scope, notice.event).catch(() => []);
+  await deliver(targets, notice);
+}
+
+/**
+ * Reports a failure that can last: now, and once a day until `reportRecovery`.
+ * Without a channel nothing is recorded, so the first one added still hears it.
+ */
+async function reportLasting(key: string, scope: NoticeScope, notice: Notice): Promise<void> {
+  try {
+    const db = getDb();
+    const targets = await selectDeliveryTargets(db, scope, notice.event);
+    if (targets.length === 0) return;
+    if (!(await claimNotice(db, key, new Date(Date.now() - REPEAT_MS)))) return;
+    await deliver(targets, notice);
+  } catch (error) {
+    logger.error(
+      { key, err: error instanceof Error ? error.message : String(error) },
+      "could not report a failure",
+    );
+  }
+}
+
+async function reportRecovery(key: string): Promise<void> {
+  await clearNotice(getDb(), key).catch((error: unknown) =>
+    logger.warn(
+      { key, err: error instanceof Error ? error.message : String(error) },
+      "could not forget a notice",
+    ),
+  );
+}
+
+export function notifyFailure(failure: {
+  applicationName: string;
+  applicationId: string;
+  deploymentId: string;
+  error: string;
+}): Promise<void> {
+  const { applicationName, applicationId, deploymentId, error } = failure;
+  return report(
+    { applicationId },
+    {
+      event: "deployment.failed",
+      title: "Deployment failed",
+      subject: applicationName,
+      error,
+      footnote: `deployment ${deploymentId.slice(0, 8)}`,
+      path: `/deployments/${deploymentId}`,
+      data: { applicationName, applicationId, deploymentId },
+    },
+  );
+}
+
+const databaseKey = (databaseId: string) => `backup:${databaseId}`;
+const domainKey = (domainId: string) => `domain:${domainId}`;
+const PANEL_KEY = "backup:panel";
+
+export async function notifyBackupFailure(backupId: string, error: string): Promise<void> {
+  const backup = await selectBackupJob(getDb(), backupId).catch(() => null);
+  if (!backup) return;
+  const { databaseId, databaseName } = backup;
+  await reportLasting(
+    databaseKey(databaseId),
+    { databaseId },
+    {
+      event: "backup.failed",
+      title: "Backup failed",
+      subject: databaseName,
+      error,
+      footnote: REPEATS,
+      path: `/databases/${databaseId}/backups`,
+      data: { databaseName, databaseId, backupId },
+    },
+  );
+}
+
+export function notifyBackupRecovery(databaseId: string): Promise<void> {
+  return reportRecovery(databaseKey(databaseId));
+}
+
+/** The copy of the panel holds every organization, so it is the install's to hear. */
+export function notifyPanelBackupFailure(backupId: string, error: string): Promise<void> {
+  return reportLasting(PANEL_KEY, "install", {
+    event: "backup.failed",
+    title: "Backup failed",
+    subject: "the panel itself",
+    error,
+    footnote: REPEATS,
+    path: "/panel-backup",
+    data: { target: "panel", backupId },
+  });
+}
+
+export function notifyPanelBackupRecovery(): Promise<void> {
+  return reportRecovery(PANEL_KEY);
+}
+
+export function notifyDomainFailure(
+  domain: { id: string; hostname: string; applicationId: string; applicationName: string },
+  detail: string,
+): Promise<void> {
+  const { id, hostname, applicationId, applicationName } = domain;
+  return reportLasting(
+    domainKey(id),
+    { applicationId },
+    {
+      event: "domain.failed",
+      title: "Domain stopped working",
+      subject: hostname,
+      error: detail,
+      footnote: `${applicationName}. ${REPEATS}`,
+      path: `/applications/${applicationId}`,
+      data: { hostname, domainId: id, applicationName, applicationId },
+    },
+  );
+}
+
+export function notifyDomainRecovery(domainId: string): Promise<void> {
+  return reportRecovery(domainKey(domainId));
 }
