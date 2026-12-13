@@ -308,6 +308,13 @@ invalid is a danger border with a danger-tinted halo.
   line and one sentence at 0.875rem ink-60.
 - It offers the action that fills it when one exists; otherwise it says what will appear.
 
+### Error screens
+The code on a 5×7 dot-matrix display: lit dots in ink, unlit ones in `--rule`. It is the only place the
+display appears, it does not move, and it takes no status colour. Below it, what happened in one
+sentence, what to do, and one primary button. Inside the dashboard it keeps the navigation around it;
+outside, it stands alone under the brand bar. The page a visitor of an application gets uses the same
+display, names neither the panel nor the cause, and loads nothing.
+
 ### Shortcuts, menus and the palette
 - Palette: `min(36rem, 92vw)`, 14px radius, `--shadow-3`, paper; input row closed by a rule; items
   hover to `--accent-soft` with `--accent-ink` text.

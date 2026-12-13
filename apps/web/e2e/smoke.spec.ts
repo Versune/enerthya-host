@@ -269,6 +269,15 @@ test.describe
       await expect(row).toHaveCount(0);
     });
 
+    test("something that is not there keeps the navigation around it", async ({ page }) => {
+      await signIn(page);
+      await page.goto("/applications/no-such-application");
+      await expect(
+        page.getByRole("heading", { name: "Nothing was found at this address." }),
+      ).toBeVisible();
+      await expect(page.getByRole("link", { name: "Notifications" })).toBeVisible();
+    });
+
     test("a project is born with production and staging", async ({ page }) => {
       await signIn(page);
       await page.goto("/projects");
@@ -591,7 +600,9 @@ test.describe
       await expect(records).toHaveCount(20);
 
       await page.goto(`/databases/${privateDatabaseId}/backups`);
-      await expect(page.getByRole("heading", { name: "404" })).toBeVisible();
+      await expect(
+        page.getByRole("heading", { name: "Nothing was found at this address." }),
+      ).toBeVisible();
       await expect(page.getByText("Private backup diagnostic")).toHaveCount(0);
     });
   });
@@ -599,6 +610,15 @@ test.describe
 test("the servers API refuses anonymous writes", async ({ request }) => {
   const response = await request.post("/api/servers", { data: { name: "Nope" } });
   expect(response.status()).toBe(401);
+});
+
+test("an unknown address explains itself and leads back", async ({ page }) => {
+  const response = await page.goto("/no/such/page");
+  expect(response?.status()).toBe(404);
+  await expect(page).toHaveTitle("Not found — Enerthya Host");
+  await expect(page.getByRole("heading", { name: "There is no page here." })).toBeVisible();
+  await expect(page.getByRole("img", { name: "Error 404" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Open the overview" })).toHaveAttribute("href", "/");
 });
 
 test("dashboard routes send anonymous visitors to sign-in", async ({ page }) => {
