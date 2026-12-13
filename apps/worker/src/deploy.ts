@@ -77,7 +77,7 @@ import { syncPublishedPorts } from "./port-sync";
 import { serverTransport } from "./server-runtime";
 
 /**
- * Clones one branch into `dir` and returns the commit that was cloned. The
+ * Checks one branch out into `dir` and returns the commit that was cloned. The
  * clone is shallow: a deployment needs the tip of a branch, not its history,
  * and the command never prompts for a password.
  */
@@ -109,6 +109,9 @@ export async function cloneRepository(
     }
 
     const head = await execa("git", ["rev-parse", "HEAD"], { cwd: dir, timeout: 30_000 });
+    // Not part of any build: copied into an image, a web server would hand the
+    // source and its history to anyone who asks for /.git.
+    await rm(join(dir, ".git"), { recursive: true, force: true });
     return head.stdout.trim();
   } finally {
     if (keyDir) await rm(keyDir, { recursive: true, force: true }).catch(() => undefined);
