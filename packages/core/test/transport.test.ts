@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { type Server as SshServer, utils } from "ssh2";
 import { afterEach, describe, expect, it } from "vitest";
+import { generateDeployKey } from "../src/deploy-key";
 import { hostKeyFingerprint } from "../src/ssh";
 import {
   closeTransports,
@@ -19,8 +20,14 @@ import {
  * dockerode the worker uses. Nothing here stubs the protocol.
  */
 
-const hostKeys = utils.generateKeyPairSync("ed25519");
-const clientKeys = utils.generateKeyPairSync("ed25519");
+/** ssh2 sometimes generates a key it cannot read; see `generateDeployKey`. */
+function keyPair(): { private: string; public: string } {
+  const key = generateDeployKey();
+  return { private: key.privateKey, public: key.publicKey };
+}
+
+const hostKeys = keyPair();
+const clientKeys = keyPair();
 
 type FakeDocker = {
   socketPath: string;
@@ -201,7 +208,7 @@ describe("the SSH transport", () => {
 
   it("refuses a host key that does not match the pinned fingerprint", async () => {
     const { docker, ssh } = await fixture();
-    const otherKeys = utils.generateKeyPairSync("ed25519");
+    const otherKeys = keyPair();
     const target = targetFor(
       ssh,
       docker.socketPath,

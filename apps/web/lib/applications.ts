@@ -158,7 +158,10 @@ export async function updateApplication(
   const isGit = input.sourceType === "git";
   // An application created from an image has no deploy key. One that already has
   // a key keeps it: it may be registered with the Git host.
-  const needsKey = isGit && !(await selectDeployHook(db, id))?.deployKeyEncrypted;
+  // Earlier releases stored a key nobody could read about once in 360; it has no
+  // public half to register, so it is replaced.
+  const stored = isGit ? (await selectDeployHook(db, id))?.deployKeyEncrypted : null;
+  const needsKey = isGit && (!stored || publicKeyFromPrivate(decryptSecret(stored)) === null);
 
   const outcome = await updateApplicationSettings(db, organizationId, id, {
     name: input.name,

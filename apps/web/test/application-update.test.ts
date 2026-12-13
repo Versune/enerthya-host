@@ -15,7 +15,7 @@ vi.mock("@enerthya/core/crypto", () => ({
 }));
 vi.mock("@enerthya/core/deploy-key", () => ({
   generateDeployKey: () => ({ privateKey: "new-key", publicKey: "ssh-ed25519 AAAA" }),
-  publicKeyFromPrivate: () => "ssh-ed25519 AAAA",
+  publicKeyFromPrivate: (key: string) => (key === "unreadable" ? null : "ssh-ed25519 AAAA"),
 }));
 vi.mock("@enerthya/db", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@enerthya/db")>()),
@@ -83,6 +83,12 @@ describe("PATCH /api/applications/[id]", () => {
 
   it("creates a deploy key when an image application moves to a repository", async () => {
     state.deployKey = null;
+    expect((await patch(body)).status).toBe(200);
+    expect(state.written?.deployKeyEncrypted).toBe("enc:new-key");
+  });
+
+  it("replaces a stored deploy key that cannot be read", async () => {
+    state.deployKey = "enc:unreadable";
     expect((await patch(body)).status).toBe(200);
     expect(state.written?.deployKeyEncrypted).toBe("enc:new-key");
   });
