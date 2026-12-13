@@ -1,0 +1,1 @@
+ALTER TABLE "access_key" ADD COLUMN "can_deploy" boolean DEFAULT false NOT NULL;

@@ -33,8 +33,9 @@ export default async function AccessKeysPage() {
         icon={<KeyRound size={22} strokeWidth={1.75} aria-hidden />}
       >
         A key lets an AI assistant read {context.organization.name} through MCP: applications,
-        deployments, logs, domains and backups. It cannot deploy, delete or change anything, and the
-        panel never hands it the value of a variable or a database password.
+        deployments, logs, domains and backups. If you allow it, that key can also deploy and roll
+        back. No key deletes, changes a setting or gets the value of a variable or a database
+        password.
       </PageHeader>
 
       {canWrite ? (
@@ -83,9 +84,12 @@ export default async function AccessKeysPage() {
                       : "never used"}
                   </span>
                 </div>
-                <span className="status-dot" data-state={expired ? "failed" : "active"}>
-                  <span className="status-dot__dot" aria-hidden />
-                  {expired ? `expired ${distance}` : `expires ${distance}`}
+                <span className="project__actions">
+                  <span className="env-chip">{key.canDeploy ? "can deploy" : "read-only"}</span>
+                  <span className="status-dot" data-state={expired ? "failed" : "active"}>
+                    <span className="status-dot__dot" aria-hidden />
+                    {expired ? `expired ${distance}` : `expires ${distance}`}
+                  </span>
                 </span>
                 <RemoveAccessKey id={key.id} name={key.name} />
               </li>

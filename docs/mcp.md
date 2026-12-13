@@ -1,8 +1,8 @@
-# Reading the panel with an AI assistant
+# Using the panel with an AI assistant
 
 The panel answers the [Model Context Protocol](https://modelcontextprotocol.io), so an assistant such
 as Claude Code can look at your applications when you ask it why a deployment failed or which
-certificate expires next. It reads; it cannot deploy, delete or change anything.
+certificate expires next. If you allow it, it can also deploy an application and roll it back.
 
 ## Connect
 
@@ -39,6 +39,29 @@ A key opens the organization it was created in and no other.
 A log answer holds at most 500 lines and 40,000 characters, counted from the end, and says how many
 lines it left out.
 
+## What it can do, if you allow it
+
+A key only reads unless **Can deploy and roll back** was ticked when it was created. A key that has it
+gets two more tools:
+
+| Tool | Does |
+|---|---|
+| `deploy_application` | starts a deployment with the settings the application has in the panel |
+| `roll_back_application` | goes back to the previous version that reached running |
+
+They are the same two buttons the panel has, with the same checks: one deployment at a time in the
+organization, and the new version has to answer before the old one stops. On top of that:
+
+- One key starts at most 10 of them an hour.
+- The deployment log begins with the name of the key that asked for it.
+- The permission follows the person: if the one who created the key stops being an owner or admin, the
+  key goes back to reading.
+- Both tools are marked as replacing something, which a client such as Claude Code uses to ask you
+  before it calls them. That question is the client's, not the panel's: do not tell it to stop asking.
+
+A rollback brings back the image, not the data. No key deletes anything, changes a setting or reads a stored
+secret.
+
 ## What to know before creating a key
 
 - **Logs are read as they were written.** The panel never hands out the value of a variable, a
@@ -46,7 +69,8 @@ lines it left out.
   assistant sees it, and so does the company that runs the assistant.
 - **A log can talk back.** Anyone who can make your application print text can put sentences in front
   of the assistant. The panel tells it to treat logs as data, which helps and guarantees nothing. Be
-  careful with an assistant that also has tools that change things.
+  careful with an assistant that also has tools that change things, this panel's included: give it a
+  key that can deploy only when you need one, with a short life.
 - **Every key expires**, after 7, 30, 90 or 365 days. Removing one stops it at the next request.
 - **A key belongs to a membership.** When the person who created it leaves the organization, their
   keys go with them.
