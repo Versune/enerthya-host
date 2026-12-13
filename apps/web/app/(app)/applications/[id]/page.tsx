@@ -8,6 +8,7 @@ import { ContainerLogs } from "@/components/applications/ContainerLogs";
 import { ContainerStats } from "@/components/applications/ContainerStats";
 import { DomainActions } from "@/components/applications/DomainActions";
 import { DomainForm } from "@/components/applications/DomainForm";
+import { DomainStatus, RefreshWhileWaiting } from "@/components/applications/DomainStatus";
 import { EnvVarActions } from "@/components/applications/EnvVarActions";
 import { EnvVarForm } from "@/components/applications/EnvVarForm";
 import { RotateWebhookSecret } from "@/components/applications/RotateWebhookSecret";
@@ -123,10 +124,11 @@ export default async function ApplicationPage({ params }: { params: Promise<{ id
         <section className="page__section">
           <h2 className="section-head__title">Domains</h2>
           <p className="page__lede">
-            Point the domain's DNS at this machine, then add it here. The proxy picks it up on the
-            next deployment and obtains the certificate; nothing is served until a deployment has
-            reached running.
+            Point the domain's DNS at this server, then add it here. While a deployment is running,
+            the proxy obtains the certificate and serves the domain right away. The worker checks
+            from this server whether each one works.
           </p>
+          <RefreshWhileWaiting waiting={domainList.some((domain) => domain.status === "pending")} />
 
           {domainList.length === 0 ? (
             <div className="empty">
@@ -143,7 +145,7 @@ export default async function ApplicationPage({ params }: { params: Promise<{ id
                 <li className="project" key={domain.id}>
                   <div className="project__id">
                     <span className="project__name">{domain.hostname}</span>
-                    <span className="deployment__meta">{domain.status}</span>
+                    <DomainStatus domain={domain} />
                   </div>
                   {canWrite ? (
                     <DomainActions applicationId={application.id} domainId={domain.id} />

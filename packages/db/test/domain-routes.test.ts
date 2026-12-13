@@ -1,7 +1,7 @@
 import { drizzle } from "drizzle-orm/pg-proxy";
 import { describe, expect, it } from "vitest";
 import type { Database } from "../src/client";
-import { insertDomain, selectDomainRoutes } from "../src/domains";
+import { insertDomain, selectDomainRoutes, selectDomainsToCheck } from "../src/domains";
 import * as schema from "../src/schema";
 
 type Query = { sql: string; params: unknown[] };
@@ -82,5 +82,23 @@ describe("insertDomain", () => {
 
     expect(stored).toBe(accepted);
     expect(queries.some(({ sql }) => sql.startsWith("insert"))).toBe(accepted);
+  });
+});
+
+describe("selectDomainsToCheck", () => {
+  it("asks often about a domain that does not work yet, and rarely about one that does", async () => {
+    const { db, queries } = recordingDb(() => [["dom-1", "app.example.com", "pending"]]);
+    const now = new Date("2026-12-13T12:00:00Z");
+
+    expect(await selectDomainsToCheck(db, now)).toEqual([
+      { id: "dom-1", hostname: "app.example.com", status: "pending" },
+    ]);
+    expect(queries[0]?.sql).toMatch(/"last_checked_at" is null or/);
+    expect(queries[0]?.sql).toMatch(/nulls first/);
+    expect(queries[0]?.params.slice(0, 3)).toEqual([
+      "active",
+      "2026-12-13T11:59:30.000Z",
+      "2026-12-13T11:50:00.000Z",
+    ]);
   });
 });

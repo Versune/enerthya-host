@@ -9,7 +9,29 @@ describe("caddyConfig", () => {
     const routes = config.apps.http.servers.enerthya.routes;
     expect(routes).toHaveLength(1);
     expect(routes[0]?.match).toEqual([{ host: ["app.example.com"] }]);
-    expect(routes[0]?.handle[0]?.upstreams).toEqual([{ dial: "127.0.0.1:38275" }]);
+    expect(routes[0]?.handle).toEqual([
+      { handler: "reverse_proxy", upstreams: [{ dial: "127.0.0.1:38275" }] },
+    ]);
+  });
+
+  it("answers each domain's secret path on both ports, before the application", () => {
+    const { servers } = caddyConfig(
+      [{ hostname: "app.example.com", port: 38275 }],
+      (hostname) => `token-of-${hostname}`,
+    ).apps.http;
+    const check = {
+      match: [
+        {
+          host: ["app.example.com"],
+          path: ["/.well-known/enerthya/token-of-app.example.com"],
+        },
+      ],
+      handle: [{ handler: "static_response", status_code: 200, body: "token-of-app.example.com" }],
+      terminal: true,
+    };
+    expect(servers.enerthya?.routes[0]).toEqual(check);
+    expect(servers.enerthya?.routes).toHaveLength(2);
+    expect(servers.enerthya_check).toEqual({ listen: [":80"], routes: [check] });
   });
 
   it("does not listen on :80, so that Caddy redirects it to https", () => {

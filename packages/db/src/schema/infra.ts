@@ -278,6 +278,10 @@ export const domains = pgTable(
     isPrimary: boolean("is_primary").notNull().default(false),
     status: domainStatus("status").notNull().default("pending"),
     sslIssuedAt: timestamp("ssl_issued_at", { withTimezone: true }),
+    certificateExpiresAt: timestamp("certificate_expires_at", { withTimezone: true }),
+    /** What the last check found, in words an operator can act on. */
+    statusDetail: text("status_detail"),
+    lastCheckedAt: timestamp("last_checked_at", { withTimezone: true }),
     createdAt,
     updatedAt,
   },

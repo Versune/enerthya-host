@@ -3,7 +3,7 @@ import { createServer as createHttpServer, type Server as HttpServer } from "nod
 import { connect as netConnect } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { type Server as SshServer, utils } from "ssh2";
+import type { Server as SshServer } from "ssh2";
 import { afterEach, describe, expect, it } from "vitest";
 import { generateDeployKey } from "../src/deploy-key";
 import { hostKeyFingerprint } from "../src/ssh";

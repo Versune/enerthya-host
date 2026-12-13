@@ -1,3 +1,4 @@
+import { domainCheckPath, domainCheckToken } from "./domain-check";
 import { isValidHostname, isValidPort } from "./hostname";
 
 /**
@@ -11,6 +12,15 @@ export type ProxyRoute = {
   port: number;
 };
 
+type CaddyRoute = {
+  match: { host: string[]; path?: string[] }[];
+  handle: (
+    | { handler: "reverse_proxy"; upstreams: { dial: string }[] }
+    | { handler: "static_response"; status_code: number; body: string }
+  )[];
+  terminal: boolean;
+};
+
 export type CaddyConfig = {
   /** Kept in the document on purpose: /load replaces everything, so a config
    * without the admin block would move the admin endpoint back to its default
@@ -22,11 +32,7 @@ export type CaddyConfig = {
         string,
         {
           listen: string[];
-          routes: {
-            match: { host: string[] }[];
-            handle: { handler: "reverse_proxy"; upstreams: { dial: string }[] }[];
-            terminal: boolean;
-          }[];
+          routes: CaddyRoute[];
         }
       >;
     };
@@ -34,6 +40,7 @@ export type CaddyConfig = {
 };
 
 export const PROXY_SERVER = "enerthya";
+const CHECK_SERVER = "enerthya_check";
 export const ADMIN_LISTEN = "127.0.0.1:2019";
 export const ADMIN_ORIGIN = "http://127.0.0.1:2019";
 
@@ -44,8 +51,14 @@ export const ADMIN_ORIGIN = "http://127.0.0.1:2019";
  * Invalid input throws here rather than reaching Caddy: one hostname it cannot
  * parse fails the whole /load, which would block every other route too, and a
  * duplicate host silently picks a winner by sort order.
+ *
+ * With `checkToken`, each domain also answers its secret path on both ports;
+ * see `domain-check.ts`.
  */
-export function caddyConfig(routes: ProxyRoute[]): CaddyConfig {
+export function caddyConfig(
+  routes: ProxyRoute[],
+  checkToken?: (hostname: string) => string,
+): CaddyConfig {
   const seen = new Set<string>();
   for (const route of routes) {
     if (!isValidHostname(route.hostname)) {
@@ -66,6 +79,17 @@ export function caddyConfig(routes: ProxyRoute[]): CaddyConfig {
     a.hostname < b.hostname ? -1 : a.hostname > b.hostname ? 1 : 0,
   );
 
+  const checks: CaddyRoute[] = checkToken
+    ? sorted.map(({ hostname }) => {
+        const token = checkToken(hostname);
+        return {
+          match: [{ host: [hostname], path: [domainCheckPath(token)] }],
+          handle: [{ handler: "static_response" as const, status_code: 200, body: token }],
+          terminal: true,
+        };
+      })
+    : [];
+
   return {
     admin: { listen: ADMIN_LISTEN, origins: [ADMIN_ORIGIN] },
     apps: {
@@ -76,17 +100,22 @@ export function caddyConfig(routes: ProxyRoute[]): CaddyConfig {
             // challenges and redirect everything else. Listing :80 here made
             // it serve every domain in plain text as well.
             listen: [":443"],
-            routes: sorted.map((route) => ({
-              match: [{ host: [route.hostname] }],
-              handle: [
-                {
-                  handler: "reverse_proxy" as const,
-                  upstreams: [{ dial: `127.0.0.1:${route.port}` }],
-                },
-              ],
-              terminal: true,
-            })),
+            routes: checks.concat(
+              sorted.map((route) => ({
+                match: [{ host: [route.hostname] }],
+                handle: [
+                  {
+                    handler: "reverse_proxy" as const,
+                    upstreams: [{ dial: `127.0.0.1:${route.port}` }],
+                  },
+                ],
+                terminal: true,
+              })),
+            ),
           },
+          // Caddy adds its redirects to a server that already listens on :80,
+          // after these routes.
+          ...(checks.length > 0 ? { [CHECK_SERVER]: { listen: [":80"], routes: checks } } : {}),
         },
       },
     },
@@ -126,7 +155,7 @@ export async function publishRoutes(adminUrl: string, routes: ProxyRoute[]): Pro
       // from the allowed list rather than the empty one it would otherwise see.
       origin: base,
     },
-    body: JSON.stringify(caddyConfig(routes)),
+    body: JSON.stringify(caddyConfig(routes, domainCheckToken)),
     signal: AbortSignal.timeout(10_000),
   });
   if (!response.ok) {

@@ -1,0 +1,123 @@
+import {
+  certificateRefusal,
+  type DomainVerdict,
+  judgeDomain,
+  observeDomain,
+} from "@enerthya/core/domain-check";
+import { connectRuntime } from "@enerthya/core/runtime";
+import {
+  type DomainToCheck,
+  getDb,
+  selectDomainRoutes,
+  selectDomainsToCheck,
+  updateDomainCheck,
+} from "@enerthya/db";
+import { logger } from "./log";
+
+const INTERVAL_MS = 10_000;
+const CONCURRENCY = 4;
+/** How long to wait before believing that a working domain stopped working. */
+const CONFIRM_AFTER_MS = 5_000;
+
+const NOT_DEPLOYED: DomainVerdict = {
+  status: "pending",
+  detail: "Nothing is deployed to serve it yet.",
+  issuedAt: null,
+  expiresAt: null,
+};
+
+/** The recent log of the proxy. Best effort: it only improves an explanation. */
+async function proxyLogLines(): Promise<string[]> {
+  const runtime = await connectRuntime();
+  if (!runtime) return [];
+  const proxies = await runtime.client.listContainers({
+    filters: { label: ["com.docker.compose.service=proxy"] },
+  });
+  const logs = await Promise.all(
+    proxies
+      .filter((container) => container.Image.startsWith("caddy"))
+      .map((container) =>
+        runtime.client.getContainer(container.Id).logs({
+          stdout: true,
+          stderr: true,
+          tail: 1000,
+          since: Math.floor(Date.now() / 1000) - 3600,
+        }),
+      ),
+  );
+  return logs.flatMap((log) => log.toString("utf8").split("\n"));
+}
+
+async function examine(hostname: string): Promise<DomainVerdict | null> {
+  const evidence = await observeDomain(hostname);
+  if (!evidence) return null;
+  const first = judgeDomain(hostname, evidence);
+  if (first.status !== "pending") return first;
+  const lines = await proxyLogLines().catch(() => []);
+  return judgeDomain(hostname, evidence, certificateRefusal(hostname, lines));
+}
+
+async function checkDomain(domain: DomainToCheck, routed: Set<string>): Promise<void> {
+  let verdict: DomainVerdict | null = NOT_DEPLOYED;
+  if (routed.has(domain.hostname)) {
+    verdict = await examine(domain.hostname);
+    if (domain.status === "active" && verdict && verdict.status !== "active") {
+      await new Promise((resolve) => setTimeout(resolve, CONFIRM_AFTER_MS));
+      verdict = await examine(domain.hostname);
+    }
+  }
+  // Null: the proxy has not loaded the route yet. The next pass asks again.
+  if (!verdict) return;
+  if (verdict.status !== domain.status) {
+    logger.info(
+      { hostname: domain.hostname, from: domain.status, to: verdict.status },
+      "domain status changed",
+    );
+  }
+  await updateDomainCheck(getDb(), domain.id, verdict);
+}
+
+/** Checks the domains that are due: often until one works, rarely afterwards. */
+export async function checkDomains(): Promise<void> {
+  const db = getDb();
+  const due = await selectDomainsToCheck(db);
+  if (due.length === 0) return;
+  const routed = new Set((await selectDomainRoutes(db)).map((route) => route.hostname));
+  const queue = [...due];
+  await Promise.all(
+    Array.from({ length: CONCURRENCY }, async () => {
+      for (let domain = queue.shift(); domain; domain = queue.shift()) {
+        const { hostname } = domain;
+        await checkDomain(domain, routed).catch((error: unknown) =>
+          logger.warn(
+            { hostname, error: error instanceof Error ? error.message : String(error) },
+            "could not check a domain",
+          ),
+        );
+      }
+    }),
+  );
+}
+
+export function startDomainChecker(): void {
+  // A worker without a proxy serves no domain, so it has nothing to check.
+  if (!process.env.CADDY_ADMIN_URL) return;
+  let running = false;
+  const run = async () => {
+    if (running) return;
+    running = true;
+    try {
+      await checkDomains();
+    } catch (error) {
+      logger.warn(
+        { error: error instanceof Error ? error.message : String(error) },
+        "could not check the domains",
+      );
+    } finally {
+      running = false;
+    }
+  };
+  void run();
+  const timer = setInterval(() => void run(), INTERVAL_MS);
+  timer.unref();
+}
