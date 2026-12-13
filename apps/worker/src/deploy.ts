@@ -25,6 +25,7 @@ import {
   readServerCapacity,
   removeNetwork,
   stopAndRemove,
+  storesImagesInContainerd,
   waitForContainerHealthy,
   waitForHealthy,
   whyContainerStopped,
@@ -1012,6 +1013,7 @@ async function prepareImage(
     try {
       await buildRailpackImage({
         daemonHost: daemon.host,
+        ownBuilder: !(await storesImagesInContainerd(runtime.client)),
         contextDir: dir,
         plan,
         image,

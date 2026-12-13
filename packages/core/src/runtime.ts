@@ -207,6 +207,18 @@ export async function imageExists(client: Docker, reference: string): Promise<bo
   }
 }
 
+/**
+ * Whether the daemon keeps images in containerd. New installs do; one upgraded
+ * from an earlier Docker keeps the old store, where the BuildKit inside the
+ * daemon cannot merge layers.
+ */
+export async function storesImagesInContainerd(client: Docker): Promise<boolean> {
+  const info = (await client.info()) as { DriverStatus?: [string, string][] };
+  return (info.DriverStatus ?? []).some(
+    ([key, value]) => key === "driver-type" && value.startsWith("io.containerd.snapshotter"),
+  );
+}
+
 /** A container that did not stay up, with what it had written by then. */
 export class ContainerStoppedError extends Error {
   constructor(

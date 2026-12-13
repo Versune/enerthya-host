@@ -66,6 +66,7 @@ export {
   removeNetwork,
   removeVolume,
   stopAndRemove,
+  storesImagesInContainerd,
   streamContainerLogs,
   type TerminalSession,
   waitForContainerHealthy,

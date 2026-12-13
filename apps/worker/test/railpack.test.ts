@@ -81,9 +81,10 @@ describe("readRailpackPlan", () => {
 });
 
 describe("buildRailpackImage", () => {
-  const run = (variables: Record<string, string> = {}) =>
+  const run = (variables: Record<string, string> = {}, ownBuilder = false) =>
     buildRailpackImage({
       daemonHost: "unix:///tmp/daemon.sock",
+      ownBuilder,
       contextDir: "/repo",
       plan: "{}",
       image: "enerthya/shop:1",
@@ -117,6 +118,18 @@ describe("buildRailpackImage", () => {
       DOCKER_HOST: "unix:///tmp/daemon.sock",
       ENERTHYA_SECRET_0: "s3cret",
     });
+  });
+
+  it("builds in the daemon, or in a builder it can find again and loads the image", async () => {
+    await run();
+    expect(ran).toHaveBeenCalledTimes(1);
+    expect((ran.mock.calls[0] as [string, string[]])[1].join(" ")).toContain("--builder default");
+
+    ran.mockReset();
+    await run({}, true);
+    const [created, built] = ran.mock.calls as [string, string[]][];
+    expect(created?.[1].join(" ")).toMatch(/^create --name enerthya --node enerthya /);
+    expect(built?.[1].join(" ")).toMatch(/--builder enerthya --load/);
   });
 
   it("builds again when a value changes", async () => {

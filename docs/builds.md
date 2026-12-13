@@ -27,7 +27,7 @@ Railpack plan:
 
 [Railpack](https://railpack.com) is the successor of [Nixpacks](https://nixpacks.com) by the same
 authors, who no longer develop Nixpacks. In our tests with a small Node, Python and static project,
-Railpack built in 12 to 48 seconds and Nixpacks in 60 to 105, and Railpack's images were smaller.
+Railpack built in 12 to 57 seconds and Nixpacks in 57 to 105, and Railpack's images were smaller.
 Choose Nixpacks only for a project that already depends on it.
 
 **The port.** The application has to listen on the port in the `PORT` variable. The panel sets it to
@@ -53,6 +53,19 @@ gigabyte of memory and three minutes. Nixpacks has no network there; Railpack ha
 which versions exist. Only the plan comes back.
 
 The `.git` folder never reaches a build.
+
+## The builder
+
+Railpack's plans need BuildKit. A recent Docker has all of it. A Docker that was upgraded from an
+earlier version and still uses the old image store (`docker info` shows `overlay2`) lacks a part, so
+the worker starts a container named `buildx_buildkit_enerthya` the first time and builds there. It is
+privileged, like the daemon it stands in for, and it stays for the next build, with its cache in the
+volume `buildx_buildkit_enerthya_state`. To remove both:
+
+```sh
+docker rm -f buildx_buildkit_enerthya
+docker volume rm buildx_buildkit_enerthya_state
+```
 
 ## Limits
 

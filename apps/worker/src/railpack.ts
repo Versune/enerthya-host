@@ -18,6 +18,12 @@ const SCRIPT =
 /** What it exits with when the network failed and nothing is wrong with the project. */
 const WORTH_RETRYING = 75;
 const BUILD_TIMEOUT_MS = 30 * 60_000;
+/**
+ * A BuildKit of its own, for a daemon whose own one lacks what Railpack needs.
+ * The name is what finds the container, and its cache, again at the next build.
+ */
+const BUILDER = "enerthya";
+const BUILDKIT_IMAGE = "moby/buildkit:v0.35.2";
 const ERROR_LINES = 15;
 
 type Info = {
@@ -82,6 +88,7 @@ export async function readRailpackPlan(
 /** Builds a plan on the daemon behind `daemonHost` and leaves the image there. */
 export async function buildRailpackImage({
   daemonHost,
+  ownBuilder,
   contextDir,
   plan,
   image,
@@ -89,6 +96,8 @@ export async function buildRailpackImage({
   variables,
 }: {
   daemonHost: string;
+  /** Build in a container of BuildKit and load the image, instead of in the daemon. */
+  ownBuilder: boolean;
   contextDir: string;
   plan: string;
   image: string;
@@ -112,10 +121,37 @@ export async function buildRailpackImage({
     );
     const secretsHash = createHash("sha256").update(JSON.stringify(entries)).digest("hex");
 
+    const options = {
+      env: {
+        ...values,
+        PATH: process.env.PATH,
+        HOME: home,
+        DOCKER_CONFIG: home,
+        DOCKER_HOST: daemonHost,
+      },
+      extendEnv: false,
+      reject: false,
+    } as const;
+    if (ownBuilder) {
+      // Only writes a file here: the build starts the container, or finds it.
+      const created = await execa(
+        "docker-buildx",
+        [
+          ...["create", "--name", BUILDER, "--node", BUILDER, "--driver", "docker-container"],
+          ...["--driver-opt", `image=${BUILDKIT_IMAGE}`, "--driver-opt", "restart-policy=no"],
+        ],
+        { ...options, timeout: 60_000 },
+      );
+      if (created.exitCode !== 0 && created.code !== "ENOENT") {
+        throw new Error(`The builder could not be created: ${created.stderr.trim().slice(-600)}`);
+      }
+    }
+
     const build = execa(
       "docker-buildx",
       [
-        ...["build", "--builder", "default", "--progress", "plain"],
+        ...["build", "--progress", "plain", "--builder", ownBuilder ? BUILDER : "default"],
+        ...(ownBuilder ? ["--load"] : []),
         ...["--build-arg", `BUILDKIT_SYNTAX=${FRONTEND}`],
         ...["--build-arg", `cache-key=${cacheKey}`],
         ...["--build-arg", `secrets-hash=${secretsHash}`],
@@ -123,19 +159,11 @@ export async function buildRailpackImage({
         ...["-f", planFile, "-t", image, contextDir],
       ],
       {
-        env: {
-          ...values,
-          PATH: process.env.PATH,
-          HOME: home,
-          DOCKER_CONFIG: home,
-          DOCKER_HOST: daemonHost,
-        },
-        extendEnv: false,
+        ...options,
         all: true,
         // The output of a long build is not kept, only its end.
         buffer: false,
         timeout: BUILD_TIMEOUT_MS,
-        reject: false,
       },
     );
     const last: string[] = [];
