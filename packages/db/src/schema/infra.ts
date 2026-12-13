@@ -362,6 +362,34 @@ export const backups = pgTable(
   (table) => [index("backup_database_idx").on(table.databaseId, table.createdAt)],
 );
 
+/**
+ * Copies of this install's own database. It belongs to the install, not to an
+ * organization: it holds every organization's rows.
+ */
+export const panelBackups = pgTable(
+  "panel_backup",
+  {
+    id: text("id").primaryKey(),
+    status: backupStatus("status").notNull().default("scheduled"),
+    destination: backupDestination("destination").notNull().default("local"),
+    storagePath: text("storage_path"),
+    sizeBytes: bigint("size_bytes", { mode: "number" }),
+    checksum: text("checksum"),
+    /** Which ENCRYPTION_KEY opens the secrets inside; never the key. */
+    keyFingerprint: text("key_fingerprint"),
+    /** The release that wrote it: restoring needs this one or a later one. */
+    version: text("version"),
+    /** Set only after the copy was restored into a throwaway server. */
+    verifiedAt: timestamp("verified_at", { withTimezone: true }),
+    note: text("note"),
+    error: text("error"),
+    startedAt: timestamp("started_at", { withTimezone: true }),
+    finishedAt: timestamp("finished_at", { withTimezone: true }),
+    createdAt,
+  },
+  (table) => [index("panel_backup_created_idx").on(table.createdAt)],
+);
+
 export const notificationChannels = pgTable(
   "notification_channel",
   {

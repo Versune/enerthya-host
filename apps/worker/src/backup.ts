@@ -1,20 +1,17 @@
-import { createHash, randomBytes } from "node:crypto";
+import { createHash } from "node:crypto";
 import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import {
   compareTableRows,
   describeVerifiedRestore,
   restoreDatabaseName,
-  type TableRows,
 } from "@enerthya/core/backup-note";
 import { decryptSecret } from "@enerthya/core/crypto";
 import {
   connectRuntime,
-  createAndStart,
   execCapture,
   execInContainer,
   type RuntimeConnection,
-  stopAndRemove,
 } from "@enerthya/core/runtime";
 import { getObject, putObject, s3ConfigFromEnv } from "@enerthya/core/s3";
 import {
@@ -26,11 +23,11 @@ import {
   updateBackup,
 } from "@enerthya/db";
 import tar from "tar-fs";
-import { parseTableRows, TABLE_ROWS_QUERY, withDatabaseSnapshot } from "./database-snapshot";
+import { withDatabaseSnapshot } from "./database-snapshot";
+import { tableRowCounts, verifyDump } from "./dump-verification";
 import { logger } from "./log";
 
 const BACKUP_DIR = process.env.ENERTHYA_BACKUP_DIR ?? "/data/enerthya/backups";
-const READY_TIMEOUT_MS = 90_000;
 
 type Credentials = { username: string; password: string; database: string };
 
@@ -49,34 +46,6 @@ async function claimBackup(db: Database, backupId: string): Promise<boolean> {
     returning id
   `;
   return claimed.length > 0;
-}
-
-async function waitReady(runtime: RuntimeConnection, containerId: string): Promise<void> {
-  const deadline = Date.now() + READY_TIMEOUT_MS;
-  while (Date.now() < deadline) {
-    const code = await execInContainer(runtime.client, containerId, [
-      "pg_isready",
-      "-U",
-      "postgres",
-    ]).catch(() => 1);
-    if (code === 0) return;
-    await new Promise((resolve) => setTimeout(resolve, 2_000));
-  }
-  throw new Error("The verification server did not accept connections within 90s.");
-}
-
-/** Rows per table of a copy nobody else writes to. */
-async function tableRowCounts(
-  runtime: RuntimeConnection,
-  containerId: string,
-  database: string,
-  user: string,
-): Promise<TableRows[]> {
-  const { code, output } = await execCapture(runtime.client, containerId, [
-    ...["psql", "-U", user, "-d", database, "-tA", "-F", "\t", "-c", TABLE_ROWS_QUERY],
-  ]);
-  if (code !== 0) throw new Error(`Counting rows failed: ${output.toString().slice(0, 300)}`);
-  return parseTableRows(output.toString());
 }
 
 /**
@@ -99,7 +68,6 @@ export async function runBackup(backupId: string): Promise<void> {
   }
 
   let runtime: RuntimeConnection | null = null;
-  let verificationId: string | null = null;
   let dumpPath: string | null = null;
 
   try {
@@ -142,56 +110,13 @@ export async function runBackup(backupId: string): Promise<void> {
     dumpPath = join(BACKUP_DIR, `${backupId}.dump`);
     await writeFile(dumpPath, dump.output);
 
-    // A second server, nothing mounted, no published port: if the dump is
-    // broken this is where it shows.
-    const verification = await createAndStart(runtime.client, {
-      name: `enerthya-verify-${backupId.slice(0, 8)}`,
+    await verifyDump(runtime, {
+      id: backupId,
+      directory: BACKUP_DIR,
+      fileName: `${backupId}.dump`,
       image: `postgres:${backup.version}-alpine`,
-      containerPort: 5432,
-      // No host port, no restart policy, a per-run password: if the worker
-      // dies mid-backup this container must not survive with a customer dump.
-      publishPort: false,
-      restartPolicy: "no",
-      memoryMb: 1024,
-      nanoCpus: 1_000_000_000,
-      pidsLimit: 512,
-      labels: { "enerthya.managed": "true", "enerthya.verification": backupId },
-      env: [`POSTGRES_PASSWORD=${randomBytes(24).toString("hex")}`, "POSTGRES_DB=postgres"],
+      expected: sourceRows,
     });
-    verificationId = verification.id;
-    await waitReady(runtime, verification.id);
-
-    const archive = tar.pack(BACKUP_DIR, {
-      entries: [`${backupId}.dump`],
-    });
-    await runtime.client.getContainer(verification.id).putArchive(archive, { path: "/tmp" });
-
-    const remote = `/tmp/${backupId}.dump`;
-    const created = await execInContainer(runtime.client, verification.id, [
-      "createdb",
-      "-U",
-      "postgres",
-      "verify",
-    ]);
-    if (created !== 0) throw new Error("The verification server refused to create a database.");
-
-    const restored = await execCapture(runtime.client, verification.id, [
-      "pg_restore",
-      "-U",
-      "postgres",
-      "-d",
-      "verify",
-      "--no-owner",
-      "--no-acl",
-      remote,
-    ]);
-    if (restored.code !== 0) {
-      throw new Error(`pg_restore failed: ${restored.output.toString().slice(-300)}`);
-    }
-
-    const restoredRows = await tableRowCounts(runtime, verification.id, "verify", "postgres");
-    const mismatch = compareTableRows(sourceRows, restoredRows);
-    if (mismatch) throw new Error(`Restore verification failed: ${mismatch}`);
 
     // The dump is only worth keeping where losing this host cannot take it.
     // With a bucket configured it is uploaded and the local copy removed;
@@ -227,10 +152,6 @@ export async function runBackup(backupId: string): Promise<void> {
       error: error instanceof Error ? error.message : "The backup failed.",
     });
     throw error;
-  } finally {
-    if (runtime && verificationId) {
-      await stopAndRemove(runtime.client, verificationId).catch(() => undefined);
-    }
   }
 }
 

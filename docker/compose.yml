@@ -56,6 +56,11 @@ services:
       ENERTHYA_SMTP_USER: ${ENERTHYA_SMTP_USER:-}
       ENERTHYA_SMTP_PASSWORD: ${ENERTHYA_SMTP_PASSWORD:-}
       ENERTHYA_SMTP_FROM: ${ENERTHYA_SMTP_FROM:-}
+      ENERTHYA_PANEL_BACKUP_DIR: /data/enerthya/panel-backups
+    volumes:
+      # Read-only: the worker writes the copies, the panel lets the owner of the
+      # install download them.
+      - panel-backups:/data/enerthya/panel-backups:ro
     ports:
       - "${ENERTHYA_BIND:-127.0.0.1}:${ENERTHYA_PORT:-8420}:8420"
 
@@ -89,6 +94,8 @@ services:
       DOCKER_HOST: unix:///var/run/docker.sock
       CADDY_ADMIN_URL: http://127.0.0.1:2019
       ENCRYPTION_KEY: ${ENCRYPTION_KEY:?set ENCRYPTION_KEY in .env}
+      ENERTHYA_VERSION: ${ENERTHYA_VERSION:-}
+      ENERTHYA_PANEL_BACKUP_DIR: /data/enerthya/panel-backups
       # The relay every email leaves through (notifications, invitations).
       # Empty means "not configured": the worker says so and sends nothing.
       ENERTHYA_SMTP_HOST: ${ENERTHYA_SMTP_HOST:-}
@@ -109,6 +116,7 @@ services:
       # directory is inside the worker's writable layer otherwise, and an
       # upgrade recreates that layer.
       - backups:/data/enerthya/backups
+      - panel-backups:/data/enerthya/panel-backups
 
   # The reverse proxy, generated from the database. Host networking so it can
   # reach the port each container published on the host's loopback, and so :80
@@ -132,3 +140,4 @@ volumes:
   redis-data:
   caddy-data:
   backups:
+  panel-backups:

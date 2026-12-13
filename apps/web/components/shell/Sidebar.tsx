@@ -9,6 +9,7 @@ import {
   LayoutTemplate,
   Rocket,
   Server,
+  ShieldCheck,
   Users,
 } from "lucide-react";
 import Link from "next/link";
@@ -27,8 +28,12 @@ export const NAV_ITEMS = [
   { href: "/members", label: "Members", icon: Users },
 ] as const;
 
-export function Sidebar() {
+/** Only the account that claimed the install: the copy holds every organization. */
+const OWNER_ITEM = { href: "/panel-backup", label: "Panel backup", icon: ShieldCheck } as const;
+
+export function Sidebar({ installOwner }: { installOwner: boolean }) {
   const pathname = usePathname();
+  const items = installOwner ? [...NAV_ITEMS, OWNER_ITEM] : NAV_ITEMS;
 
   return (
     <aside className="sidebar">
@@ -39,7 +44,7 @@ export function Sidebar() {
       <nav className="sidebar__nav" aria-label="Dashboard">
         <span className="label">Workspace</span>
         <ul>
-          {NAV_ITEMS.map((item) => {
+          {items.map((item) => {
             const active = item.href === "/" ? pathname === "/" : pathname.startsWith(item.href);
             return (
               <li key={item.href}>

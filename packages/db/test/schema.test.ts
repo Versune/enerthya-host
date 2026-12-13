@@ -20,6 +20,7 @@ const EXPECTED_TABLES = [
   "notification_channel",
   "organization",
   "organization_teardown",
+  "panel_backup",
   "project",
   "server",
   "session",

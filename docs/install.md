@@ -103,8 +103,30 @@ ENERTHYA_SMTP_PASSWORD=the-relay-password
 ENERTHYA_SMTP_FROM=Enerthya Host <panel@example.com>
 ```
 
-Back up `.env` with the data volumes: without `ENCRYPTION_KEY`, secrets stored in the database
-cannot be decrypted.
+## Back up and restore the panel
+
+With `--with-runtime`, the worker copies the panel's own database every day and keeps the last 14
+copies. Each one is restored into a throwaway server and compared table by table before it counts.
+The account that set up the install finds them under **Panel backup**.
+
+A copy does not help alone:
+
+- **Store `ENCRYPTION_KEY` somewhere else**, such as a password manager. It is in the `.env` of the
+  install and never in a copy. Without it the secrets inside cannot be opened.
+- **Get copies off the machine.** Without the `ENERTHYA_S3_*` values they stay in the `panel-backups`
+  volume of the same host. Set those values, or download a copy from the page.
+
+On a new server, run the installer of the same version or a later one:
+
+```sh
+sudo ENCRYPTION_KEY='the key' bash install.sh --with-runtime --restore enerthya-panel-….dump
+```
+
+It refuses an install that already has accounts, and a key that does not match the copy. Afterwards
+everyone signs in again (sessions are not copied), and each application needs a new deployment.
+
+Not in the copy: the volumes of applications, and the data of managed databases. Those databases come
+back as entries without a server behind them; create a new one and restore its own backup into it.
 
 ## Opening the panel from another machine
 

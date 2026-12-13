@@ -7,6 +7,7 @@
 #   install.sh --version v0.3.0         # pin a release
 #   install.sh --bind 0.0.0.0 --port 8420
 #   install.sh --with-runtime           # also run deploys (mounts the Docker socket)
+#   install.sh --restore FILE           # fill a new install from a panel backup
 #
 # It installs Docker when missing, downloads and verifies the release, builds
 # the panel image locally, starts Postgres + Redis + panel with Compose,
@@ -27,6 +28,7 @@ if [ "${BETTER_AUTH_TRUSTED_ORIGINS+x}" ]; then
   ORIGINS_OVERRIDE="$BETTER_AUTH_TRUSTED_ORIGINS"
 fi
 WITH_RUNTIME=0
+RESTORE=""
 DATE="$(date +%Y%m%d-%H%M%S)"
 LOG_FILE="$DATA_DIR/install-$DATE.log"
 ORIGINAL_ARGS=("$@")
@@ -43,6 +45,8 @@ Install Enerthya Host (Linux or WSL2), Docker only.
   install.sh --port N        host port for the panel (default 8420)
   install.sh --url URL       the origin users open; must match the browser URL
   install.sh --with-runtime  also run deploys (mounts the Docker socket)
+  install.sh --restore FILE  fill a new install from a panel backup; needs the
+                             ENCRYPTION_KEY of the install that made it
   install.sh --check         report the host; install nothing
 
 State lives in /data/enerthya. Rerunning the same command upgrades in place;
@@ -62,10 +66,19 @@ while [ $# -gt 0 ]; do
     --url) need_value "$1" "${2:-}"; PUBLIC_URL="$2"; shift 2 ;;
     --check) CHECK_ONLY=1; shift ;;
     --with-runtime) WITH_RUNTIME=1; shift ;;
+    --restore) need_value "$1" "${2:-}"; RESTORE="$2"; shift 2 ;;
     -h|--help) usage; exit 0 ;;
     *) die "unknown argument: $1 (try --help)" ;;
   esac
 done
+
+if [ -n "$RESTORE" ]; then
+  [ -r "$RESTORE" ] || die "Cannot read $RESTORE."
+  [ "$(head -c 5 "$RESTORE")" = "PGDMP" ] || die "$RESTORE is not a panel backup."
+  RESTORE="$(cd "$(dirname "$RESTORE")" && pwd)/$(basename "$RESTORE")"
+fi
+# Given on the command line, it wins over the one a previous run generated.
+GIVEN_ENCRYPTION_KEY="${ENCRYPTION_KEY:-}"
 
 say() { printf '%s\n' "$*" | tee -a "$LOG_FILE"; }
 step() { printf '\n== %s\n' "$*" | tee -a "$LOG_FILE"; }
@@ -229,6 +242,11 @@ BIND="${BIND:-$PREVIOUS_BIND}"
 PORT="${PORT:-$PREVIOUS_PORT}"
 [ -n "${POSTGRES_PASSWORD:-}" ] || POSTGRES_PASSWORD="$(openssl rand -hex 24)"
 [ -n "${BETTER_AUTH_SECRET:-}" ] || BETTER_AUTH_SECRET="$(gen_secret)"
+if [ -n "$RESTORE" ]; then
+  [ -z "$GIVEN_ENCRYPTION_KEY" ] || ENCRYPTION_KEY="$GIVEN_ENCRYPTION_KEY"
+  [ -n "${ENCRYPTION_KEY:-}" ] ||
+    fail "A restore needs the ENCRYPTION_KEY of the install that made the backup: run sudo ENCRYPTION_KEY='...' bash install.sh --restore $RESTORE"
+fi
 [ -n "${ENCRYPTION_KEY:-}" ] || ENCRYPTION_KEY="$(gen_secret)"
 
 PRIMARY_IP="$(hostname -I 2>/dev/null | awk '{print $1}')"
@@ -299,6 +317,10 @@ COMPOSE_PROFILES=$PROFILES
 EOF
 [ -n "$PRESERVED_ENV" ] && printf '%s\n' "$PRESERVED_ENV" >>"$NEW_ENV"
 chmod 600 "$NEW_ENV"
+# On a first install the database is created with this password before anything
+# else can fail. Kept now, or a second run would generate another one and never
+# get in.
+[ -f "$ENV_FILE" ] || cp -p "$NEW_ENV" "$ENV_FILE"
 COMPOSE=(docker compose --env-file "$NEW_ENV" -f "$SOURCE/compose.yml")
 
 # ---- image ------------------------------------------------------------------
@@ -315,6 +337,33 @@ for _ in $(seq 1 60); do
   sleep 2
 done
 [ "$READY" = "1" ] || fail "Postgres did not become ready. Check: ${COMPOSE[*]} logs postgres"
+
+# ---- restore ----------------------------------------------------------------
+panel_sql() { "${COMPOSE[@]}" exec -T postgres psql -U enerthya -d enerthya -v ON_ERROR_STOP=1 -qtAc "$1" </dev/null; }
+empty_panel() { panel_sql 'drop schema public cascade; create schema public; drop schema if exists drizzle cascade' 2>/dev/null; }
+
+if [ -n "$RESTORE" ]; then
+  step "Restoring the panel"
+  if [ "$(panel_sql "select to_regclass('public.user') is not null")" = "t" ] &&
+    [ "$(panel_sql 'select count(*) from "user"')" != "0" ]; then
+    fail "This install already has accounts. A restore only fills a new one; nothing was changed."
+  fi
+  empty_panel || fail "Could not prepare the database for the restore."
+  if ! "${COMPOSE[@]}" exec -T postgres pg_restore -U enerthya -d enerthya \
+    --no-owner --no-acl --exit-on-error <"$RESTORE"; then
+    empty_panel || true
+    fail "The backup could not be restored. The database was left empty."
+  fi
+  # The same value packages/core/src/panel-backup.ts records with each copy.
+  # Checked now: with another key the panel would start and open no secret.
+  NEEDED="$(panel_sql 'select key_fingerprint from panel_backup where key_fingerprint is not null order by created_at desc limit 1')"
+  GIVEN="$(printf 'enerthya-key:%s' "$ENCRYPTION_KEY" | sha256sum | cut -c1-8)"
+  if [ "$NEEDED" != "$GIVEN" ]; then
+    empty_panel || true
+    fail "This ENCRYPTION_KEY has the fingerprint $GIVEN and the backup needs $NEEDED. The database was left empty; run again with the right key."
+  fi
+  say "  $(panel_sql 'select count(*) from "user"') accounts, $(panel_sql 'select count(*) from application') applications"
+fi
 
 step "Applying migrations"
 "${COMPOSE[@]}" exec -T postgres psql -U enerthya -d enerthya -v ON_ERROR_STOP=1 </dev/null \
@@ -470,5 +519,9 @@ say ""
 say "Services"
 "${COMPOSE[@]}" ps --format '  {{.Service}}  {{.Status}}' 2>/dev/null || true
 say ""
+if [ -n "$RESTORE" ]; then
+  say "Restored from $(basename "$RESTORE"). Sign in with the same accounts, then deploy each application."
+  say ""
+fi
 say "Upgrade: rerun this script (add --version to pin)."
 say "Expose publicly only behind TLS; BETTER_AUTH_URL was set to $PUBLIC_URL."

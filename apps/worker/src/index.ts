@@ -41,6 +41,7 @@ import { logger } from "./log";
 import { startLogServer } from "./log-server";
 import { reconcileOrganizationTeardowns, startOrganizationWorker } from "./organization-worker";
 import { startOrphanSweep } from "./orphan-sweep";
+import { startPanelBackups } from "./panel-backup";
 import { startPortSync } from "./port-sync";
 import { startProjectWorker } from "./project-worker";
 import { startProxyServer } from "./proxy-server";
@@ -206,6 +207,7 @@ if (redisUrl) {
     startOrphanSweep();
     startEnvironmentNetworks();
     startBackupScheduler(redisUrl);
+    startPanelBackups(databaseUrl);
     logger.info({ intervalMs: 300_000 }, "backup scheduler running");
     startEmailServer(databaseUrl);
     startHostStatsServer(databaseUrl);

@@ -157,6 +157,43 @@ jobs:
           sudo grep -h 'rolled back to' /data/enerthya/install-*.log
           sudo grep -q '^ENERTHYA_VERSION=v0.0.0-ci-b$' /data/enerthya/.env
           curl -fsS --noproxy '*' http://127.0.0.1:8420/api/ready
+      - name: A lost server comes back from a panel backup
+        run: |
+          set -euo pipefail
+          compose() { sudo docker compose --env-file /data/enerthya/.env -f /data/enerthya/compose.yml "$@"; }
+          q() { compose exec -T postgres psql -U enerthya -d enerthya -tAc "$1" </dev/null; }
+          q "insert into panel_backup(id) values ('ci-copy')" >/dev/null
+          q "select pg_notify('panel_backup', '')" >/dev/null
+          for _ in $(seq 1 60); do
+            status="$(q "select status from panel_backup where id = 'ci-copy'")"
+            case "$status" in succeeded|failed) break ;; esac
+            sleep 3
+          done
+          q "select status, note, error from panel_backup where id = 'ci-copy'"
+          test "$status" = succeeded
+          sudo docker cp enerthya-worker-1:/data/enerthya/panel-backups/ci-copy.dump /tmp/panel.dump
+          KEY="$(sudo grep '^ENCRYPTION_KEY=' /data/enerthya/.env | cut -d= -f2-)"
+          applications="$(q 'select count(*) from application')"
+          test "$applications" -gt 0
+
+          # The machine is gone: no database, no .env, only the copy and the key.
+          compose down -v
+          sudo mv /data/enerthya/.env /data/enerthya/lost.env
+          restore() {
+            sudo ENCRYPTION_KEY="$1" bash install.sh --version v0.0.0-ci-b --bind 127.0.0.1 --port 8420 \
+              --url http://127.0.0.1:8420 --with-runtime --restore /tmp/panel.dump
+          }
+          if restore "$(openssl rand -base64 32)"; then
+            echo "a restore with another key was accepted"
+            exit 1
+          fi
+          restore "$KEY"
+          test "$(q 'select count(*) from application')" = "$applications"
+          if restore "$KEY"; then
+            echo "a restore over an install with accounts was accepted"
+            exit 1
+          fi
+          INSTALLER_URL=http://127.0.0.1:8420 pnpm --filter @enerthya/web exec playwright test --config=playwright.installer.config.ts e2e/panel-restore.spec.ts
       - name: Installer log
         if: failure()
         run: sudo tail -n 200 /data/enerthya/install-*.log || true
