@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.3.0](https://github.com/Versune/enerthya-host/compare/v1.2.0...v1.3.0) (2026-12-14)
+
+
+### Features
+
+* let an assistant deploy and roll back, with a key that allows it ([#277](https://github.com/Versune/enerthya-host/issues/277)) ([2e3fe5e](https://github.com/Versune/enerthya-host/commit/2e3fe5e3821e81621ac3dc35c037686349fa145b))
+
 ## [1.2.0](https://github.com/Versune/enerthya-host/compare/v1.1.0...v1.2.0) (2026-12-13)
 
 
