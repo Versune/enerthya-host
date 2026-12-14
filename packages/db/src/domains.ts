@@ -273,3 +273,18 @@ export async function selectDomainRoutes(
     .filter((domain) => (domain.server?.id ?? null) === serverId)
     .map(({ hostname, port }) => ({ hostname, port }));
 }
+
+/** Every hostname of an organization, with the application that answers for it. */
+export async function selectHostnames(
+  db: Database,
+  organizationId: string,
+): Promise<{ applicationId: string; hostname: string }[]> {
+  return db
+    .select({ applicationId: domains.applicationId, hostname: domains.hostname })
+    .from(domains)
+    .innerJoin(applications, eq(domains.applicationId, applications.id))
+    .innerJoin(environments, eq(applications.environmentId, environments.id))
+    .innerJoin(projects, eq(environments.projectId, projects.id))
+    .where(eq(projects.organizationId, organizationId))
+    .orderBy(desc(domains.isPrimary), asc(domains.hostname));
+}

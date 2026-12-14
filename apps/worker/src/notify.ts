@@ -36,9 +36,28 @@ const REPEATS = "Repeated once a day until it works again.";
 /** Discord refuses a message over 2000 characters. */
 const DISCORD_MAX = 1_900;
 
-/** The message every channel carries; Discord shows it verbatim. */
+/** The page of the panel that shows it, or null when the worker was not told where the panel is. */
+function panelLink(notice: Notice): string | null {
+  const panel = process.env.BETTER_AUTH_URL;
+  return panel ? `${panel.replace(/\/$/, "")}${notice.path}` : null;
+}
+
+/** The message an email and Discord carry. */
 export function formatNotice(notice: Notice): string {
-  return [`${notice.title}: ${notice.subject}`, notice.error, notice.footnote].join("\n");
+  const link = panelLink(notice);
+  return [
+    `${notice.title}: ${notice.subject}`,
+    notice.error,
+    notice.footnote,
+    ...(link ? [`Open in the panel: ${link}`] : []),
+  ].join("\n");
+}
+
+/** The error gives way when it is too long: the link under it is how to read the rest. */
+function formatForDiscord(notice: Notice): string {
+  const room = DISCORD_MAX - formatNotice({ ...notice, error: "" }).length;
+  const error = notice.error.length > room ? `${notice.error.slice(0, room - 1)}…` : notice.error;
+  return formatNotice({ ...notice, error });
 }
 
 type EmailConfig = { to?: string };
@@ -111,7 +130,7 @@ async function deliver(targets: DeliveryTarget[], notice: Notice): Promise<void>
       const body =
         target.type === "discord"
           ? {
-              content: formatNotice(notice).slice(0, DISCORD_MAX),
+              content: formatForDiscord(notice),
               // A name or an error is not allowed to ping a whole server.
               allowed_mentions: { parse: [] },
             }

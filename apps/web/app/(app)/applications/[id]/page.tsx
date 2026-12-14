@@ -153,7 +153,11 @@ export default async function ApplicationPage({ params }: { params: Promise<{ id
                     <DomainStatus domain={domain} />
                   </div>
                   {canWrite ? (
-                    <DomainActions applicationId={application.id} domainId={domain.id} />
+                    <DomainActions
+                      applicationId={application.id}
+                      domainId={domain.id}
+                      hostname={domain.hostname}
+                    />
                   ) : null}
                 </li>
               ))}

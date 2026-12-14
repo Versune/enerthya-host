@@ -52,10 +52,14 @@ describe("notices", () => {
     backup.mockReset().mockResolvedValue({ databaseId: "db-1", databaseName: "orders" });
     send.mockReset().mockResolvedValue({ ok: true, status: 204 });
     vi.stubGlobal("fetch", send);
-    return () => vi.unstubAllGlobals();
+    return () => {
+      vi.unstubAllGlobals();
+      vi.unstubAllEnvs();
+    };
   });
 
   it("says what failed, why and where to look", () => {
+    vi.stubEnv("BETTER_AUTH_URL", "");
     expect(
       formatNotice({
         event: "deployment.failed",
@@ -67,6 +71,18 @@ describe("notices", () => {
         data: {},
       }),
     ).toBe("Deployment failed: Storefront\nThe build failed: no Dockerfile.\ndeployment 12345678");
+  });
+
+  it("links to the page of the panel, even under an error that is cut", async () => {
+    vi.stubEnv("BETTER_AUTH_URL", "https://panel.example.com/");
+    targets.mockResolvedValue([channel("discord", "discord.example")]);
+    await notifyDomainFailure(domain, "x".repeat(5_000));
+    const content = sent()[0]?.body.content as string;
+    expect(content.length).toBeLessThan(2_000);
+    expect(content).toMatch(/x…\n/);
+    expect(content).toMatch(
+      /\nOpen in the panel: https:\/\/panel\.example\.com\/applications\/app-1$/,
+    );
   });
 
   it("keeps the payload a webhook already receives for a deployment", async () => {

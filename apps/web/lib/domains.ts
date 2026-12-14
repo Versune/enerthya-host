@@ -1,5 +1,12 @@
 import { randomUUID } from "node:crypto";
-import { type DomainSummary, deleteDomain, getDb, insertDomain, selectDomains } from "@enerthya/db";
+import {
+  type DomainSummary,
+  deleteDomain,
+  getDb,
+  insertDomain,
+  selectDomains,
+  selectHostnames,
+} from "@enerthya/db";
 
 export type DomainRow = DomainSummary;
 
@@ -26,4 +33,8 @@ export function removeDomain(
   id: string,
 ): Promise<boolean> {
   return deleteDomain(getDb(), organizationId, applicationId, id);
+}
+
+export async function listHostnames(organizationId: string) {
+  return selectHostnames(getDb(), organizationId);
 }

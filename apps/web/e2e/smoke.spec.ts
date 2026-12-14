@@ -582,7 +582,41 @@ test.describe
       if (desktop) await page.setViewportSize(desktop);
       await page.goto("/applications");
 
-      // It keeps data, so removing it asks first and keeps the data by default.
+      // A project with something in it is not removed by one press: it says what
+      // goes away and wants its name written.
+      await page.goto("/projects");
+      const holder = page.locator(".project", { hasText: "App Project" });
+      await holder.getByRole("button", { name: "Remove" }).click();
+      await expect(holder.getByRole("button", { name: "Cancel" })).toBeFocused();
+      await expect(holder).toContainText("E2E App stops now.");
+      await expect(holder.getByRole("button", { name: "Remove project" })).toBeDisabled();
+      await holder.getByLabel("Type App Project to confirm").fill("App Project");
+      await expect(holder.getByRole("button", { name: "Remove project" })).toBeEnabled();
+      await holder.getByRole("button", { name: "Cancel" }).click();
+
+      // Nor is an application, whether it keeps data or not.
+      const routed = suiteDatabase();
+      try {
+        await routed.$client`update application set data_paths = null where name = 'E2E App'`;
+        await routed.$client`insert into domain (id, application_id, hostname) select 'e2e-domain', id, 'shop.example.com' from application where name = 'E2E App'`;
+        await page.goto("/applications");
+        await row.getByRole("button", { name: "Remove" }).click();
+        await expect(row).toContainText("It stops now, and shop.example.com stops answering.");
+        await expect(row.getByRole("checkbox")).toHaveCount(0);
+        await row.getByRole("button", { name: "Cancel" }).click();
+
+        await row.getByRole("link", { name: "E2E App" }).click();
+        const domainRow = page.locator("li", { hasText: "shop.example.com" });
+        await domainRow.getByRole("button", { name: "Remove" }).click();
+        await domainRow.getByRole("button", { name: "Remove domain" }).click();
+        await expect(domainRow).toHaveCount(0);
+        await routed.$client`update application set data_paths = '["/app/data"]'::jsonb where name = 'E2E App'`;
+      } finally {
+        await routed.$client.end();
+      }
+      await page.goto("/applications");
+
+      // It keeps data, so removing it also asks about that, and keeps it by default.
       await row.getByRole("button", { name: "Remove" }).click();
       await expect(row.getByRole("checkbox", { name: /Also delete its data/ })).not.toBeChecked();
       await row.getByRole("button", { name: "Cancel" }).click();
