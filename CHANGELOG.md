@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.5.0](https://github.com/Versune/enerthya-host/compare/v1.4.0...v1.5.0) (2026-12-14)
+
+
+### Features
+
+* application alerts, swaps that let requests finish, and installs from the CDN ([#283](https://github.com/Versune/enerthya-host/issues/283)) ([c0fada5](https://github.com/Versune/enerthya-host/commit/c0fada5eaed06b4851b8d1b3d2e624a4097907f1))
+* serve domains from another server ([#281](https://github.com/Versune/enerthya-host/issues/281)) ([8aee225](https://github.com/Versune/enerthya-host/commit/8aee225c67a0e4cc6f61ff672d9171e610fb5807))
+
 ## [1.4.0](https://github.com/Versune/enerthya-host/compare/v1.3.0...v1.4.0) (2026-12-14)
 
 
