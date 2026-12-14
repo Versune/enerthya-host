@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.5.1](https://github.com/Versune/enerthya-host/compare/v1.5.0...v1.5.1) (2026-12-14)
+
+
+### Bug Fixes
+
+* ask before an application, a domain or a project is removed ([#284](https://github.com/Versune/enerthya-host/issues/284)) ([0f975c6](https://github.com/Versune/enerthya-host/commit/0f975c69e9effd05939ec75d7ac16080d443ea74))
+
 ## [1.5.0](https://github.com/Versune/enerthya-host/compare/v1.4.0...v1.5.0) (2026-12-14)
 
 
