@@ -7,6 +7,7 @@ import {
   createDb,
   databases,
   environments,
+  hostMetrics,
   members,
   organizations,
   projects,
@@ -739,7 +740,49 @@ test.describe
       ).toBeVisible();
       await expect(page.getByText("Private backup diagnostic")).toHaveCount(0);
     });
+
+    test("a spike from days ago is still on the overview", async ({ page }) => {
+      const db = suiteDatabase();
+      const minute = Math.floor(Date.now() / 60_000) * 60_000;
+      const threeDaysAgo = new Date(minute - 3 * 86_400_000);
+      const samples = [
+        { at: new Date(minute), cpuPercent: 4 },
+        { at: new Date(threeDaysAgo.getTime() + 60_000), cpuPercent: 2 },
+        { at: threeDaysAgo, cpuPercent: 91 },
+      ].map((sample) => ({ ...sample, memoryUsed: 2 * 1024 ** 3, memoryLimit: 8 * 1024 ** 3 }));
+      try {
+        await db.insert(hostMetrics).values(samples).onConflictDoNothing();
+        await signIn(page);
+        const ranges = page.getByRole("group", { name: "Time range" });
+        // No worker runs in this suite; the history must not depend on one.
+        await expect(page.getByText("The worker did not answer.")).toBeVisible({ timeout: 20_000 });
+        await expect(
+          page.getByRole("img", { name: /^CPU, last 1 hour: highest 4% / }),
+        ).toBeVisible();
+        await ranges.getByRole("button", { name: "7 days" }).click();
+        await expect(ranges.getByRole("button", { name: "7 days" })).toHaveAttribute(
+          "aria-pressed",
+          "true",
+        );
+        await expect(
+          page.getByRole("img", { name: /^CPU, last 7 days: highest 91% / }),
+        ).toBeVisible();
+        await expect(
+          page.getByRole("img", { name: /^Memory, last 7 days: highest 2.0 GB / }),
+        ).toBeVisible();
+        expect((await page.request.get("/api/host/metrics?range=1y")).status()).toBe(400);
+        expect((await page.request.get("/api/applications/any/metrics")).status()).toBe(404);
+      } finally {
+        await db.delete(hostMetrics);
+        await db.$client.end();
+      }
+    });
   });
+
+test("the metric history refuses anonymous readers", async ({ request }) => {
+  expect((await request.get("/api/host/metrics")).status()).toBe(401);
+  expect((await request.get("/api/applications/any/metrics")).status()).toBe(401);
+});
 
 test("the servers API refuses anonymous writes", async ({ request }) => {
   const response = await request.post("/api/servers", { data: { name: "Nope" } });

@@ -142,7 +142,8 @@ sudo ENCRYPTION_KEY='the key' bash install.sh --with-runtime --restore enerthya-
 ```
 
 It refuses an install that already has accounts, and a key that does not match the copy. Afterwards
-everyone signs in again (sessions are not copied), and each application needs a new deployment.
+everyone signs in again (sessions are not copied), the CPU and memory history starts over, and each
+application needs a new deployment.
 
 Not in the copy: the volumes of applications, and the data of managed databases. Those databases come
 back as entries without a server behind them; create a new one and restore its own backup into it.

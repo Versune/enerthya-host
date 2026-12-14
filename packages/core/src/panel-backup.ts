@@ -9,8 +9,15 @@ export const PANEL_BACKUPS_KEPT = 14;
 /**
  * Tables whose rows stay out of the copy: a session row signs its owner in, and
  * a verification row resets an account. After a restore everyone signs in again.
+ * Measurements stay out too: they are most of the rows, and they describe a
+ * machine the copy may not return to.
  */
-export const PANEL_BACKUP_EXCLUDED = ["session", "verification"] as const;
+export const PANEL_BACKUP_EXCLUDED = [
+  "session",
+  "verification",
+  "application_metric",
+  "host_metric",
+] as const;
 
 /**
  * Eight characters that tell which ENCRYPTION_KEY a copy needs. The key itself

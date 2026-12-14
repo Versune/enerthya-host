@@ -10,6 +10,7 @@ export * from "./example-deployment";
 export * from "./listen";
 export * from "./locks";
 export * from "./members";
+export * from "./metrics";
 export * from "./notifications";
 export * from "./panel-backups";
 export * from "./projects";

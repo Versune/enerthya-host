@@ -7,6 +7,8 @@ import {
   integer,
   jsonb,
   pgTable,
+  primaryKey,
+  real,
   text,
   timestamp,
   uniqueIndex,
@@ -450,6 +452,37 @@ export const sentNotices = pgTable("sent_notice", {
   /** What failed: `backup:<database>`, `backup:panel` or `domain:<domain>`. */
   id: text("id").primaryKey(),
   sentAt: timestamp("sent_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+/**
+ * One sample a minute of the container that serves an application. The minute is
+ * part of the key, so two workers writing at once leave one row. A minute with
+ * no row means nobody could measure it, which the chart shows as a gap.
+ */
+export const applicationMetrics = pgTable(
+  "application_metric",
+  {
+    applicationId: text("application_id")
+      .notNull()
+      .references(() => applications.id, { onDelete: "cascade" }),
+    at: timestamp("at", { withTimezone: true }).notNull(),
+    cpuPercent: real("cpu_percent").notNull(),
+    memoryUsed: bigint("memory_used", { mode: "number" }).notNull(),
+    memoryLimit: bigint("memory_limit", { mode: "number" }).notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.applicationId, table.at] }),
+    // What the cleanup looks for, across every application.
+    index("application_metric_at_idx").on(table.at),
+  ],
+);
+
+/** The same for the machine the worker runs on. */
+export const hostMetrics = pgTable("host_metric", {
+  at: timestamp("at", { withTimezone: true }).primaryKey(),
+  cpuPercent: real("cpu_percent").notNull(),
+  memoryUsed: bigint("memory_used", { mode: "number" }).notNull(),
+  memoryLimit: bigint("memory_limit", { mode: "number" }).notNull(),
 });
 
 export const serversRelations = relations(servers, ({ one, many }) => ({

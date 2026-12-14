@@ -1,8 +1,7 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import { useEffect, useState } from "react";
-import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, YAxis } from "recharts";
+import { MetricHistory } from "@/components/metrics/MetricHistory";
 
 type Sample = {
   cpuPercent: number;
@@ -16,10 +15,6 @@ type Sample = {
   cores: number;
   platform: string;
 };
-
-type Point = { at: string; cpu: number };
-
-const HISTORY = 30;
 
 function gigabytes(bytes: number): string {
   return `${(bytes / 1024 ** 3).toFixed(1)} GB`;
@@ -78,27 +73,16 @@ export function HostStats() {
     refetchInterval: 10_000,
   });
 
-  const [history, setHistory] = useState<Point[]>([]);
-
-  useEffect(() => {
-    if (!data) return;
-    const point = {
-      at: new Date().toLocaleTimeString([], {
-        hour: "2-digit",
-        minute: "2-digit",
-        second: "2-digit",
-      }),
-      cpu: data.cpuPercent,
-    };
-    setHistory((current) => [...current, point].slice(-HISTORY));
-  }, [data]);
-
+  // What happened before the worker stopped is what somebody looks for now.
   if (error)
     return (
-      <p className="deployment__meta">
-        {error.message}
-        {/worker/i.test(error.message) ? " Start the worker service to read this machine." : null}
-      </p>
+      <div className="stats">
+        <p className="deployment__meta">
+          {error.message}
+          {/worker/i.test(error.message) ? " Start the worker service to read this machine." : null}
+        </p>
+        <MetricHistory source="/api/host/metrics" />
+      </div>
     );
   if (!data) return <p className="deployment__meta">Reading this machine…</p>;
   const memoryPercent = data.memoryTotal > 0 ? (data.memoryUsed / data.memoryTotal) * 100 : 0;
@@ -127,50 +111,7 @@ export function HostStats() {
         <StatCard label="Uptime" value={days(data.uptimeSeconds)} detail={data.platform} />
       </div>
 
-      {history.length > 1 ? (
-        <div className="stats__chart" role="img" aria-label="CPU history from this viewing session">
-          <span className="stats__chart-label" aria-hidden="true">
-            CPU history
-          </span>
-          <ResponsiveContainer width="100%" height={104} minWidth={0}>
-            <LineChart data={history} margin={{ top: 8, right: 8, bottom: 8, left: 0 }}>
-              <CartesianGrid vertical={false} stroke="var(--rule)" />
-              <YAxis
-                axisLine={false}
-                tickLine={false}
-                domain={[0, 100]}
-                ticks={[0, 50, 100]}
-                width={40}
-                tick={{ fill: "var(--ink-60)", fontFamily: "var(--font-mono)", fontSize: 11 }}
-                tickFormatter={(value) => `${value}%`}
-              />
-              <Tooltip
-                contentStyle={{
-                  background: "var(--paper)",
-                  border: "1px solid var(--rule)",
-                  borderRadius: 10,
-                  boxShadow: "var(--shadow-2)",
-                  color: "var(--ink)",
-                  fontFamily: "var(--font-mono)",
-                  fontSize: 12,
-                }}
-                labelStyle={{ color: "var(--ink-60)" }}
-                itemStyle={{ color: "var(--ink)" }}
-                formatter={(value) => [`${value}%`, "CPU"]}
-                labelFormatter={(label) => String(label ?? "")}
-              />
-              <Line
-                type="monotone"
-                dataKey="cpu"
-                stroke="var(--accent)"
-                strokeWidth={2}
-                dot={false}
-                isAnimationActive={false}
-              />
-            </LineChart>
-          </ResponsiveContainer>
-        </div>
-      ) : null}
+      <MetricHistory source="/api/host/metrics" />
     </div>
   );
 }
