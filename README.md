@@ -24,7 +24,7 @@ profile starts the worker and Caddy and gives the worker access to the host's Do
 Review the [runtime requirements](docs/install.md#running-deploys) before enabling it.
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/Versune/enerthya-host/main/install.sh -o install.sh
+curl -fsSL https://cdn.enerthya.website/install.sh -o install.sh
 sudo bash install.sh --with-runtime
 ```
 
