@@ -8,8 +8,9 @@ import {
   organizations,
   organizationTeardowns,
   projects,
+  servers,
 } from "./schema";
-import { type RemoteServer, selectApplicationServers } from "./servers";
+import { type RemoteServer, selectApplicationServers, selectProxyServers } from "./servers";
 
 export type OrganizationTeardownManifest = {
   applicationIds: string[];
@@ -19,6 +20,8 @@ export type OrganizationTeardownManifest = {
    * manifest an earlier release wrote.
    */
   remoteApplications?: { applicationId: string; server: RemoteServer }[];
+  /** Servers of the organization with a proxy on them. Missing in an older manifest. */
+  remoteProxies?: RemoteServer[];
   databases: { id: string; volumeName: string }[];
   backups: {
     id: string;
@@ -78,9 +81,20 @@ export async function snapshotOrganizationTeardown(
     }
   }
 
+  const owned = new Set(
+    (
+      await db
+        .select({ id: servers.id })
+        .from(servers)
+        .where(eq(servers.organizationId, organizationId))
+    ).map((row) => row.id),
+  );
+  const remoteProxies = (await selectProxyServers(db)).filter((server) => owned.has(server.id));
+
   const manifest: OrganizationTeardownManifest = {
     applicationIds: applicationRows.map((row) => row.id),
     remoteApplications,
+    remoteProxies,
     databases: databaseRows,
     backups: backupRows,
   };

@@ -30,7 +30,7 @@ export function serverTransport(server: RemoteServer): ServerTarget {
 }
 
 /** The runtime of one host; null stands for this machine. */
-async function connectHost(server: RemoteServer | null): Promise<RuntimeConnection> {
+export async function connectHost(server: RemoteServer | null): Promise<RuntimeConnection> {
   const runtime = await connectServerRuntime(server ? serverTransport(server) : null);
   if (!runtime) throw new Error(missingRuntimeMessage());
   return runtime;

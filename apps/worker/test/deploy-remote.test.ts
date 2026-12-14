@@ -28,6 +28,7 @@ const state = vi.hoisted(() => ({
   transitions: [] as Array<{ to: string; error?: string }>,
   /** Set by a test to make the health check fail as a closed channel does. */
   healthyError: undefined as string | undefined,
+  proxyRefusal: undefined as string | undefined,
 }));
 
 function client(name: string, options: { failRemove?: boolean } = {}): FakeClient {
@@ -153,6 +154,13 @@ vi.mock("@enerthya/db", () => ({
   selectDeploymentStatus: async () => "running",
 }));
 
+vi.mock("../src/remote-proxies", () => ({
+  publishServerRoutes: async (id: string) => {
+    state.calls.push(`publish-server:${id}`);
+    if (state.proxyRefusal) throw new Error(state.proxyRefusal);
+  },
+  requestRemoteProxyUpdate: () => state.calls.push("update-proxies"),
+}));
 vi.mock("../src/port-sync", () => ({ syncPublishedPorts: async () => undefined }));
 vi.mock("../src/handover", () => ({
   pausePreviousVersion: async () => undefined,
@@ -182,6 +190,7 @@ const remoteServer = (id: string, host: string) => ({
   lastProbeAt: new Date(),
   dockerVersion: "29.0.1",
   hostKeyFingerprint: "SHA256:pinned",
+  servesDomains: false,
   privateKeyEncrypted: "ciphertext",
 });
 
@@ -230,6 +239,7 @@ describe("runDeployment — a remote host", () => {
     state.logs.length = 0;
     state.transitions.length = 0;
     state.healthyError = undefined;
+    state.proxyRefusal = undefined;
     process.env.CADDY_ADMIN_URL = "http://127.0.0.1:2019";
   });
 
@@ -260,13 +270,36 @@ describe("runDeployment — a remote host", () => {
     expect(stopped).toBeGreaterThan(-1);
     expect(state.calls.indexOf("transition:running")).toBeLessThan(stopped);
 
-    // The remote host serves no domain in this release, but the local table is
-    // republished so a route left from a local deployment is withdrawn.
+    // This server was not asked to serve domains, and the log says what to do.
+    // The local table is republished so a route left here is withdrawn.
     expect(state.calls).toContain("publish-routes");
-    expect(
-      state.logs.some((line) => line.includes("Domains are not served from edge-srv_remote")),
-    ).toBe(true);
+    expect(state.calls).not.toContain("publish-server:srv_remote");
+    expect(state.logs.some((line) => line.includes("edge-srv_remote does not serve domains"))).toBe(
+      true,
+    );
     expect(lastFailure()).toBeUndefined();
+  });
+
+  it("moves the traffic on that server before the previous container stops", async () => {
+    state.servers.srv_remote = { ...remoteServer("srv_remote", "10.0.0.5"), servesDomains: true };
+    await runDeployment("dep_1");
+
+    const published = state.calls.indexOf("publish-server:srv_remote");
+    expect(published).toBeGreaterThan(state.calls.indexOf("transition:running"));
+    expect(published).toBeLessThan(state.calls.indexOf("stop:old-container"));
+    expect(lastFailure()).toBeUndefined();
+  });
+
+  it("keeps the previous container when that server's proxy refuses the route", async () => {
+    state.servers.srv_remote = { ...remoteServer("srv_remote", "10.0.0.5"), servesDomains: true };
+    state.proxyRefusal = "Port 443 is already in use on this server.";
+    await runDeployment("dep_1");
+
+    expect(lastFailure()).toContain("The proxy of edge-srv_remote did not accept the new route");
+    expect(lastFailure()).toContain("Port 443 is already in use");
+    expect(state.calls).not.toContain("stop:old-container");
+    expect(state.calls.at(-1)).not.toBe("publish-server:srv_remote");
+    expect(state.calls).toContain("update-proxies");
   });
 
   it("refuses a rollback whose image was built on another host", async () => {

@@ -7,6 +7,7 @@ import {
   withAdvisoryLock,
 } from "@enerthya/db";
 import { logger } from "./log";
+import { requestRemoteProxyUpdate } from "./remote-proxies";
 
 /**
  * The panel cannot reach Caddy (its admin endpoint lives on the proxy's
@@ -17,6 +18,8 @@ import { logger } from "./log";
  * Returns false when another publish held the lock and this one did not run.
  */
 export async function publishAllRoutes(): Promise<boolean> {
+  // Not waited for: a server that does not answer must not hold up this one.
+  requestRemoteProxyUpdate();
   const adminUrl = process.env.CADDY_ADMIN_URL;
   if (!adminUrl) return true;
   const result = await withAdvisoryLock(

@@ -1,7 +1,8 @@
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { describe, expect, it } from "vitest";
-import { caddyConfig, proxyLostRoutes } from "../src/proxy";
+import { caddyConfig, proxyLostRoutes, publishRoutes } from "../src/proxy";
+import { explainProxyError } from "../src/proxy-container";
 
 describe("caddyConfig", () => {
   it("proxies each host to the port it was published on", () => {
@@ -139,5 +140,46 @@ describe("proxyLostRoutes", () => {
     const proxy = await admin(200, "null");
     await proxy.close();
     expect(await proxyLostRoutes(proxy.url)).toBe(false);
+  });
+});
+
+describe("the proxy of another server", () => {
+  it("holds both ports before it has a domain", () => {
+    const listens = (holdPorts: boolean) =>
+      Object.values(caddyConfig([], undefined, { holdPorts }).apps.http.servers).flatMap(
+        (server) => server.listen,
+      );
+    expect(listens(true).sort()).toEqual([":443", ":80"]);
+    expect(listens(false)).toEqual([":443"]);
+  });
+
+  it("is called by the address it knows, not by that of the tunnel", async () => {
+    process.env.ENCRYPTION_KEY ??= "MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=";
+    const asked: (string | undefined)[][] = [];
+    const server = createServer((request, response) => {
+      asked.push([request.headers.origin, request.headers.host]);
+      request.resume().on("end", () => response.end());
+    });
+    await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+    const url = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+    try {
+      await publishRoutes(url, [], { origin: "http://127.0.0.1:2019" });
+      await publishRoutes(url, []);
+    } finally {
+      server.close();
+    }
+    expect(asked).toEqual([
+      ["http://127.0.0.1:2019", "127.0.0.1:2019"],
+      [url, url.slice("http://".length)],
+    ]);
+  });
+
+  it("says which port is taken", () => {
+    expect(
+      explainProxyError(
+        'The proxy refused the configuration (400): {"error":"loading new config: http app module: start: listening on :443: listen tcp :443: bind: address already in use"}',
+      ),
+    ).toMatch(/^Port 443 is already in use on this server\./);
+    expect(explainProxyError("something else")).toBe("something else");
   });
 });

@@ -100,6 +100,10 @@ vi.mock("@enerthya/db", () => ({
   selectDeploymentStatus: async () => "running",
 }));
 
+vi.mock("../src/remote-proxies", () => ({
+  publishServerRoutes: async () => undefined,
+  requestRemoteProxyUpdate: () => undefined,
+}));
 vi.mock("../src/port-sync", () => ({ syncPublishedPorts: async () => undefined }));
 vi.mock("../src/handover", () => ({
   pausePreviousVersion: async () => undefined,

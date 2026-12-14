@@ -30,6 +30,8 @@ export type ApplicationSummary = {
   serverId: string | null;
   serverName: string | null;
   serverIsLocal: boolean | null;
+  serverHost: string | null;
+  serverServesDomains: boolean | null;
 };
 
 export async function selectApplications(
@@ -61,6 +63,8 @@ export async function selectApplications(
       serverId: applications.serverId,
       serverName: servers.name,
       serverIsLocal: servers.isLocal,
+      serverHost: servers.host,
+      serverServesDomains: servers.servesDomains,
     })
     .from(applications)
     .innerJoin(environments, eq(applications.environmentId, environments.id))
@@ -100,6 +104,8 @@ export async function selectApplication(
       serverId: applications.serverId,
       serverName: servers.name,
       serverIsLocal: servers.isLocal,
+      serverHost: servers.host,
+      serverServesDomains: servers.servesDomains,
     })
     .from(applications)
     .innerJoin(environments, eq(applications.environmentId, environments.id))

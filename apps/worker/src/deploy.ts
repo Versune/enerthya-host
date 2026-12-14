@@ -81,6 +81,7 @@ import { notifyFailure } from "./notify";
 import { syncPublishedPorts } from "./port-sync";
 import { withPort } from "./project-reader";
 import { buildRailpackImage, readRailpackPlan } from "./railpack";
+import { publishServerRoutes, requestRemoteProxyUpdate } from "./remote-proxies";
 import { serverTransport } from "./server-runtime";
 
 /**
@@ -584,20 +585,29 @@ async function executeDeployment(
       throw new Error("The deployment left the health check before it could be promoted.");
 
     if (remote) {
-      // No proxy work in this release: the container runs on that host and is
-      // reachable only on its loopback. Saying so here is better than a route
-      // that points at a port on this machine.
-      await log(
-        `Domains are not served from ${server?.name ?? remote.host} in this release; this application has no public URL yet.`,
-      );
-      // A route left from a local deployment would still point at a port here.
-      if (await applicationHasDomains(db, target.applicationId)) await publishDomainRoutes();
+      if (target.kind !== "service" && (await applicationHasDomains(db, target.applicationId))) {
+        if (server?.servesDomains) {
+          await publishServerRoutes(remote.id).catch((error: unknown) => {
+            const reason = error instanceof Error ? error.message : String(error);
+            throw new Error(`The proxy of ${server.name} did not accept the new route: ${reason}`);
+          });
+          await log(`Traffic moved to the new container on ${server.name}.`);
+        } else {
+          await log(
+            `${server?.name ?? remote.host} does not serve domains, so this application's are not reachable. Turn that on for it on the Servers page.`,
+          );
+        }
+        // A route left from a local deployment would still point at a port here.
+        await publishDomainRoutes();
+      }
     } else if (
       (target.kind === "web" || target.kind === "compose") &&
       (await applicationHasDomains(db, target.applicationId))
     ) {
       await publishDomainRoutes({ strict: true });
       await log("Traffic moved to the new container.");
+      // The version before this one may have run on another server.
+      requestRemoteProxyUpdate();
     }
 
     // Traffic has moved; the swap is done and is recorded before anything
@@ -712,7 +722,10 @@ async function executeDeployment(
     // route's answer: the previous deployment is still `running`, so
     // republishing hands the domain back to the container that never stopped.
     if (resumed) await followRestartedVersion(deploymentId);
-    if (promoted || resumed) await publishDomainRoutes();
+    if (promoted || resumed) {
+      await publishDomainRoutes();
+      requestRemoteProxyUpdate();
+    }
   } finally {
     if (contextDir) await rm(contextDir, { recursive: true, force: true }).catch(() => undefined);
     // After everything else, and after a failure too: that one built an image
@@ -777,6 +790,7 @@ export async function recoverPreviousVersion(deploymentId: string): Promise<void
   if (result.locked && result.value) {
     await followRestartedVersion(deploymentId);
     await publishDomainRoutes();
+    requestRemoteProxyUpdate();
   }
 }
 

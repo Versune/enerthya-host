@@ -186,23 +186,29 @@ const ROUTABLE_KINDS: (typeof applications.$inferSelect)["kind"][] = ["web", "co
 
 export type DomainRoute = { hostname: string; port: number };
 
+/** The server behind a domain, when it is not this machine. */
+export type DomainHost = { id: string; name: string; host: string; servesDomains: boolean };
+export type ServedDomain = DomainRoute & { server: DomainHost | null };
+
 /**
  * Every domain whose application has a running deployment with a published
- * port. One route per application: the newest running deployment wins, which is
- * what the swap left serving.
+ * port, and the server that holds it. One route per application: the newest
+ * running deployment wins, which is what the swap left serving.
  *
- * The proxy runs on this machine, so an application whose newest deployment is
- * on a remote host gets no route: its port belongs to that host, and the same
- * number here may be another application. It does not fall back to an older
- * local deployment either, which is no longer the one serving.
+ * An older deployment on another server is never a fallback. Its port belongs
+ * to that host, and the same number elsewhere may be another application.
  */
-export async function selectDomainRoutes(db: Database): Promise<DomainRoute[]> {
+export async function selectServedDomains(db: Database): Promise<ServedDomain[]> {
   const rows = await db
     .select({
       hostname: domains.hostname,
       applicationId: domains.applicationId,
       port: deployments.hostPort,
       isLocal: servers.isLocal,
+      serverId: servers.id,
+      serverName: servers.name,
+      serverHost: servers.host,
+      servesDomains: servers.servesDomains,
     })
     .from(domains)
     .innerJoin(applications, eq(domains.applicationId, applications.id))
@@ -216,33 +222,54 @@ export async function selectDomainRoutes(db: Database): Promise<DomainRoute[]> {
     .where(and(eq(deployments.status, "running"), inArray(applications.kind, ROUTABLE_KINDS)))
     .orderBy(desc(deployments.finishedAt));
 
-  const newestPort = new Map<string, number>();
-  const remote = new Set<string>();
+  const usable = (port: number | null): port is number =>
+    port !== null && Number.isInteger(port) && port >= 1 && port <= 65535;
+
+  // Null: the newest deployment is remote and has no port, so nothing serves it.
+  const serving = new Map<string, Omit<ServedDomain, "hostname"> | null>();
   for (const row of rows) {
-    if (remote.has(row.applicationId)) continue;
-    if (row.isLocal === false && !newestPort.has(row.applicationId)) {
-      remote.add(row.applicationId);
-      continue;
-    }
-    const port = row.port;
-    if (
-      port !== null &&
-      Number.isInteger(port) &&
-      port >= 1 &&
-      port <= 65535 &&
-      !newestPort.has(row.applicationId)
-    ) {
-      newestPort.set(row.applicationId, port);
+    if (serving.has(row.applicationId)) continue;
+    if (row.isLocal === false) {
+      serving.set(
+        row.applicationId,
+        usable(row.port) && row.serverId
+          ? {
+              port: row.port,
+              server: {
+                id: row.serverId,
+                name: row.serverName ?? "",
+                host: row.serverHost ?? "",
+                servesDomains: row.servesDomains === true,
+              },
+            }
+          : null,
+      );
+    } else if (usable(row.port)) {
+      serving.set(row.applicationId, { port: row.port, server: null });
     }
   }
 
-  const routes: DomainRoute[] = [];
+  const served: ServedDomain[] = [];
   const seen = new Set<string>();
-  for (const row of rows) {
-    const port = newestPort.get(row.applicationId);
-    if (port === undefined || seen.has(row.hostname)) continue;
-    seen.add(row.hostname);
-    routes.push({ hostname: row.hostname, port });
+  for (const { hostname, applicationId } of rows) {
+    const by = serving.get(applicationId);
+    if (!by || seen.has(hostname)) continue;
+    seen.add(hostname);
+    served.push({ hostname, ...by });
   }
-  return routes;
+  return served;
+}
+
+/**
+ * The routes of one proxy; null is this machine's. A host is told about its own
+ * domains only: the list of the others is nobody's business there.
+ */
+export async function selectDomainRoutes(
+  db: Database,
+  serverId: string | null = null,
+): Promise<DomainRoute[]> {
+  const served = await selectServedDomains(db);
+  return served
+    .filter((domain) => (domain.server?.id ?? null) === serverId)
+    .map(({ hostname, port }) => ({ hostname, port }));
 }

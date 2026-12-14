@@ -1,7 +1,12 @@
 import { drizzle } from "drizzle-orm/pg-proxy";
 import { describe, expect, it } from "vitest";
 import type { Database } from "../src/client";
-import { insertDomain, selectDomainRoutes, selectDomainsToCheck } from "../src/domains";
+import {
+  insertDomain,
+  selectDomainRoutes,
+  selectDomainsToCheck,
+  selectServedDomains,
+} from "../src/domains";
 import * as schema from "../src/schema";
 
 type Query = { sql: string; params: unknown[] };
@@ -60,6 +65,39 @@ describe("selectDomainRoutes", () => {
     ]);
 
     expect(await selectDomainRoutes(db)).toEqual([{ hostname: "back.example.com", port: 32002 }]);
+  });
+});
+
+describe("the routes of a remote server", () => {
+  const onEdge = [false, "srv-1", "edge", "198.51.100.7", true] as const;
+  const onOther = [false, "srv-2", "other", "198.51.100.8", false] as const;
+  const here = [true, "srv-local", "This machine", "127.0.0.1", false] as const;
+  const rows = [
+    ["edge.example.com", "app-1", 32001, ...onEdge],
+    ["other.example.com", "app-2", 32001, ...onOther],
+    ["here.example.com", "app-3", 32001, ...here],
+    // app-1 ran here before, and app-3 ran on the edge.
+    ["edge.example.com", "app-1", 31000, ...here],
+    ["here.example.com", "app-3", 31000, ...onEdge],
+  ];
+
+  it("gives each server its own domains, and never an older deployment's", async () => {
+    const { db } = recordingDb(() => rows);
+    expect(await selectDomainRoutes(db, "srv-1")).toEqual([
+      { hostname: "edge.example.com", port: 32001 },
+    ]);
+    expect(await selectDomainRoutes(db, "srv-2")).toEqual([
+      { hostname: "other.example.com", port: 32001 },
+    ]);
+    expect(await selectDomainRoutes(db)).toEqual([{ hostname: "here.example.com", port: 32001 }]);
+  });
+
+  it("does not fall back to this machine when the remote deployment has no port", async () => {
+    const { db } = recordingDb(() => [
+      ["edge.example.com", "app-1", null, ...onEdge],
+      ["edge.example.com", "app-1", 31000, ...here],
+    ]);
+    expect(await selectServedDomains(db)).toEqual([]);
   });
 });
 

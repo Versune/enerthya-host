@@ -81,7 +81,7 @@ attempt, and the backup record to describe the dump and its verification.
 The repository includes the guided deploy, deployment history and logs, and per-database backup
 history. CI stages a release, installs it with Compose, deploys through the real worker, upgrades it
 and proves that a failed upgrade rolls back. The [roadmap](ROADMAP.md) tracks what is left:
-domains, metrics and databases on remote hosts.
+host metrics and databases on remote hosts.
 
 ## Product Principles
 

@@ -10,7 +10,7 @@ const recovered = vi.fn();
 vi.mock("@enerthya/db", () => ({
   getDb: () => ({}),
   selectDomainsToCheck: () => due(),
-  selectDomainRoutes: () => routes(),
+  selectServedDomains: () => routes(),
   updateDomainCheck: (_db: unknown, id: string, result: unknown) => update(id, result),
 }));
 vi.mock("../src/notify", () => ({
@@ -20,7 +20,12 @@ vi.mock("../src/notify", () => ({
 vi.mock("@enerthya/core/runtime", () => ({ connectRuntime: async () => null }));
 vi.mock("@enerthya/core/domain-check", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@enerthya/core/domain-check")>()),
-  observeDomain: (hostname: string) => observe(hostname),
+  observeDomain: (...args: unknown[]) => observe(...args),
+}));
+const openPorts = vi.fn();
+vi.mock("../src/remote-proxies", () => ({
+  openProxyPorts: (id: string) => openPorts(id),
+  remoteProxyLog: async () => "",
 }));
 
 const { checkDomains } = await import("../src/domain-checker");
@@ -43,7 +48,7 @@ describe("checkDomains", () => {
     failed.mockReset();
     recovered.mockReset();
     due.mockReset();
-    routes.mockReset().mockResolvedValue([{ hostname: "shop.example.com", port: 1 }]);
+    routes.mockReset().mockResolvedValue([{ hostname: "shop.example.com", port: 1, server: null }]);
     update.mockReset().mockResolvedValue(undefined);
     observe.mockReset();
     return () => vi.useRealTimers();
@@ -127,5 +132,47 @@ describe("checkDomains", () => {
     observe.mockResolvedValueOnce(null).mockRejectedValueOnce(new Error("the resolver is down"));
     await checkDomains();
     expect(update).not.toHaveBeenCalled();
+  });
+
+  describe("a domain of another server", () => {
+    const edge = { id: "srv-1", name: "edge", host: "198.51.100.7", servesDomains: true };
+    const served = (server: unknown) => [{ hostname: "shop.example.com", port: 1, server }];
+
+    it("is compared with that server's proxy, through the tunnel", async () => {
+      const close = vi.fn().mockResolvedValue(undefined);
+      openPorts.mockReset().mockResolvedValue({ http: 40_080, https: 40_443, close });
+      routes.mockResolvedValue(served(edge));
+      due.mockResolvedValue([domain("pending")]);
+      observe.mockResolvedValue(works);
+      await checkDomains();
+      expect(openPorts).toHaveBeenCalledWith("srv-1");
+      expect(observe).toHaveBeenCalledWith("shop.example.com", {
+        proxyHttpPort: 40_080,
+        proxyHttpsPort: 40_443,
+      });
+      expect(close).toHaveBeenCalledTimes(1);
+      expect(update.mock.calls[0]?.[1]).toMatchObject({ status: "active" });
+    });
+
+    it("names that server when the DNS is missing", async () => {
+      openPorts.mockReset().mockResolvedValue({ http: 1, https: 2, close: async () => undefined });
+      routes.mockResolvedValue(served(edge));
+      due.mockResolvedValue([domain("pending")]);
+      observe.mockResolvedValue(broken);
+      await checkDomains();
+      expect(update.mock.calls[0]?.[1].detail).toContain("the address of edge (198.51.100.7)");
+    });
+
+    it("says what to turn on when that server does not serve domains", async () => {
+      openPorts.mockReset();
+      routes.mockResolvedValue(served({ ...edge, servesDomains: false }));
+      due.mockResolvedValue([domain("pending")]);
+      await checkDomains();
+      expect(openPorts).not.toHaveBeenCalled();
+      expect(update.mock.calls[0]?.[1]).toMatchObject({
+        status: "failed",
+        detail: "edge does not serve domains. Turn that on for it on the Servers page.",
+      });
+    });
   });
 });

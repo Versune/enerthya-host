@@ -50,7 +50,12 @@ export function judgeDomain(
   evidence: DomainEvidence,
   /** The certificate authority's last refusal, when the proxy logged one. */
   refusal: string | null = null,
+  /** The server that serves the domain, when it is not this one. */
+  server: { name: string; host: string } | null = null,
 ): DomainVerdict {
+  const address = server
+    ? `the address of ${server.name} (${server.host})`
+    : "this server's address";
   const certificate = evidence.certificate?.trusted ? evidence.certificate : null;
   const verdict = (status: DomainVerdict["status"], detail: string | null): DomainVerdict => ({
     status,
@@ -64,7 +69,7 @@ export function judgeDomain(
   if (evidence.addresses.length === 0) {
     return verdict(
       "failed",
-      `No DNS record was found for ${hostname}. Create an A record with this server's address.`,
+      `No DNS record was found for ${hostname}. Create an A record with ${address}.`,
     );
   }
 
@@ -76,7 +81,7 @@ export function judgeDomain(
       "failed",
       here.length > 0
         ? `${hostname} also points to ${other.join(", ")}, where something else answers. Remove that record: some visitors are sent there.`
-        : `${hostname} points to ${other.join(", ")}, where something else answers. Change its DNS record to this server's address.`,
+        : `${hostname} points to ${other.join(", ")}, where something else answers. Change its DNS record to ${address}.`,
     );
   }
 
@@ -90,7 +95,7 @@ export function judgeDomain(
         )
       : verdict(
           "failed",
-          `${hostname} points to ${unreachable.join(", ")}, which did not answer. Check that it is this server's address and that ports 80 and 443 are open.`,
+          `${hostname} points to ${unreachable.join(", ")}, which did not answer. Check that it is ${address} and that ports 80 and 443 are open.`,
         );
   }
 
@@ -103,8 +108,11 @@ export function judgeDomain(
 export type CheckTargets = {
   httpPort?: number;
   httpsPort?: number;
-  /** Where this install's own proxy listens. */
+  /** Where the proxy that serves the domain listens, as seen from here. */
   proxyHost?: string;
+  /** Its ports, when they are not the public ones: a tunnel picks its own. */
+  proxyHttpPort?: number;
+  proxyHttpsPort?: number;
   resolve?: (hostname: string) => Promise<string[]>;
 };
 
@@ -222,11 +230,13 @@ export async function observeDomain(
     httpPort = 80,
     httpsPort = 443,
     proxyHost = "127.0.0.1",
+    proxyHttpPort = httpPort,
+    proxyHttpsPort = httpsPort,
     resolve = resolveAddresses,
   }: CheckTargets = {},
 ): Promise<DomainEvidence | null> {
   const token = domainCheckToken(hostname);
-  if ((await ask(false, proxyHost, httpPort, hostname, token)) !== "token") return null;
+  if ((await ask(false, proxyHost, proxyHttpPort, hostname, token)) !== "token") return null;
 
   const addresses = (await resolve(hostname)).slice(0, MAX_ADDRESSES);
   const [reached, certificate] = await Promise.all([
@@ -236,7 +246,7 @@ export async function observeDomain(
         reach: await reachOf(address, hostname, token, { http: httpPort, https: httpsPort }),
       })),
     ),
-    presentedCertificate(proxyHost, httpsPort, hostname),
+    presentedCertificate(proxyHost, proxyHttpsPort, hostname),
   ]);
   return { addresses: reached, certificate };
 }

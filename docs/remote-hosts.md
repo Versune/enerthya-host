@@ -1,7 +1,9 @@
 # Remote hosts — plan
 
 Status: milestones 1 (probe, record, show) and 2 (one container on a remote host, no proxy) landed,
-with its output, metrics, terminal and removal; milestones 3–5 not started. This is the last item
+with its output, metrics, terminal and removal. Milestone 3 (proxy and domains) landed too, and what it
+does is in [remote-domains.md](remote-domains.md); where the two differ, that page is right. Milestones
+4 and 5 are not finished. This is the last item
 under `Later` in [ROADMAP.md](../ROADMAP.md). Written after
 reading `packages/core/src/ssh.ts`, `runtime.ts`, `proxy.ts` and `mounts.ts`, the Servers page and its
 API routes, `apps/worker/src/deploy.ts`, `database-worker.ts`, `log-server.ts`, `stats-server.ts`,
@@ -384,7 +386,8 @@ the database already knows which container belongs to which deployment.
   service that reads files from a host directory has no equivalent off-box. Creating and owning that
   directory over SSH is a new privileged operation with its own path rules — worth doing, not in this
   plan.
-- **Who installs Caddy?** The worker, as above, takes ports 80/443 on a machine the operator may
+- **Who installs Caddy?** Settled: the worker, once an admin chooses **Serve domains** for the server,
+  never as a side effect of a deployment. The worker, as above, takes ports 80/443 on a machine the operator may
   already use. The alternative is a documented prerequisite (like `install.md` does for the local
   host) that the panel checks and reports.
 - **Certificate state.** `caddy-data` on every host is now state a restore must include. Is that the

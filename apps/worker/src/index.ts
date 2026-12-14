@@ -47,6 +47,7 @@ import { startPanelBackups } from "./panel-backup";
 import { startPortSync } from "./port-sync";
 import { startProjectWorker } from "./project-worker";
 import { startProxyServer } from "./proxy-server";
+import { startRemoteProxies } from "./remote-proxies";
 import { startStatsServer } from "./stats-server";
 import { startTerminalServer } from "./terminal-server";
 
@@ -221,6 +222,7 @@ if (redisUrl) {
     });
     startTerminalServer(databaseUrl);
     startProxyServer(databaseUrl);
+    startRemoteProxies(databaseUrl);
     startPortSync();
     startDomainChecker();
     logger.info("terminal server listening on terminal_start");

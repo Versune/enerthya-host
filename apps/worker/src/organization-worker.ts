@@ -1,4 +1,5 @@
 import { rm } from "node:fs/promises";
+import { removeProxyContainer } from "@enerthya/core/proxy-container";
 import {
   enqueueOrganizationTeardown,
   ORGANIZATION_QUEUE,
@@ -22,7 +23,7 @@ import {
 import { Worker } from "bullmq";
 import { logger } from "./log";
 import { publishAllRoutes } from "./proxy-server";
-import { removeApplicationFrom } from "./server-runtime";
+import { connectHost, removeApplicationFrom } from "./server-runtime";
 
 const BACKUP_DIR = process.env.ENERTHYA_BACKUP_DIR ?? "/data/enerthya/backups";
 
@@ -78,6 +79,11 @@ export async function runOrganizationTeardown(organizationId: string): Promise<v
   // manifest stays until every one has answered.
   for (const { applicationId, server } of manifest.remoteApplications ?? []) {
     await removeApplicationFrom(server, applicationId);
+  }
+
+  for (const server of manifest.remoteProxies ?? []) {
+    const { client } = await connectHost(server);
+    await removeProxyContainer(client, server.id);
   }
 
   await deleteOrganizationTeardown(db, organizationId);

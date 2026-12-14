@@ -8,12 +8,14 @@ import { connectRuntime } from "@enerthya/core/runtime";
 import {
   type DomainToCheck,
   getDb,
-  selectDomainRoutes,
+  type ServedDomain,
   selectDomainsToCheck,
+  selectServedDomains,
   updateDomainCheck,
 } from "@enerthya/db";
 import { logger } from "./log";
 import { notifyDomainFailure, notifyDomainRecovery } from "./notify";
+import { openProxyPorts, remoteProxyLog } from "./remote-proxies";
 
 const INTERVAL_MS = 10_000;
 const CONCURRENCY = 4;
@@ -54,22 +56,52 @@ async function proxyLogLines(): Promise<string[]> {
   return logs.flatMap((log) => log.toString("utf8").split("\n"));
 }
 
-async function examine(hostname: string): Promise<DomainVerdict | null> {
-  const evidence = await observeDomain(hostname);
-  if (!evidence) return null;
-  const first = judgeDomain(hostname, evidence);
-  if (first.status !== "pending") return first;
-  const lines = await proxyLogLines().catch(() => []);
-  return judgeDomain(hostname, evidence, certificateRefusal(hostname, lines));
+async function observe({ hostname, server }: ServedDomain) {
+  if (!server) return observeDomain(hostname);
+  const ports = await openProxyPorts(server.id);
+  if (!ports) return null;
+  try {
+    return await observeDomain(hostname, {
+      proxyHttpPort: ports.http,
+      proxyHttpsPort: ports.https,
+    });
+  } finally {
+    await ports.close();
+  }
 }
 
-async function checkDomain(domain: DomainToCheck, routed: Set<string>): Promise<void> {
+async function examine(domain: ServedDomain): Promise<DomainVerdict | null> {
+  const { hostname, server } = domain;
+  if (server && !server.servesDomains) {
+    return {
+      status: "failed",
+      detail: `${server.name} does not serve domains. Turn that on for it on the Servers page.`,
+      issuedAt: null,
+      expiresAt: null,
+    };
+  }
+  const evidence = await observe(domain);
+  if (!evidence) return null;
+  const first = judgeDomain(hostname, evidence, null, server);
+  if (first.status !== "pending") return first;
+  const lines = await (server
+    ? remoteProxyLog(server.id).then((log) => log.split("\n"))
+    : proxyLogLines()
+  ).catch(() => []);
+  return judgeDomain(hostname, evidence, certificateRefusal(hostname, lines), server);
+}
+
+async function checkDomain(
+  domain: DomainToCheck,
+  served: Map<string, ServedDomain>,
+): Promise<void> {
   let verdict: DomainVerdict | null = NOT_DEPLOYED;
-  if (routed.has(domain.hostname)) {
-    verdict = await examine(domain.hostname);
+  const route = served.get(domain.hostname);
+  if (route) {
+    verdict = await examine(route);
     if (domain.status === "active" && verdict && verdict.status !== "active") {
       await new Promise((resolve) => setTimeout(resolve, CONFIRM_AFTER_MS));
-      verdict = await examine(domain.hostname);
+      verdict = await examine(route);
     }
   }
   // Null: the proxy has not loaded the route yet. The next pass asks again.
@@ -99,13 +131,13 @@ export async function checkDomains(): Promise<void> {
   const db = getDb();
   const due = await selectDomainsToCheck(db);
   if (due.length === 0) return;
-  const routed = new Set((await selectDomainRoutes(db)).map((route) => route.hostname));
+  const served = new Map((await selectServedDomains(db)).map((route) => [route.hostname, route]));
   const queue = [...due];
   await Promise.all(
     Array.from({ length: CONCURRENCY }, async () => {
       for (let domain = queue.shift(); domain; domain = queue.shift()) {
         const { hostname } = domain;
-        await checkDomain(domain, routed).catch((error: unknown) =>
+        await checkDomain(domain, served).catch((error: unknown) =>
           logger.warn(
             { hostname, error: error instanceof Error ? error.message : String(error) },
             "could not check a domain",
