@@ -39,6 +39,7 @@ import { startExampleServer } from "./example-server";
 import { startHostStatsServer } from "./host-stats-server";
 import { logger } from "./log";
 import { startLogServer } from "./log-server";
+import { startMetricRecorder } from "./metric-recorder";
 import { reconcileOrganizationTeardowns, startOrganizationWorker } from "./organization-worker";
 import { startOrphanSweep } from "./orphan-sweep";
 import { startOutputServer } from "./output-server";
@@ -213,6 +214,7 @@ if (redisUrl) {
     logger.info({ intervalMs: 300_000 }, "backup scheduler running");
     startEmailServer(databaseUrl);
     startHostStatsServer(databaseUrl);
+    startMetricRecorder();
     startExampleServer(databaseUrl, async () => {
       await worker.waitUntilReady();
       return worker.isRunning();

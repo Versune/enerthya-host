@@ -843,7 +843,7 @@ fieldset > .field--inline + .field--inline { margin-top: var(--s-2); }
   margin-top: var(--s-4);
 }
 
-.stats__chart { margin-top: var(--s-3); height: auto; }
+.stats__chart { margin: var(--s-3) 0 0; height: auto; }
 
 .stats__chart-label {
   display: block;
@@ -851,6 +851,38 @@ fieldset > .field--inline + .field--inline { margin-top: var(--s-2); }
   color: var(--ink-60);
   font-size: var(--text-sm);
   font-weight: 500;
+}
+
+.history { margin-top: var(--s-4); }
+
+.history__ranges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-1);
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.history__range {
+  min-height: 2rem;
+  padding: 0 var(--s-3);
+  border: 1px solid transparent;
+  border-radius: var(--r-pill);
+  background: transparent;
+  color: var(--ink-60);
+  font-family: var(--font-display);
+  font-size: var(--text-sm);
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.history__range:hover { color: var(--ink); }
+
+.history__range[aria-pressed="true"] {
+  border-color: var(--rule);
+  background: var(--paper-3);
+  color: var(--ink);
 }
 
 /* ---- browser surfaces ------------------------------------------------------ */

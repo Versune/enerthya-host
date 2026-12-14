@@ -165,8 +165,10 @@ procedure.
 - Also works: a daily copy of the panel's own database, verified by a restore like any other backup.
   `install.sh --restore` brings a lost panel back on a new server, given the copy and the
   `ENCRYPTION_KEY`. See [Back up and restore the panel](docs/install.md#back-up-and-restore-the-panel).
-- Also works: host metrics (CPU, memory, disk, uptime) and per-container CPU and memory, drawn
-  from the live window; members, roles and invitations.
+- Also works: host metrics (CPU, memory, disk, uptime) and per-container CPU and memory, live and over
+  the last hour, day or seven days. The worker stores one sample a minute and drops it after seven
+  days; the chart draws the highest of each step and leaves a gap where nothing could be measured.
+- Also works: members, roles and invitations.
 - Also works: notices of a failed deployment, a failed backup (the panel's own included) and a domain
   that stops working, over Discord, a generic webhook and email. Each channel chooses what it hears.
   A failure that lasts is repeated once a day. The worker sends the email, so the relay credentials
@@ -197,7 +199,7 @@ procedure.
   server is gone for good, remove the server first.
   The worker resumes interrupted steps from database checkpoints.
 - Next capabilities are tracked in the roadmap, including domains, metrics and
-  databases on remote hosts, and historical metrics.
+  databases on remote hosts.
 
 See `ROADMAP.md` for what ships next, `CLAUDE.md` for the architecture rules and the stage order,
 and `PRODUCT.md` for product truth.

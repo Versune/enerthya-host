@@ -7,6 +7,7 @@ const EXPECTED_TABLES = [
   "access_key",
   "account",
   "application",
+  "application_metric",
   "backup",
   "database",
   "deployment",
@@ -16,6 +17,7 @@ const EXPECTED_TABLES = [
   "domain",
   "environment",
   "environment_variable",
+  "host_metric",
   "invitation",
   "member",
   "notification_channel",
@@ -36,6 +38,9 @@ function tables(): PgTable[] {
   return Object.values(schema).filter((value) => isTable(value)) as PgTable[];
 }
 
+/** Measurements: the minute is the identity, and what stops a second writer. */
+const KEYED_BY_TIME = ["application_metric", "host_metric"];
+
 describe("schema", () => {
   it("defines every table the product needs, and no orphans", () => {
     const names = tables()
@@ -44,8 +49,9 @@ describe("schema", () => {
     expect(names).toEqual(EXPECTED_TABLES);
   });
 
-  it("gives every table an id primary key", () => {
+  it("gives every table an id primary key, except measurements", () => {
     for (const table of tables()) {
+      if (KEYED_BY_TIME.includes(getTableName(table))) continue;
       const columns = getTableColumns(table);
       expect(columns.id, getTableName(table)).toBeDefined();
       expect(columns.id.primary, getTableName(table)).toBe(true);
