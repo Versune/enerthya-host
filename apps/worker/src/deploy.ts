@@ -73,7 +73,7 @@ import {
 } from "./compose";
 import { isStepDone } from "./deploy-steps";
 import { applicationNetworks } from "./environment-network";
-import { pausePreviousVersion, resumePreviousVersion } from "./handover";
+import { letRequestsFinish, pausePreviousVersion, resumePreviousVersion } from "./handover";
 import { removeImages } from "./image-cleanup";
 import { imageTagFor } from "./naming";
 import { prepareNixpacksBuild } from "./nixpacks";
@@ -252,6 +252,7 @@ async function executeDeployment(
   // Set when this run moved the row to `running`. A failure after that point
   // has to hand the route back, not only mark the deployment failed.
   let promoted = false;
+  let trafficMoved = false;
 
   // The host this deployment runs on. The row was copied from the application
   // when the deployment was queued; a row created before that column existed
@@ -591,6 +592,7 @@ async function executeDeployment(
             const reason = error instanceof Error ? error.message : String(error);
             throw new Error(`The proxy of ${server.name} did not accept the new route: ${reason}`);
           });
+          trafficMoved = true;
           await log(`Traffic moved to the new container on ${server.name}.`);
         } else {
           await log(
@@ -605,6 +607,7 @@ async function executeDeployment(
       (await applicationHasDomains(db, target.applicationId))
     ) {
       await publishDomainRoutes({ strict: true });
+      trafficMoved = true;
       await log("Traffic moved to the new container.");
       // The version before this one may have run on another server.
       requestRemoteProxyUpdate();
@@ -622,6 +625,7 @@ async function executeDeployment(
       const keep = new Set<string>();
       if (compose) for (const container of compose.containers.values()) keep.add(container.id);
       else if (containerId) keep.add(containerId);
+      if (trafficMoved) await letRequestsFinish(runtime.client, target.applicationId, keep, log);
       await stopPreviousContainers(
         runtime.client,
         target.applicationId,

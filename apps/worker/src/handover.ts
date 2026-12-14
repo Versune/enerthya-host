@@ -8,6 +8,13 @@ type Log = (line: string) => Promise<unknown>;
 /** A database needs longer than a web server to write down what it holds. */
 const STOP_SECONDS = 30;
 
+/**
+ * How long the previous version stays up after the traffic has moved. The proxy
+ * lets the requests it already accepted finish, but a version that is stopped
+ * under them turns every one into a 502.
+ */
+const DRAIN_MS = 5_000;
+
 async function containersOf(client: Client, applicationId: string) {
   const containers = await client.listContainers({
     all: true,
@@ -82,4 +89,21 @@ export async function resumePreviousVersion(
   for (const container of stopped) await client.getContainer(container.Id).start();
   await log("The previous version is running again.");
   return true;
+}
+
+/** Gives the requests the previous version is still answering time to finish. */
+export async function letRequestsFinish(
+  client: Client,
+  applicationId: string,
+  keep: ReadonlySet<string>,
+  log: Log,
+): Promise<void> {
+  const answering = (await containersOf(client, applicationId)).some(
+    (container) => container.State === "running" && !keep.has(container.Id),
+  );
+  if (!answering) return;
+  await log(
+    `Waiting ${DRAIN_MS / 1000} seconds for requests the previous version is still answering.`,
+  );
+  await new Promise((resolve) => setTimeout(resolve, DRAIN_MS));
 }

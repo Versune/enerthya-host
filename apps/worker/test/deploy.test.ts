@@ -106,6 +106,9 @@ vi.mock("../src/remote-proxies", () => ({
 }));
 vi.mock("../src/port-sync", () => ({ syncPublishedPorts: async () => undefined }));
 vi.mock("../src/handover", () => ({
+  letRequestsFinish: async () => {
+    calls.push("drain");
+  },
   pausePreviousVersion: async () => undefined,
   resumePreviousVersion: async () => false,
 }));
@@ -135,6 +138,9 @@ describe("runDeployment — the swap", () => {
     expect(published).toBeGreaterThanOrEqual(0);
     expect(stoppedOld).toBeGreaterThan(published);
     expect(calls).not.toContain("stop:new-container");
+    // the requests it is still answering come first
+    expect(calls.indexOf("drain")).toBeGreaterThan(published);
+    expect(calls.indexOf("drain")).toBeLessThan(stoppedOld);
     // the swap is recorded before the old container is touched
     expect(calls.indexOf("step:swap")).toBeLessThan(calls.indexOf("stop:old-container"));
   });
