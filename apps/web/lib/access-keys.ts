@@ -39,6 +39,7 @@ export async function createAccessKey(
     name: input.name,
     keyHash: hash,
     hint,
+    canDeploy: input.canDeploy,
     expiresAt: new Date(Date.now() + input.days * DAY_MS),
   });
   return stored ? key : null;

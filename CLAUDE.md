@@ -71,9 +71,10 @@ socket; Podman needs `podman system service` running. `CADDY_ADMIN_URL` (default
   the API schema, imported from `packages/core`, not duplicated.
 - Session cookies are HttpOnly and SameSite=Lax at minimum; state-changing requests still check
   origin. There is no local-password fallback once better-auth is in.
-- **`/api/mcp` only reads.** It authenticates by access key, never by session, and the organization
-  comes from the key. A tool that changes something needs a permission of its own, and no tool
-  returns a decrypted secret. Keys are stored as a hash and always expire.
+- **`/api/mcp` reads, and acts only with permission.** It authenticates by access key, never by session,
+  and the organization comes from the key. Deploying and rolling back need `can_deploy` on the key and
+  an owner or admin behind it, both checked on every request. A tool that does more needs a permission
+  of its own, and no tool returns a decrypted secret. Keys are stored as a hash and always expire.
 - Deploy operations are idempotent. A retried job must not create a second container, a second
   certificate, or a second backup.
 - No telemetry, no analytics, no external font or script in the panel itself.

@@ -8,7 +8,7 @@ import {
 } from "@enerthya/core/output-request";
 import { getDb, listenToChannel, notifyChannel } from "@enerthya/db";
 import { acquireListenerSlot } from "@/lib/listener-cap";
-import { ReadRefusedError } from "./errors";
+import { RefusedError } from "./errors";
 
 const ANSWER_TIMEOUT_MS = 10_000;
 
@@ -17,7 +17,7 @@ export async function readContainerTail(deploymentId: string, lines: number): Pr
   const url = process.env.DATABASE_URL;
   if (!url) throw new Error("DATABASE_URL is not set");
   const release = acquireListenerSlot();
-  if (!release) throw new ReadRefusedError("Too many logs are being read. Try again shortly.");
+  if (!release) throw new RefusedError("Too many logs are being read. Try again shortly.");
 
   const request: OutputRequest = { id: randomUUID(), deploymentId, lines };
   const answer = Promise.withResolvers<LogTail>();
@@ -33,11 +33,11 @@ export async function readContainerTail(deploymentId: string, lines: number): Pr
     }
     if (reply.id !== request.id) return;
     text += reply.text ?? "";
-    if (reply.error) answer.reject(new ReadRefusedError(reply.error));
+    if (reply.error) answer.reject(new RefusedError(reply.error));
     if (reply.done) answer.resolve({ text, omitted: reply.omitted ?? 0 });
   });
   const timer = setTimeout(
-    () => answer.reject(new ReadRefusedError("The worker did not answer. It may be restarting.")),
+    () => answer.reject(new RefusedError("The worker did not answer. It may be restarting.")),
     ANSWER_TIMEOUT_MS,
   );
 

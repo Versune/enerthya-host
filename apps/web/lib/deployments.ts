@@ -145,9 +145,16 @@ async function recordAndEnqueue(
     imageTag?: string;
     rollbackOfId?: string;
     serverId: string | null;
+    requestedBy?: string;
   },
 ): Promise<string> {
-  await insertDeployment(db, input);
+  const { requestedBy, ...row } = input;
+  await insertDeployment(db, {
+    ...row,
+    ...(requestedBy
+      ? { log: `[${new Date().toISOString().slice(11, 19)}] Requested by ${requestedBy}.\n` }
+      : {}),
+  });
 
   const redisUrl = process.env.REDIS_URL;
   try {
@@ -168,6 +175,8 @@ async function recordAndEnqueue(
 export async function startDeployment(
   organizationId: string,
   applicationId: string,
+  /** Who asked, for the log, when it was not a person in the panel. */
+  requestedBy?: string,
 ): Promise<string> {
   const db = getDb();
   if (!(await applicationInOrganization(db, organizationId, applicationId))) {
@@ -175,7 +184,7 @@ export async function startDeployment(
   }
   return withDeploymentAdmission(db, organizationId, async () => {
     const serverId = await placementFor(db, applicationId);
-    return recordAndEnqueue(db, { id: randomUUID(), applicationId, serverId });
+    return recordAndEnqueue(db, { id: randomUUID(), applicationId, serverId, requestedBy });
   });
 }
 
@@ -186,6 +195,7 @@ export async function startDeployment(
 export async function startRollback(
   organizationId: string,
   applicationId: string,
+  requestedBy?: string,
 ): Promise<string> {
   const db = getDb();
   if (!(await applicationInOrganization(db, organizationId, applicationId))) {
@@ -210,6 +220,7 @@ export async function startRollback(
       imageTag: candidate.imageTag,
       rollbackOfId: candidate.deploymentId,
       serverId,
+      requestedBy,
     });
   });
 }

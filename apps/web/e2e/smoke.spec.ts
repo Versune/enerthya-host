@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { generateAccessKey } from "@enerthya/core/access-key";
 import {
   accessKeys,
+  applications,
   backups,
   createDb,
   databases,
@@ -332,6 +333,14 @@ test.describe
           volumeName: `v-${suffix}`,
           credentialsEncrypted: "unused",
         });
+        await db.insert(applications).values({
+          id: `a-${suffix}`,
+          environmentId: `e-${suffix}`,
+          name: "Theirs",
+          slug: "theirs",
+          sourceType: "image",
+          dockerImage: "nginx:1.28-alpine",
+        });
         const listed = await call(key, "list_databases");
         expect(listed.status).toBe(200);
         expect(await listed.text()).not.toContain("their-db");
@@ -373,6 +382,20 @@ test.describe
         page.once("dialog", (dialog) => dialog.accept());
         await row.getByRole("button", { name: "Remove laptop" }).click();
         await expect(row).toHaveCount(0);
+
+        // Acting is a permission of its own, off until somebody asks for it.
+        await page.getByText("Create a key", { exact: true }).click();
+        await form.getByLabel("Name").fill("releases");
+        await expect(form.getByLabel("Can deploy and roll back")).not.toBeChecked();
+        await form.getByLabel("Can deploy and roll back").check();
+        await expect(form).toContainText("The assistant can replace what is running");
+        await form.getByRole("button", { name: "Create key" }).click();
+        await expect(page.getByRole("heading", { name: "Copy the key now." })).toBeFocused();
+        const acting = (await page.locator("code", { hasText: /^enerthya_/ }).textContent()) ?? "";
+        const releases = page.locator(".project", { hasText: "releases" });
+        await expect(releases).toContainText("can deploy");
+        const theirs = await call(acting, "deploy_application", { application_id: `a-${suffix}` });
+        expect(await theirs.text()).toContain("There is no application with this id.");
       } finally {
         await db.$client`delete from organization where id = ${`o-${suffix}`}`;
         await db.$client`delete from "user" where id = ${`u-${suffix}`}`;

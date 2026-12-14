@@ -189,8 +189,9 @@ procedure.
   service taking traffic and the rest on the application network. See
   [Compose workloads](docs/compose-workloads.md) for the supported subset.
 - Also works: an AI assistant can read the panel through MCP: applications, deployments, logs, domains
-  and backups, with a key that expires and opens one organization. It cannot change anything. See
-  [Reading the panel with an AI assistant](docs/mcp.md).
+  and backups, with a key that expires and opens one organization. A key can also be allowed to deploy
+  and roll back; none deletes, changes a setting or reads a stored secret. See
+  [Using the panel with an AI assistant](docs/mcp.md).
 - Deploys run on the install's runtime, or on a remote Docker host over SSH for a single container,
   with its output, metrics and terminal. A remote application serves no domain yet. To remove one whose
   server is gone for good, remove the server first.

@@ -1,3 +1,4 @@
+import { roleAtLeast } from "@enerthya/core/roles";
 import {
   type AuthInfo,
   createMcpHandler,
@@ -16,7 +17,10 @@ export const runtime = "nodejs";
 /** A question is a few hundred bytes; nothing here takes a document. */
 const MAX_BODY_BYTES = 64 * 1024;
 
-const organizationSchema = z.object({ id: z.string(), name: z.string() });
+const holderSchema = z.object({
+  organization: z.object({ id: z.string(), name: z.string() }),
+  key: z.object({ id: z.string(), name: z.string(), canDeploy: z.boolean() }),
+});
 
 const authenticate = requireBearerAuth({
   requiredScopes: ["read"],
@@ -29,20 +33,28 @@ const authenticate = requireBearerAuth({
           "This access key is unknown, expired or removed.",
         );
       }
+      // Somebody who lost the right to deploy does not keep it in a key.
+      const canDeploy = holder.canDeploy && roleAtLeast(holder.role, "admin");
       return {
         // The key has done its work; what goes further is which one it was.
         token: holder.id,
         clientId: holder.id,
-        scopes: ["read"],
+        scopes: canDeploy ? ["read", "deploy"] : ["read"],
         expiresAt: Math.floor(holder.expiresAt.getTime() / 1000),
-        extra: { organization: { id: holder.organizationId, name: holder.organizationName } },
+        extra: {
+          organization: { id: holder.organizationId, name: holder.organizationName },
+          key: { id: holder.id, name: holder.name, canDeploy },
+        },
       };
     },
   },
 });
 
 const handler = createMcpHandler(
-  ({ authInfo }) => createAssistantServer(organizationSchema.parse(authInfo?.extra?.organization)),
+  ({ authInfo }) => {
+    const { organization, key } = holderSchema.parse(authInfo?.extra);
+    return createAssistantServer(organization, key);
+  },
   // Every answer is one JSON body: nothing here changes while it is being read,
   // so there is no reason to hold a connection open.
   { responseMode: "json", maxSubscriptions: 0, maxRequestBodySize: MAX_BODY_BYTES },

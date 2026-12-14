@@ -206,6 +206,8 @@ export async function insertDeployment(
     rollbackOfId?: string;
     /** The host the deployment runs on; null means this machine. */
     serverId?: string | null;
+    /** The first line of its log, when somebody other than a person asked. */
+    log?: string;
   },
 ): Promise<void> {
   await db.insert(deployments).values(input);

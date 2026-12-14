@@ -19,9 +19,10 @@ const focusOnce = (heading: HTMLHeadingElement | null) => heading?.focus();
 
 export function AccessKeyForm({ address }: { address: string }) {
   const router = useRouter();
-  const ids = { name: useId(), days: useId() };
+  const ids = { name: useId(), days: useId(), deploy: useId() };
   const [name, setName] = useState("");
   const [days, setDays] = useState<number>(30);
+  const [canDeploy, setCanDeploy] = useState(false);
   const [created, setCreated] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -32,7 +33,7 @@ export function AccessKeyForm({ address }: { address: string }) {
     event.preventDefault();
     setError(null);
 
-    const parsed = accessKeySchema.safeParse({ name, days });
+    const parsed = accessKeySchema.safeParse({ name, days, canDeploy });
     if (!parsed.success) {
       setError(firstIssue(parsed.error));
       return;
@@ -52,6 +53,7 @@ export function AccessKeyForm({ address }: { address: string }) {
       }
       setCreated(body.key);
       setName("");
+      setCanDeploy(false);
       router.refresh();
     } catch {
       setError("The panel could not be reached.");
@@ -138,6 +140,26 @@ export function AccessKeyForm({ address }: { address: string }) {
             ))}
           </select>
         </div>
+      </div>
+
+      <div className="field">
+        <div className="field field--inline">
+          <input
+            id={ids.deploy}
+            type="checkbox"
+            checked={canDeploy}
+            aria-describedby={`${ids.deploy}-hint`}
+            onChange={(event) => setCanDeploy(event.target.checked)}
+          />
+          <label className="field__label" htmlFor={ids.deploy}>
+            Can deploy and roll back
+          </label>
+        </div>
+        <p className="field__hint" id={`${ids.deploy}-hint`}>
+          {canDeploy
+            ? "The assistant can replace what is running, up to 10 times an hour. It still cannot delete anything, change settings or read a stored secret. Prefer a short life for this key."
+            : "Without it the key only reads."}
+        </p>
       </div>
 
       <p className="status">

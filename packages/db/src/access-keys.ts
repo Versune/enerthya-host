@@ -1,11 +1,13 @@
 import { and, count, desc, eq, gt, isNull, lt, or } from "drizzle-orm";
 import type { Database } from "./client";
+import type { Role } from "./members";
 import { accessKeys, members, organizations, users } from "./schema";
 
 export type AccessKeySummary = {
   id: string;
   name: string;
   hint: string;
+  canDeploy: boolean;
   createdBy: string;
   expiresAt: Date;
   lastUsedAt: Date | null;
@@ -21,6 +23,7 @@ export async function selectAccessKeys(
       id: accessKeys.id,
       name: accessKeys.name,
       hint: accessKeys.hint,
+      canDeploy: accessKeys.canDeploy,
       createdBy: users.name,
       expiresAt: accessKeys.expiresAt,
       lastUsedAt: accessKeys.lastUsedAt,
@@ -79,6 +82,10 @@ export async function deleteAccessKey(
 
 export type AccessKeyHolder = {
   id: string;
+  name: string;
+  canDeploy: boolean;
+  /** What its creator may do today, which can be less than when it was made. */
+  role: Role;
   organizationId: string;
   organizationName: string;
   expiresAt: Date;
@@ -93,6 +100,9 @@ export async function selectAccessKeyHolder(
   const [row] = await db
     .select({
       id: accessKeys.id,
+      name: accessKeys.name,
+      canDeploy: accessKeys.canDeploy,
+      role: members.role,
       organizationId: organizations.id,
       organizationName: organizations.name,
       expiresAt: accessKeys.expiresAt,

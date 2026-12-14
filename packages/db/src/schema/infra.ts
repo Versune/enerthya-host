@@ -430,6 +430,8 @@ export const accessKeys = pgTable(
     keyHash: text("key_hash").notNull(),
     /** Its last four characters, to recognise it in the list. */
     hint: text("hint").notNull(),
+    /** Every key reads. This one may also deploy and roll back. */
+    canDeploy: boolean("can_deploy").notNull().default(false),
     expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
     lastUsedAt: timestamp("last_used_at", { withTimezone: true }),
     createdAt,
