@@ -37,6 +37,8 @@ describe("notificationSchema", () => {
   it("asks for every event unless it is told which", () => {
     expect(notificationSchema.parse(channel).events).toEqual([
       "deployment.failed",
+      "application.failed",
+      "memory.high",
       "backup.failed",
       "domain.failed",
     ]);

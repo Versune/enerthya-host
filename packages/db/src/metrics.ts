@@ -1,6 +1,6 @@
-import { and, desc, eq, gte, isNotNull, lt, type SQL, sql } from "drizzle-orm";
+import { and, desc, eq, gt, gte, isNotNull, lt, type SQL, sql } from "drizzle-orm";
 import type { Database } from "./client";
-import { applicationMetrics, deployments, hostMetrics } from "./schema";
+import { applicationMetrics, applications, deployments, hostMetrics } from "./schema";
 
 export type Measurement = { cpuPercent: number; memoryUsed: number; memoryLimit: number };
 export type ApplicationMeasurement = Measurement & { applicationId: string };
@@ -8,17 +8,19 @@ export type ApplicationMeasurement = Measurement & { applicationId: string };
 /** The container that serves each application now: the newest running deployment of each. */
 export async function selectServingContainers(
   db: Database,
-): Promise<{ applicationId: string; containerId: string }[]> {
+): Promise<{ applicationId: string; applicationName: string; containerId: string }[]> {
   const rows = await db
     .selectDistinctOn([deployments.applicationId], {
       applicationId: deployments.applicationId,
+      applicationName: applications.name,
       containerId: deployments.containerId,
     })
     .from(deployments)
+    .innerJoin(applications, eq(deployments.applicationId, applications.id))
     .where(and(eq(deployments.status, "running"), isNotNull(deployments.containerId)))
     .orderBy(deployments.applicationId, desc(deployments.finishedAt));
-  return rows.flatMap(({ applicationId, containerId }) =>
-    containerId ? [{ applicationId, containerId }] : [],
+  return rows.flatMap(({ containerId, ...application }) =>
+    containerId ? [{ ...application, containerId }] : [],
   );
 }
 
@@ -115,4 +117,47 @@ export async function selectHostMetrics(
   window: MetricWindow,
 ): Promise<MetricStepRow[]> {
   return selectSteps(db, hostMetrics, window);
+}
+
+/** The memory of one target over a few minutes, as shares of its limit. */
+export type MemoryWindow = {
+  samples: number;
+  lowest: number;
+  highest: number;
+  /** The most it used, in bytes. */
+  used: number;
+  limit: number;
+};
+
+const windowOf = (table: typeof applicationMetrics | typeof hostMetrics) => ({
+  samples: sql`count(*)`.mapWith(Number),
+  lowest: sql`min(${table.memoryUsed}::float8 / ${table.memoryLimit})`.mapWith(Number),
+  highest: sql`max(${table.memoryUsed}::float8 / ${table.memoryLimit})`.mapWith(Number),
+  used: sql`max(${table.memoryUsed})`.mapWith(Number),
+  limit: sql`max(${table.memoryLimit})`.mapWith(Number),
+});
+
+/** Every application measured since then. */
+export async function selectMemoryWindows(
+  db: Database,
+  since: Date,
+): Promise<(MemoryWindow & { applicationId: string; applicationName: string })[]> {
+  return db
+    .select({
+      applicationId: applications.id,
+      applicationName: applications.name,
+      ...windowOf(applicationMetrics),
+    })
+    .from(applicationMetrics)
+    .innerJoin(applications, eq(applicationMetrics.applicationId, applications.id))
+    .where(and(gte(applicationMetrics.at, since), gt(applicationMetrics.memoryLimit, 0)))
+    .groupBy(applications.id, applications.name);
+}
+
+export async function selectHostMemory(db: Database, since: Date): Promise<MemoryWindow | null> {
+  const [row] = await db
+    .select(windowOf(hostMetrics))
+    .from(hostMetrics)
+    .where(and(gte(hostMetrics.at, since), gt(hostMetrics.memoryLimit, 0)));
+  return row && row.samples > 0 ? row : null;
 }

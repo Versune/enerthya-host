@@ -2,7 +2,7 @@
 # Install Enerthya Host on Linux (or WSL2 on Windows), the Coolify way: one
 # script, Docker only.
 #
-#   curl -fsSL https://raw.githubusercontent.com/Versune/enerthya-host/main/install.sh | sudo bash
+#   curl -fsSL https://cdn.enerthya.website/install.sh | sudo bash
 #   install.sh --check                  # report the host, install nothing
 #   install.sh --version v0.3.0         # pin a release
 #   install.sh --bind 0.0.0.0 --port 8420
@@ -16,6 +16,7 @@
 set -euo pipefail
 
 REPO="Versune/enerthya-host"
+CDN="https://cdn.enerthya.website"
 DATA_DIR="${ENERTHYA_HOME:-/data/enerthya}"
 ENV_FILE="$DATA_DIR/.env"
 VERSION=""
@@ -180,7 +181,16 @@ say "  $(docker --version)"
 # ---- release ----------------------------------------------------------------
 step "Downloading Enerthya Host"
 if [ -z "$VERSION" ]; then
-  VERSION="$(curl -fsSL "https://api.github.com/repos/$REPO/releases/latest" | jq -r .tag_name)"
+  # The CDN only names a release once its package is there. It may be an hour
+  # behind GitHub, which answers when the CDN does not.
+  VERSION="$(curl -fsSL --connect-timeout 10 --max-time 20 "$CDN/versions.json" 2>/dev/null |
+    jq -r '."enerthya-host".version | select(test("^[0-9]+\\.[0-9]+\\.[0-9]+$")) | "v" + .' 2>/dev/null || true)"
+  # Never below what is installed: the database may already have newer tables.
+  INSTALLED="$(sed -n 's/^ENERTHYA_VERSION=//p' "$ENV_FILE" 2>/dev/null | tail -1 || true)"
+  if [ "$(printf '%s\n%s\n' "$VERSION" "$INSTALLED" | sort -V | tail -1)" != "$VERSION" ]; then VERSION=""; fi
+  if [ -z "$VERSION" ]; then
+    VERSION="$(curl -fsSL "https://api.github.com/repos/$REPO/releases/latest" | jq -r .tag_name || true)"
+  fi
   [ -n "$VERSION" ] && [ "$VERSION" != "null" ] || fail "No release found; pass --version."
 fi
 say "  Version $VERSION"
@@ -194,15 +204,26 @@ if [ ! -f "$SOURCE/.verified" ]; then
   trap 'rm -rf "$TMP"' EXIT
   BASE="https://github.com/$REPO/releases/download/$VERSION"
   ASSET="enerthya-host-$VERSION.tar.gz"
+  matches_checksum() { ( cd "$TMP" && grep " $ASSET\$" SHA256SUMS | sha256sum --check --status - ) 2>/dev/null; }
+  # The checksum comes from GitHub and the package from the CDN, so one of them
+  # alone cannot replace what gets installed. The CDN's copy of the checksum is
+  # for a host that cannot reach GitHub.
+  #
   # A release exists the moment its tag does; the artifact is attached by a
   # later workflow. Running the installer in that window used to fail with a
   # bare 404, so the download retries and explains itself if it still cannot.
-  curl -fsSL --retry 6 --retry-delay 5 --retry-all-errors "$BASE/$ASSET" -o "$TMP/$ASSET" ||
-    fail "Could not download $ASSET. If this release was just published, its artifact may still be uploading; retry in a minute."
-  curl -fsSL --retry 6 --retry-delay 5 --retry-all-errors "$BASE/SHA256SUMS" -o "$TMP/SHA256SUMS" ||
-    fail "Could not download SHA256SUMS for $VERSION."
-  ( cd "$TMP" && grep " $ASSET\$" SHA256SUMS | sha256sum --check --status - ) ||
-    fail "Checksum verification failed for $ASSET."
+  curl -fsSL --connect-timeout 10 --retry 6 --retry-delay 5 --retry-all-errors "$BASE/SHA256SUMS" -o "$TMP/SHA256SUMS" ||
+    curl -fsSL --connect-timeout 10 "$CDN/packages/$VERSION/SHA256SUMS" -o "$TMP/SHA256SUMS" ||
+    fail "Could not download SHA256SUMS for $VERSION. If this release was just published, its artifact may still be uploading; retry in a minute."
+  # Some routes to the CDN crawl. Below 500 KB/s for five seconds, GitHub is used.
+  if ! curl -fsSL --connect-timeout 10 --speed-limit 500000 --speed-time 5 \
+    "$CDN/packages/$VERSION/$ASSET" -o "$TMP/$ASSET" 2>/dev/null || ! matches_checksum; then
+    say "  Not available from the CDN; downloading from GitHub"
+    rm -f "$TMP/$ASSET"
+    curl -fsSL --retry 6 --retry-delay 5 --retry-all-errors "$BASE/$ASSET" -o "$TMP/$ASSET" ||
+      fail "Could not download $ASSET."
+    matches_checksum || fail "Checksum verification failed for $ASSET."
+  fi
   say "  Checksum verified"
   mkdir -p "$TMP/unpacked"
   tar -xzf "$TMP/$ASSET" -C "$TMP/unpacked" --strip-components=1

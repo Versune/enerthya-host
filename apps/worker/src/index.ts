@@ -26,6 +26,7 @@ import {
   transitionDeployment,
 } from "@enerthya/db";
 import { Worker } from "bullmq";
+import { startApplicationWatch } from "./application-watch";
 import { startApplicationWorker } from "./application-worker";
 import { expireRestores, sweepVerificationContainers } from "./backup";
 import { startBackupScheduler } from "./backup-scheduler";
@@ -216,6 +217,7 @@ if (redisUrl) {
     startEmailServer(databaseUrl);
     startHostStatsServer(databaseUrl);
     startMetricRecorder();
+    startApplicationWatch();
     startExampleServer(databaseUrl, async () => {
       await worker.waitUntilReady();
       return worker.isRunning();

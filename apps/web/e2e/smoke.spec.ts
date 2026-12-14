@@ -284,7 +284,7 @@ test.describe
       const form = page.locator('form[data-hydrated="true"]');
       await form.getByLabel("Name").fill("ops-alerts");
       await form.getByLabel("Discord webhook URL").fill("https://example.com/hook");
-      await expect(form.getByRole("checkbox")).toHaveCount(3);
+      await expect(form.getByRole("checkbox")).toHaveCount(5);
       for (const event of await form.getByRole("checkbox").all()) await event.uncheck();
       await form.getByRole("button", { name: "Add channel" }).click();
       await expect(form.getByRole("alert")).toContainText("Choose at least one event.");
@@ -294,6 +294,15 @@ test.describe
       await form.getByRole("button", { name: "Add channel" }).click();
       const row = page.locator(".project", { hasText: "ops-alerts" });
       await expect(row).toContainText("discord · Failed backups, Domains that stop working");
+
+      // A channel from before an event existed can be told about it.
+      await row.getByRole("button", { name: "Change what ops-alerts reports" }).click();
+      await row.getByLabel("Applications that stop").check();
+      await row.getByLabel("Failed backups").uncheck();
+      await row.getByRole("button", { name: "Save" }).click();
+      await expect(row).toContainText(
+        "discord · Applications that stop, Domains that stop working",
+      );
       await row.getByRole("button", { name: "Remove" }).click();
       await expect(row).toHaveCount(0);
     });
@@ -805,6 +814,13 @@ test.describe
 
 test("choosing which servers serve domains refuses anonymous callers", async ({ request }) => {
   const response = await request.put("/api/servers/any/domains", { data: { enabled: true } });
+  expect(response.status()).toBe(401);
+});
+
+test("changing what a channel reports refuses anonymous callers", async ({ request }) => {
+  const response = await request.patch("/api/notifications/any", {
+    data: { events: ["memory.high"] },
+  });
   expect(response.status()).toBe(401);
 });
 

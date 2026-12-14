@@ -10,7 +10,9 @@ vi.mock("@enerthya/core/runtime", () => ({
   },
 }));
 
-const { pausePreviousVersion, resumePreviousVersion } = await import("../src/handover");
+const { letRequestsFinish, pausePreviousVersion, resumePreviousVersion } = await import(
+  "../src/handover"
+);
 
 type Container = { Id: string; State: string; Created: number; Labels: Record<string, string> };
 let containers: Container[] = [];
@@ -74,5 +76,36 @@ describe("handover of an application that keeps data", () => {
     serving.mockResolvedValue(null);
     expect(await resumePreviousVersion({} as never, client, "app", "dep-new", log)).toBe(false);
     expect(events).toEqual([]);
+  });
+});
+
+describe("requests the previous version is still answering", () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+    return () => vi.useRealTimers();
+  });
+
+  it("waits while a previous container is running", async () => {
+    containers = [
+      container("old-web", "dep-old", "running", 10),
+      container("new-web", "dep-new", "running", 20),
+    ];
+    let done = false;
+    const waiting = letRequestsFinish(client, "app", new Set(["new-web"]), log).then(() => {
+      done = true;
+    });
+    await vi.advanceTimersByTimeAsync(4_900);
+    expect(done).toBe(false);
+    await vi.advanceTimersByTimeAsync(200);
+    await waiting;
+    expect(done).toBe(true);
+  });
+
+  it("does not wait on a first deployment, nor for a version that already stopped", async () => {
+    containers = [container("new-web", "dep-new", "running", 20)];
+    await letRequestsFinish(client, "app", new Set(["new-web"]), log);
+    containers.push(container("old-web", "dep-old", "exited", 10));
+    await letRequestsFinish(client, "app", new Set(["new-web"]), log);
+    expect(vi.getTimerCount()).toBe(0);
   });
 });

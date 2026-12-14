@@ -163,6 +163,9 @@ vi.mock("../src/remote-proxies", () => ({
 }));
 vi.mock("../src/port-sync", () => ({ syncPublishedPorts: async () => undefined }));
 vi.mock("../src/handover", () => ({
+  letRequestsFinish: async () => {
+    state.calls.push("drain");
+  },
   pausePreviousVersion: async () => undefined,
   resumePreviousVersion: async () => false,
 }));

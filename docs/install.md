@@ -18,8 +18,13 @@ and any future databases dominate the disk.
 ## Linux
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/Versune/enerthya-host/main/install.sh | sudo bash
+curl -fsSL https://cdn.enerthya.website/install.sh | sudo bash
 ```
+
+The script and the release packages come from `cdn.enerthya.website`, whose files are in
+[enerthya-cdn](https://github.com/Versune/enerthya-cdn). The package is checked against the checksum
+on its GitHub release, and is downloaded from GitHub when the CDN is slow or does not have it. The
+CDN looks for a new release once an hour.
 
 The script is idempotent: rerunning it upgrades the panel and keeps the data volumes and secrets.
 Flags:
@@ -170,7 +175,7 @@ To enable deploys on a Linux host you control, reserve ports 80 and 443 for Cadd
 installer if needed and run it with the runtime profile.
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/Versune/enerthya-host/main/install.sh -o install.sh
+curl -fsSL https://cdn.enerthya.website/install.sh -o install.sh
 sudo bash install.sh --with-runtime
 ```
 

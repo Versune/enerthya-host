@@ -94,4 +94,7 @@ export const notificationSchema = z.discriminatedUnion("type", [
   }),
 ]);
 
+/** What an existing channel hears about; a list, because nothing was asked is not "everything". */
+export const channelEventsSchema = z.object({ events: events.unwrap() });
+
 export type NotificationInput = z.infer<typeof notificationSchema>;

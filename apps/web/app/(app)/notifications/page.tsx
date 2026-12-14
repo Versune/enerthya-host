@@ -1,9 +1,10 @@
-import { notificationEventLabel } from "@enerthya/core/notification-events";
+import { NOTIFICATION_EVENTS, notificationEventLabel } from "@enerthya/core/notification-events";
 import { roleAtLeast } from "@enerthya/core/roles";
 import { Bell, Plus } from "lucide-react";
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { ChannelActions } from "@/components/notifications/ChannelActions";
+import { ChannelEvents } from "@/components/notifications/ChannelEvents";
 import { ChannelForm } from "@/components/notifications/ChannelForm";
 import { PageHeader } from "@/components/shell/PageHeader";
 import { currentOrganization } from "@/lib/current-org";
@@ -29,8 +30,9 @@ export default async function NotificationsPage() {
         title={channels.length === 1 ? "1 channel." : `${channels.length} channels.`}
         icon={<Bell size={22} strokeWidth={1.75} aria-hidden />}
       >
-        Where a failed deployment, a failed backup or a domain that stops working is reported. The
-        destination is encrypted at rest and only the worker uses it.
+        Where a failed deployment, an application that stops, memory that runs out, a failed backup
+        or a domain that stops working is reported. The destination is encrypted at rest and only
+        the worker uses it.
       </PageHeader>
 
       {channels.length === 0 ? (
@@ -54,7 +56,16 @@ export default async function NotificationsPage() {
                   {channel.enabled ? "" : " · disabled"}
                 </span>
               </div>
-              {canWrite ? <ChannelActions id={channel.id} /> : null}
+              {canWrite ? (
+                <div className="project__actions">
+                  <ChannelEvents
+                    id={channel.id}
+                    name={channel.name}
+                    events={NOTIFICATION_EVENTS.filter((event) => channel.events.includes(event))}
+                  />
+                  <ChannelActions id={channel.id} />
+                </div>
+              ) : null}
             </li>
           ))}
         </ul>

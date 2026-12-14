@@ -6,6 +6,7 @@ import {
   insertNotificationChannel,
   type NotificationChannelSummary,
   selectNotificationChannels,
+  updateNotificationEvents,
 } from "@enerthya/db";
 import type { NotificationInput } from "@/lib/validation/notification";
 
@@ -27,6 +28,14 @@ export async function addChannel(organizationId: string, input: NotificationInpu
     configEncrypted: encryptSecret(JSON.stringify(config)),
     events: input.events,
   });
+}
+
+export function changeChannelEvents(
+  organizationId: string,
+  id: string,
+  events: string[],
+): Promise<boolean> {
+  return updateNotificationEvents(getDb(), organizationId, id, events);
 }
 
 export function removeChannel(organizationId: string, id: string): Promise<boolean> {
