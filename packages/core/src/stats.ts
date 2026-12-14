@@ -9,7 +9,12 @@ export type ContainerStatsPayload = {
     cpu_usage?: { total_usage?: number };
     system_cpu_usage?: number;
   };
-  memory_stats?: { usage?: number; limit?: number };
+  memory_stats?: {
+    usage?: number;
+    limit?: number;
+    /** `inactive_file` with cgroup v2, `total_inactive_file` with v1. */
+    stats?: { inactive_file?: number; total_inactive_file?: number };
+  };
 };
 
 export type ContainerStats = {
@@ -17,6 +22,17 @@ export type ContainerStats = {
   memoryUsed: number;
   memoryLimit: number;
 };
+
+/**
+ * What the container needs, as `docker stats` counts it. The runtime's own
+ * number includes files the kernel keeps in memory and drops when asked, so an
+ * application that reads a lot would look full without being short of anything.
+ */
+function memoryInUse(memory: ContainerStatsPayload["memory_stats"]): number {
+  const usage = memory?.usage ?? 0;
+  const cache = memory?.stats?.inactive_file ?? memory?.stats?.total_inactive_file ?? 0;
+  return cache < usage ? usage - cache : usage;
+}
 
 /**
  * Docker reports cumulative counters, so a percentage needs the delta between
@@ -37,7 +53,7 @@ export function readStats(payload: ContainerStatsPayload): ContainerStats {
 
   return {
     cpuPercent: Math.round(cpuPercent * 10) / 10,
-    memoryUsed: payload.memory_stats?.usage ?? 0,
+    memoryUsed: memoryInUse(payload.memory_stats),
     memoryLimit: payload.memory_stats?.limit ?? 0,
   };
 }

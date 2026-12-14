@@ -263,3 +263,57 @@ export function notifyDomainFailure(
 export function notifyDomainRecovery(domainId: string): Promise<void> {
   return reportRecovery(domainKey(domainId));
 }
+
+const applicationKey = (applicationId: string) => `application:${applicationId}`;
+const memoryKey = (target: string) => `memory:${target}`;
+
+export function notifyApplicationDown(
+  application: { id: string; name: string },
+  detail: string,
+): Promise<void> {
+  const { id, name } = application;
+  return reportLasting(
+    applicationKey(id),
+    { applicationId: id },
+    {
+      event: "application.failed",
+      title: "Application stopped working",
+      subject: name,
+      error: detail,
+      footnote: REPEATS,
+      path: `/applications/${id}`,
+      data: { applicationName: name, applicationId: id },
+    },
+  );
+}
+
+export function notifyApplicationRecovery(applicationId: string): Promise<void> {
+  return reportRecovery(applicationKey(applicationId));
+}
+
+/** The machine is every organization's, so its memory is the install's to hear. */
+export function notifyMemoryHigh(
+  target: { id: string; name: string } | "host",
+  detail: string,
+): Promise<void> {
+  const host = target === "host";
+  return reportLasting(
+    memoryKey(host ? "host" : target.id),
+    host ? "install" : { applicationId: target.id },
+    {
+      event: "memory.high",
+      title: "Memory running out",
+      subject: host ? "the server itself" : target.name,
+      error: detail,
+      footnote: "Repeated once a day until there is room again.",
+      path: host ? "/" : `/applications/${target.id}`,
+      data: host
+        ? { target: "server" }
+        : { applicationName: target.name, applicationId: target.id },
+    },
+  );
+}
+
+export function notifyMemoryRecovery(target: string): Promise<void> {
+  return reportRecovery(memoryKey(target));
+}

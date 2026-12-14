@@ -537,6 +537,9 @@
   justify-content: flex-end;
 }
 
+/* A form opened in place must not stretch the buttons beside it. */
+.project__actions:has(> .form) { align-items: flex-start; }
+
 .server__error {
   color: var(--danger);
   font-family: var(--font-display);

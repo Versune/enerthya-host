@@ -30,4 +30,12 @@ describe("readStats", () => {
     });
     expect(readStats({}).memoryLimit).toBe(0);
   });
+
+  it("leaves out the files the kernel would drop, with either cgroup version", () => {
+    const used = (stats: object) =>
+      readStats({ memory_stats: { usage: 1_000, limit: 4_096, stats } }).memoryUsed;
+    expect(used({ inactive_file: 700 })).toBe(300);
+    expect(used({ total_inactive_file: 600 })).toBe(400);
+    expect(used({ inactive_file: 1_200 })).toBe(1_000);
+  });
 });

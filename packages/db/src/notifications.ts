@@ -71,6 +71,22 @@ export async function deleteNotificationChannel(
   return rows.length > 0;
 }
 
+export async function updateNotificationEvents(
+  db: Database,
+  organizationId: string,
+  id: string,
+  events: string[],
+): Promise<boolean> {
+  const rows = await db
+    .update(notificationChannels)
+    .set({ events })
+    .where(
+      and(eq(notificationChannels.id, id), eq(notificationChannels.organizationId, organizationId)),
+    )
+    .returning({ id: notificationChannels.id });
+  return rows.length > 0;
+}
+
 /** Whose channels hear about a failure. `install` is the account that set it up. */
 export type NoticeScope = { applicationId: string } | { databaseId: string } | "install";
 

@@ -25,7 +25,7 @@ See the [latest published release](https://github.com/Versune/enerthya-host/rele
 | Backups | `pg_dump`, a restore into a throwaway server before it counts, and upload to an S3-compatible bucket when configured |
 | Managed Postgres | one-click database with its own volume and a generated password, provisioned by the worker |
 | Metrics | CPU and memory per running container, read on demand, and once a minute into Postgres for seven days; a time nobody could measure is a gap in the line |
-| Notifications | Discord, generic webhook or email on `deployment.failed`, `backup.failed` and `domain.failed`, chosen per channel; the destination is encrypted at rest |
+| Notifications | Discord, generic webhook or email on `deployment.failed`, `application.failed`, `memory.high`, `backup.failed` and `domain.failed`, chosen per channel and changeable later; the destination is encrypted at rest |
 | Assistant access | MCP over HTTP at `/api/mcp`: reading, and deploying or rolling back when the key was given that permission, with one expiring key per assistant that opens one organization; checked with Claude Code and both generations of the official client: [docs/mcp.md](docs/mcp.md) |
 | Container log | the running container's output, requested over a Postgres channel and tailed by the worker |
 | Deploy log | Each deployment records every step, from the claim to the swap or the failure |

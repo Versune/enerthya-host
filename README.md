@@ -169,8 +169,9 @@ procedure.
   the last hour, day or seven days. The worker stores one sample a minute and drops it after seven
   days; the chart draws the highest of each step and leaves a gap where nothing could be measured.
 - Also works: members, roles and invitations.
-- Also works: notices of a failed deployment, a failed backup (the panel's own included) and a domain
-  that stops working, over Discord, a generic webhook and email. Each channel chooses what it hears.
+- Also works: notices of a failed deployment, an application that stops or keeps restarting, memory that
+  is running out (of an application or of the server), a failed backup (the panel's own included) and a
+  domain that stops working, over Discord, a generic webhook and email. Each channel chooses what it hears.
   A failure that lasts is repeated once a day. The worker sends the email, so the relay credentials
   never reach the panel.
 - Also works: while an application does not answer, a browser gets a page that says so and tries again

@@ -1,10 +1,18 @@
 /** What a notification channel can ask to be told about. */
-export const NOTIFICATION_EVENTS = ["deployment.failed", "backup.failed", "domain.failed"] as const;
+export const NOTIFICATION_EVENTS = [
+  "deployment.failed",
+  "application.failed",
+  "memory.high",
+  "backup.failed",
+  "domain.failed",
+] as const;
 
 export type NotificationEvent = (typeof NOTIFICATION_EVENTS)[number];
 
 const LABELS: Record<NotificationEvent, string> = {
   "deployment.failed": "Failed deployments",
+  "application.failed": "Applications that stop",
+  "memory.high": "Memory running out",
   "backup.failed": "Failed backups",
   "domain.failed": "Domains that stop working",
 };
