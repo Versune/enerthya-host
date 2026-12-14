@@ -249,6 +249,30 @@ test.describe
       await expect(row).toContainText("deploy@e2e.example.com:2222");
       await expect(row).toContainText("host key not pinned");
 
+      // It takes two ports of that machine, so it asks, and only a tested one may.
+      page.on("dialog", (dialog) => dialog.accept());
+      await row.getByRole("button", { name: "Serve domains" }).click();
+      await expect(row.getByRole("alert")).toContainText("Test E2E Box first.");
+
+      const db = suiteDatabase();
+      try {
+        await db.$client`update server set status = 'ready' where name = 'E2E Box'`;
+        await row.getByRole("button", { name: "Serve domains" }).click();
+        await expect(row).toContainText("Starting its proxy…");
+        // No worker in this suite: what it would record is written here.
+        await db.$client`update server set proxy_error = 'Port 80 is already in use on this server.' where name = 'E2E Box'`;
+        await page.reload();
+        await expect(row).toContainText("Domains: Port 80 is already in use on this server.");
+
+        // Removing the row now would leave the proxy there with the ports.
+        await row.getByRole("button", { name: "Remove" }).click();
+        await expect(row.getByRole("alert")).toContainText("E2E Box still serves domains.");
+        await row.getByRole("button", { name: "Stop serving domains" }).click();
+        await expect(row).toContainText("Removing its proxy.");
+        await db.$client`update server set proxy_installed = false where name = 'E2E Box'`;
+      } finally {
+        await db.$client.end();
+      }
       await row.getByRole("button", { name: "Remove" }).click();
       await expect(page.getByText("E2E Box")).toHaveCount(0);
     });
@@ -778,6 +802,11 @@ test.describe
       }
     });
   });
+
+test("choosing which servers serve domains refuses anonymous callers", async ({ request }) => {
+  const response = await request.put("/api/servers/any/domains", { data: { enabled: true } });
+  expect(response.status()).toBe(401);
+});
 
 test("the metric history refuses anonymous readers", async ({ request }) => {
   expect((await request.get("/api/host/metrics")).status()).toBe(401);

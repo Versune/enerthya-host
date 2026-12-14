@@ -1348,6 +1348,25 @@ html {
 
 /* A row with only one trailing item still ends at the card's padding. */
 @media (min-width: 861px) {
+  /* Four controls leave no room for a name beside them: the facts about the
+     runtime go under it, and what the server says about itself keeps a line. */
+  .server {
+    grid-template-columns: minmax(0, 1fr) auto;
+    row-gap: var(--s-3);
+  }
+
+  .server__meta {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    justify-self: start;
+  }
+
+  .server__actions {
+    grid-column: 2;
+    grid-row: 1;
+    align-self: start;
+  }
+
   .project > :nth-child(2):last-child {
     grid-column: 2 / -1;
     justify-self: end;

@@ -1,6 +1,6 @@
 import { and, asc, eq, inArray, isNull, or, sql } from "drizzle-orm";
 import type { Database } from "./client";
-import { applications, deployments, servers } from "./schema";
+import { applications, deployments, domains, servers } from "./schema";
 
 /**
  * Server queries live in the db package so the web app never imports
@@ -23,6 +23,10 @@ export const SERVER_SUMMARY = {
   lastProbeError: servers.lastProbeError,
   hostKeyFingerprint: servers.hostKeyFingerprint,
   lastSeenAt: servers.lastSeenAt,
+  servesDomains: servers.servesDomains,
+  proxyInstalled: servers.proxyInstalled,
+  proxySeenAt: servers.proxySeenAt,
+  proxyError: servers.proxyError,
 };
 
 export type ServerSummary = {
@@ -40,6 +44,12 @@ export type ServerSummary = {
   lastProbeError: string | null;
   hostKeyFingerprint: string | null;
   lastSeenAt: Date | null;
+  /** A remote server whose ports 80 and 443 the proxy may use. */
+  servesDomains: boolean;
+  /** True until the proxy is seen to be gone, also after it was turned off. */
+  proxyInstalled: boolean;
+  proxySeenAt: Date | null;
+  proxyError: string | null;
 };
 
 export function selectServers(db: Database, organizationId: string): Promise<ServerSummary[]> {
@@ -112,6 +122,7 @@ export type DeployServer = {
   lastProbeAt: Date | null;
   dockerVersion: string | null;
   hostKeyFingerprint: string | null;
+  servesDomains: boolean;
   /** Decrypted by the worker for this connection only; never leaves it. */
   privateKeyEncrypted: string | null;
 };
@@ -196,12 +207,53 @@ export async function selectDeployServer(db: Database, id: string): Promise<Depl
       lastProbeAt: servers.lastProbeAt,
       dockerVersion: servers.dockerVersion,
       hostKeyFingerprint: servers.hostKeyFingerprint,
+      servesDomains: servers.servesDomains,
       privateKeyEncrypted: servers.privateKeyEncrypted,
     })
     .from(servers)
     .where(eq(servers.id, id))
     .limit(1);
   return row ?? null;
+}
+
+export type ProxyServer = RemoteServer & { name: string; servesDomains: boolean };
+
+const proxyServer = { ...remoteServer, name: servers.name, servesDomains: servers.servesDomains };
+
+/** The remote servers with a proxy to keep, and those with one left to remove. */
+export function selectProxyServers(db: Database): Promise<ProxyServer[]> {
+  return db
+    .select(proxyServer)
+    .from(servers)
+    .where(and(eq(servers.isLocal, false), eq(servers.proxyInstalled, true)));
+}
+
+/** One of them, read again under its lock: an admin may have turned it off meanwhile. */
+export async function selectProxyServer(db: Database, id: string): Promise<ProxyServer | null> {
+  const [row] = await db
+    .select(proxyServer)
+    .from(servers)
+    .where(and(eq(servers.id, id), eq(servers.isLocal, false)))
+    .limit(1);
+  return row ?? null;
+}
+
+export async function recordProxyState(
+  db: Database,
+  id: string,
+  state: { proxyInstalled?: boolean; proxySeenAt?: Date | null; proxyError: string | null },
+): Promise<void> {
+  await db.update(servers).set(state).where(eq(servers.id, id));
+}
+
+/** Domains of the applications placed on a server. */
+export async function countServerDomains(db: Database, id: string): Promise<number> {
+  const rows = await db
+    .select({ id: domains.id })
+    .from(domains)
+    .innerJoin(applications, eq(domains.applicationId, applications.id))
+    .where(eq(applications.serverId, id));
+  return rows.length;
 }
 
 /** The server an application is placed on, as the deploy path sees it. */

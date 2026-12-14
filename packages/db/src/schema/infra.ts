@@ -67,6 +67,17 @@ export const servers = pgTable(
     // SHA256 base64 of the host key, pinned on first successful probe.
     hostKeyFingerprint: text("host_key_fingerprint"),
     lastSeenAt: timestamp("last_seen_at", { withTimezone: true }),
+    /** An admin gave ports 80 and 443 of this remote server to the proxy. */
+    servesDomains: boolean("serves_domains").notNull().default(false),
+    /**
+     * There may be a proxy over there: true from the moment one is asked for
+     * until it is seen to be gone, so no server is forgotten with one on it.
+     */
+    proxyInstalled: boolean("proxy_installed").notNull().default(false),
+    /** When that proxy last took its routes; null until it first does. */
+    proxySeenAt: timestamp("proxy_seen_at", { withTimezone: true }),
+    /** Why the last attempt failed; null while it works. */
+    proxyError: text("proxy_error"),
     createdAt,
     updatedAt,
   },

@@ -113,23 +113,23 @@ export default async function ApplicationPage({ params }: { params: Promise<{ id
         </section>
       ) : null}
 
-      {isRemote ? (
+      {isRemote && !application.serverServesDomains && domainList.length === 0 ? (
         <section className="page__section">
-          <h2 className="section-head__title">Serving</h2>
+          <h2 className="section-head__title">Domains</h2>
           <p className="page__lede">
-            This application runs on {application.serverName}. This release does not install a proxy
-            on a remote host, so it has no domain and no public URL: the container answers on that
-            host's loopback only, and a domain added here could not be served. Deploying it works;
-            opening it from this panel does not, yet.
+            This application runs on {application.serverName}, which does not serve domains: the
+            container answers on that server's loopback only. Choose <strong>Serve domains</strong>{" "}
+            for it on the <Link href="/servers">Servers</Link> page, then add a domain here.
           </p>
         </section>
       ) : application.kind !== "service" ? (
         <section className="page__section">
           <h2 className="section-head__title">Domains</h2>
           <p className="page__lede">
-            Point the domain's DNS at this server, then add it here. While a deployment is running,
-            the proxy obtains the certificate and serves the domain right away. The worker checks
-            from this server whether each one works.
+            Point the domain's DNS at{" "}
+            {isRemote ? `${application.serverName} (${application.serverHost})` : "this server"},
+            then add it here. While a deployment is running, the proxy obtains the certificate and
+            serves the domain right away. The worker checks from this server whether each one works.
           </p>
           <RefreshWhileWaiting waiting={domainList.some((domain) => domain.status === "pending")} />
 
@@ -138,7 +138,9 @@ export default async function ApplicationPage({ params }: { params: Promise<{ id
               <strong className="label">No domains</strong>
               <p>
                 {canWrite
-                  ? "Add one below once its DNS record points here."
+                  ? isRemote
+                    ? "Add one below once its DNS record points there."
+                    : "Add one below once its DNS record points here."
                   : "An admin can add domains here."}
               </p>
             </div>

@@ -3,6 +3,7 @@ import { formatDistanceToNow } from "date-fns";
 import { Plus, Server } from "lucide-react";
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
+import { RefreshWhileWaiting } from "@/components/applications/DomainStatus";
 import { ServerActions } from "@/components/servers/ServerActions";
 import { ServerForm } from "@/components/servers/ServerForm";
 import { PageHeader } from "@/components/shell/PageHeader";
@@ -37,6 +38,18 @@ function runtimeLabel(server: ServerRow): string {
   return `${server.runtime} ${server.dockerVersion}`;
 }
 
+/** What the proxy of a remote server is doing, or null when it has none. */
+function proxyNote(server: ServerRow): string | null {
+  if (server.isLocal) return null;
+  if (!server.servesDomains) {
+    return server.proxyInstalled
+      ? "Removing its proxy. This waits until the server answers."
+      : null;
+  }
+  if (server.proxyError) return null;
+  return server.proxySeenAt ? "Serves domains." : "Starting its proxy…";
+}
+
 export default async function ServersPage() {
   const context = await currentOrganization();
   if (!context) redirect("/sign-in");
@@ -59,6 +72,14 @@ export default async function ServersPage() {
         test checks that the container daemon answers, not only that SSH does.
       </PageHeader>
 
+      <RefreshWhileWaiting
+        waiting={servers.some(
+          (server) =>
+            !server.proxyError &&
+            (server.servesDomains ? !server.proxySeenAt : server.proxyInstalled),
+        )}
+      />
+
       <ul className="servers">
         {servers.map((server) => (
           <li className="server" key={server.id}>
@@ -70,6 +91,10 @@ export default async function ServersPage() {
               {server.lastProbeError ? (
                 <span className="server__error">{server.lastProbeError}</span>
               ) : null}
+              {server.proxyError ? (
+                <span className="server__error">Domains: {server.proxyError}</span>
+              ) : null}
+              {proxyNote(server) ? <span className="server__note">{proxyNote(server)}</span> : null}
               <span className="server__note">
                 {server.lastProbeAt ? (
                   <time
@@ -109,6 +134,7 @@ export default async function ServersPage() {
                 id={server.id}
                 isLocal={server.isLocal}
                 hasHostKey={Boolean(server.hostKeyFingerprint)}
+                servesDomains={server.servesDomains}
               />
             ) : null}
           </li>

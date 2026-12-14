@@ -1,12 +1,7 @@
 import { connectRuntime } from "@enerthya/core/runtime";
-import {
-  getDb,
-  type PublishedDeploymentPort,
-  type PublishedPort,
-  updateDatabasePorts,
-  updateDeploymentPorts,
-} from "@enerthya/db";
+import { getDb, updateDatabasePorts, updateDeploymentPorts } from "@enerthya/db";
 import { logger } from "./log";
+import { observePublishedPorts } from "./observed-ports";
 import { publishAllRoutes, routesAreMissing } from "./proxy-server";
 
 const INTERVAL_MS = 10_000;
@@ -29,25 +24,7 @@ export async function syncPublishedPorts(): Promise<{
   const runtime = await connectRuntime();
   if (!runtime) return { deployments: [], databases: [] };
 
-  // Stopped containers publish nothing and are not listed.
-  const containers = await runtime.client.listContainers({
-    filters: { label: ["enerthya.managed=true"] },
-  });
-
-  const deployments: PublishedDeploymentPort[] = [];
-  const databases: PublishedPort[] = [];
-  for (const container of containers) {
-    const labels = container.Labels ?? {};
-    // A verification server carries its database's data, not its address.
-    if (labels["enerthya.verification"]) continue;
-    const port = container.Ports?.find((entry) => entry.PublicPort)?.PublicPort;
-    if (!port) continue;
-    const deployment = labels["enerthya.deployment"];
-    const database = labels["enerthya.database"];
-    if (deployment) deployments.push({ id: deployment, containerId: container.Id, port });
-    else if (database) databases.push({ id: database, port });
-  }
-
+  const { deployments, databases } = await observePublishedPorts(runtime.client);
   const db = getDb();
   return {
     deployments: await updateDeploymentPorts(db, deployments),

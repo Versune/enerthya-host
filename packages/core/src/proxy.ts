@@ -1,3 +1,4 @@
+import { request as httpRequest } from "node:http";
 import { domainCheckPath, domainCheckToken } from "./domain-check";
 import { isValidHostname, isValidPort } from "./hostname";
 import { UNAVAILABLE_STATUSES, unavailablePage } from "./unavailable-page";
@@ -100,12 +101,16 @@ function unavailableRoutes(): CaddyErrorRoute[] {
  * parse fails the whole /load, which would block every other route too, and a
  * duplicate host silently picks a winner by sort order.
  *
+ * `holdPorts` listens on :80 even without a domain, so a port another program
+ * uses is found when a server is asked to serve domains and not at the first one.
+ *
  * With `checkToken`, each domain also answers its secret path on both ports;
  * see `domain-check.ts`.
  */
 export function caddyConfig(
   routes: ProxyRoute[],
   checkToken?: (hostname: string) => string,
+  { holdPorts = false }: { holdPorts?: boolean } = {},
 ): CaddyConfig {
   const seen = new Set<string>();
   for (const route of routes) {
@@ -164,7 +169,9 @@ export function caddyConfig(
           },
           // Caddy adds its redirects to a server that already listens on :80,
           // after these routes.
-          ...(checks.length > 0 ? { [CHECK_SERVER]: { listen: [":80"], routes: checks } } : {}),
+          ...(checks.length > 0 || holdPorts
+            ? { [CHECK_SERVER]: { listen: [":80"], routes: checks } }
+            : {}),
         },
       },
     },
@@ -192,24 +199,59 @@ export async function proxyLostRoutes(adminUrl: string): Promise<boolean> {
   }
 }
 
-/** Sends the whole config to Caddy's admin API, replacing what was there. */
-export async function publishRoutes(adminUrl: string, routes: ProxyRoute[]): Promise<void> {
+/**
+ * Sends the whole config to Caddy's admin API, replacing what was there. Through
+ * a tunnel the address is not the one Caddy knows itself by, and it refuses both
+ * a host and an origin it was not told about, so `origin` names them apart.
+ */
+export async function publishRoutes(
+  adminUrl: string,
+  routes: ProxyRoute[],
+  { origin, holdPorts }: { origin?: string; holdPorts?: boolean } = {},
+): Promise<void> {
   const base = adminUrl.replace(/\/$/, "");
-  const response = await fetch(`${base}/load`, {
-    method: "POST",
-    headers: {
-      "content-type": "application/json",
-      // Caddy's admin endpoint checks the request origin. Node's fetch sends
-      // browser-ish request headers, so the check runs and needs a real origin
-      // from the allowed list rather than the empty one it would otherwise see.
-      origin: base,
-    },
-    body: JSON.stringify(caddyConfig(routes, domainCheckToken)),
-    signal: AbortSignal.timeout(10_000),
-  });
-  if (!response.ok) {
-    throw new Error(
-      `The proxy refused the configuration (${response.status}): ${(await response.text()).slice(0, 200)}`,
-    );
+  const { status, body } = await postJson(
+    `${base}/load`,
+    // Caddy's admin endpoint checks who is asking. It needs a real origin from
+    // its allowed list rather than the empty one it would otherwise see.
+    { origin: origin ?? base, host: new URL(origin ?? base).host },
+    JSON.stringify(caddyConfig(routes, domainCheckToken, { holdPorts })),
+  );
+  if (status < 200 || status >= 300) {
+    throw new Error(`The proxy refused the configuration (${status}): ${body.slice(0, 300)}`);
   }
+}
+
+/** `fetch` drops a `host` header without a word, and the tunnel needs one. */
+function postJson(
+  url: string,
+  headers: Record<string, string>,
+  payload: string,
+): Promise<{ status: number; body: string }> {
+  return new Promise((resolve, reject) => {
+    const request = httpRequest(
+      url,
+      {
+        method: "POST",
+        agent: false,
+        headers: {
+          ...headers,
+          "content-type": "application/json",
+          "content-length": Buffer.byteLength(payload),
+        },
+        signal: AbortSignal.timeout(10_000),
+      },
+      (response) => {
+        let body = "";
+        response.setEncoding("utf8");
+        response.on("data", (chunk: string) => {
+          body += chunk;
+        });
+        response.on("error", reject);
+        response.on("end", () => resolve({ status: response.statusCode ?? 0, body }));
+      },
+    );
+    request.on("error", reject);
+    request.end(payload);
+  });
 }

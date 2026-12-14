@@ -2,11 +2,13 @@ import { randomUUID } from "node:crypto";
 import os from "node:os";
 import { decryptSecret, encryptSecret, probeServer } from "@enerthya/core";
 import {
+  countServerDomains,
   findServer,
   getDb,
   hasLocalServer,
   insertServer,
   insertServerIfMissing,
+  notifyChannel,
   patchServer,
   removeServer,
   type ServerSummary,
@@ -15,6 +17,9 @@ import {
 import { detectRuntimes, localRuntimeSocket } from "@/lib/runtime";
 
 export type ServerRow = ServerSummary;
+
+/** A request the panel understood and will not do; the message says why. */
+export class ServerRefusal extends Error {}
 
 export function listServers(organizationId: string): Promise<ServerRow[]> {
   return selectServers(getDb(), organizationId);
@@ -77,8 +82,55 @@ export function createServer(input: {
   });
 }
 
-export function deleteServer(organizationId: string, id: string): Promise<boolean> {
-  return removeServer(getDb(), organizationId, id);
+export async function deleteServer(organizationId: string, id: string): Promise<boolean> {
+  const db = getDb();
+  const row = await findServer(db, organizationId, id);
+  if (!row) return false;
+  // Without the row nobody can reach that proxy again, and it would keep the
+  // ports. A server that is gone for good has to be removable all the same.
+  if (row.status === "ready" && row.proxyInstalled) {
+    throw new ServerRefusal(
+      `${row.name} still serves domains. Turn that off first, so its proxy is removed. If the server no longer exists, test it and then remove it.`,
+    );
+  }
+  return removeServer(db, organizationId, id);
+}
+
+/**
+ * Asks the worker to install the proxy on a remote server, or to remove it. The
+ * row holds what was asked for; the worker repeats its attempts until the
+ * server agrees, so a lost notification only delays it.
+ */
+export async function setServesDomains(
+  organizationId: string,
+  id: string,
+  enabled: boolean,
+): Promise<ServerRow | null> {
+  const db = getDb();
+  const row = await findServer(db, organizationId, id);
+  if (!row) return null;
+  if (row.isLocal) {
+    throw new ServerRefusal("This machine serves domains through the proxy of the install.");
+  }
+  if (enabled && row.status !== "ready") {
+    throw new ServerRefusal(`Test ${row.name} first. It has to be ready before it serves domains.`);
+  }
+  if (!enabled) {
+    const count = await countServerDomains(db, id);
+    if (count > 0) {
+      throw new ServerRefusal(
+        `${count === 1 ? "1 domain is" : `${count} domains are`} served from ${row.name}. Remove ${count === 1 ? "it" : "them"} from the applications there first.`,
+      );
+    }
+  }
+  const server = await patchServer(db, id, {
+    servesDomains: enabled,
+    ...(enabled && !row.proxyInstalled ? { proxyInstalled: true, proxySeenAt: null } : {}),
+    proxyError: null,
+    updatedAt: new Date(),
+  });
+  await notifyChannel(db, "server_proxy", "{}").catch(() => undefined);
+  return server;
 }
 
 /**

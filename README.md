@@ -195,10 +195,12 @@ procedure.
   and roll back; none deletes, changes a setting or reads a stored secret. See
   [Using the panel with an AI assistant](docs/mcp.md).
 - Deploys run on the install's runtime, or on a remote Docker host over SSH for a single container,
-  with its output, metrics and terminal. A remote application serves no domain yet. To remove one whose
-  server is gone for good, remove the server first.
+  with its output, metrics and terminal. A remote server can serve the domains of its applications:
+  choose **Serve domains** for it, and the worker runs a Caddy there on ports 80 and 443. See
+  [Domains on another server](docs/remote-domains.md). To remove an application whose server is gone
+  for good, remove the server first.
   The worker resumes interrupted steps from database checkpoints.
-- Next capabilities are tracked in the roadmap, including domains, metrics and
+- Next capabilities are tracked in the roadmap, including host metrics and
   databases on remote hosts.
 
 See `ROADMAP.md` for what ships next, `CLAUDE.md` for the architecture rules and the stage order,
