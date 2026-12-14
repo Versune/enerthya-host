@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.4.0](https://github.com/Versune/enerthya-host/compare/v1.3.0...v1.4.0) (2026-12-14)
+
+
+### Features
+
+* keep seven days of CPU and memory ([#279](https://github.com/Versune/enerthya-host/issues/279)) ([52cd377](https://github.com/Versune/enerthya-host/commit/52cd377e1d91d247e018cee5bc6b94a696733230))
+
 ## [1.3.0](https://github.com/Versune/enerthya-host/compare/v1.2.0...v1.3.0) (2026-12-14)
 
 
