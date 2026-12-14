@@ -93,6 +93,8 @@ services:
       REDIS_URL: redis://127.0.0.1:${REDIS_PORT:-6379}
       DOCKER_HOST: unix:///var/run/docker.sock
       CADDY_ADMIN_URL: http://127.0.0.1:2019
+      # Where the panel opens, for the link in a notice.
+      BETTER_AUTH_URL: ${BETTER_AUTH_URL:-http://127.0.0.1:8420}
       ENCRYPTION_KEY: ${ENCRYPTION_KEY:?set ENCRYPTION_KEY in .env}
       ENERTHYA_VERSION: ${ENERTHYA_VERSION:-}
       ENERTHYA_PANEL_BACKUP_DIR: /data/enerthya/panel-backups

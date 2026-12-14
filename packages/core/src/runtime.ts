@@ -156,14 +156,32 @@ export function missingRuntimeMessage(): string {
   return "No container runtime answered. Set DOCKER_HOST to the Docker socket, or start the Podman API service (podman system service --time 0).";
 }
 
+/** The common reasons in words; anything else keeps what the runtime said. */
+function whyNotPulled(reason: string): string {
+  if (/connection refused|no such host|i\/o timeout|context deadline|TLS handshake/i.test(reason)) {
+    return `The registry did not answer. (${reason})`;
+  }
+  if (/access denied|unauthorized|not found|manifest unknown|does not exist/i.test(reason)) {
+    return `It does not exist, or it is private. (${reason})`;
+  }
+  return reason;
+}
+
 export async function pullImage(client: Docker, reference: string): Promise<void> {
-  const stream = await client.pull(reference);
-  await new Promise<void>((resolve, reject) => {
-    client.modem.followProgress(stream, (error: Error | null) => {
-      if (error) reject(new Error(`Could not pull ${reference}: ${error.message}`));
-      else resolve();
+  try {
+    // An image the registry refuses fails here, one that breaks midway below.
+    const stream = await client.pull(reference);
+    await new Promise<void>((resolve, reject) => {
+      client.modem.followProgress(stream, (error: Error | null) =>
+        error ? reject(error) : resolve(),
+      );
     });
-  });
+  } catch (error) {
+    const reason = (error instanceof Error ? error.message : String(error))
+      .replace(/^\(HTTP code \d+\) [^-]* - /, "")
+      .trim();
+    throw new Error(`Could not download the image ${reference}. ${whyNotPulled(reason)}`);
+  }
 }
 
 export async function buildImage(

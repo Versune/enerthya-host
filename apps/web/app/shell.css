@@ -671,6 +671,11 @@
   font-weight: 600;
 }
 
+.removal .field,
+.removal .project__actions {
+  margin-top: var(--s-3);
+}
+
 .removal__choice {
   display: flex;
   align-items: center;

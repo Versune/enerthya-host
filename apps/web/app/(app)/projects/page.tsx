@@ -5,7 +5,9 @@ import { redirect } from "next/navigation";
 import { ProjectActions } from "@/components/projects/ProjectActions";
 import { ProjectForm } from "@/components/projects/ProjectForm";
 import { PageHeader } from "@/components/shell/PageHeader";
+import { listApplications } from "@/lib/applications";
 import { currentOrganization } from "@/lib/current-org";
+import { listManagedDatabases } from "@/lib/databases";
 import { listProjects } from "@/lib/projects";
 
 export const dynamic = "force-dynamic";
@@ -18,7 +20,11 @@ export default async function ProjectsPage() {
   const context = await currentOrganization();
   if (!context) redirect("/sign-in");
 
-  const projects = await listProjects(context.organization.id);
+  const [projects, applications, databases] = await Promise.all([
+    listProjects(context.organization.id),
+    listApplications(context.organization.id),
+    listManagedDatabases(context.organization.id),
+  ]);
   const canWrite = roleAtLeast(context.role, "admin");
 
   return (
@@ -59,7 +65,20 @@ export default async function ProjectsPage() {
                   </li>
                 ))}
               </ul>
-              {canWrite ? <ProjectActions id={project.id} /> : null}
+              {canWrite ? (
+                <ProjectActions
+                  id={project.id}
+                  name={project.name}
+                  applications={applications
+                    .filter((application) => application.projectId === project.id)
+                    .map((application) => application.name)}
+                  databases={databases
+                    .filter((database) =>
+                      project.environments.some(({ id }) => id === database.environmentId),
+                    )
+                    .map((database) => database.name)}
+                />
+              ) : null}
             </li>
           ))}
         </ul>

@@ -10,6 +10,7 @@ import { PageHeader } from "@/components/shell/PageHeader";
 import { listApplications } from "@/lib/applications";
 import { currentOrganization } from "@/lib/current-org";
 import { listRollbackCandidates } from "@/lib/deployments";
+import { listHostnames } from "@/lib/domains";
 import { listProjects } from "@/lib/projects";
 import { ensureLocalServer, listServers } from "@/lib/servers";
 
@@ -26,11 +27,12 @@ export default async function ApplicationsPage() {
   // The server picker needs the local row to exist, and only a server that
   // passed a connection test can be chosen; the local row is always allowed.
   await ensureLocalServer(context.organization.id);
-  const [applications, projects, rollbackCandidates, servers] = await Promise.all([
+  const [applications, projects, rollbackCandidates, servers, hostnames] = await Promise.all([
     listApplications(context.organization.id),
     listProjects(context.organization.id),
     listRollbackCandidates(context.organization.id),
     listServers(context.organization.id),
+    listHostnames(context.organization.id),
   ]);
   const rollbackable = new Set(rollbackCandidates.map((candidate) => candidate.applicationId));
   const canWrite = roleAtLeast(context.role, "admin");
@@ -92,6 +94,10 @@ export default async function ApplicationsPage() {
                 {canWrite ? (
                   <ApplicationActions
                     id={application.id}
+                    name={application.name}
+                    hostnames={hostnames
+                      .filter((domain) => domain.applicationId === application.id)
+                      .map((domain) => domain.hostname)}
                     canRollback={rollbackable.has(application.id)}
                     mayHoldData={application.kind === "compose" || Boolean(application.dataPaths)}
                   />

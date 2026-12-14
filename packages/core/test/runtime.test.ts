@@ -6,6 +6,7 @@ import {
   describeRuntime,
   isHealthy,
   portBindings,
+  pullImage,
   waitForHealthy,
 } from "../src/runtime";
 
@@ -133,6 +134,40 @@ describe("waitForHealthy", () => {
           "did not pass within 1s",
         );
       },
+    );
+  });
+});
+
+describe("pullImage", () => {
+  const refuses = (message: string) =>
+    ({ pull: async () => Promise.reject(new Error(message)) }) as never;
+
+  it.each([
+    [
+      '(HTTP code 500) server error - Get "http://127.0.0.1:9/v2/": dial tcp 127.0.0.1:9: connect: connection refused ',
+      "The registry did not answer.",
+    ],
+    [
+      "(HTTP code 404) no such image - pull access denied for nope, repository does not exist",
+      "It does not exist, or it is private.",
+    ],
+    ["(HTTP code 500) server error - no space left on device", "no space left on device"],
+  ])("says why in words: %s", async (raw, expected) => {
+    const failure = await pullImage(refuses(raw), "shop:1").catch((error: Error) => error.message);
+    expect(failure).toContain(`Could not download the image shop:1. ${expected}`);
+    expect(failure).not.toContain("HTTP code");
+  });
+
+  it("explains a download that breaks midway too", async () => {
+    const client = {
+      pull: async () => ({}),
+      modem: {
+        followProgress: (_: unknown, done: (error: Error | null) => void) =>
+          done(new Error("unexpected EOF")),
+      },
+    } as never;
+    await expect(pullImage(client, "shop:1")).rejects.toThrow(
+      "Could not download the image shop:1. unexpected EOF",
     );
   });
 });
