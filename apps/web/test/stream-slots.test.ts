@@ -41,7 +41,7 @@ describe("a stream gives its slot back", () => {
     try {
       for (let asked = 0; asked <= MAX_CONCURRENT_LISTENERS; asked += 1) {
         const answer = host.GET(new Request("http://panel/api/host/stats"));
-        await vi.advanceTimersByTimeAsync(10_000);
+        await vi.advanceTimersByTimeAsync(5_000);
         expect((await answer).status).toBe(504);
       }
       expect(activeListenerSlots()).toBe(0);

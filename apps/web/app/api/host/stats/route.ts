@@ -52,9 +52,13 @@ export async function GET(request: Request) {
         serverId ? JSON.stringify({ id: requestId, serverId }) : requestId,
       ),
     );
-    setTimeout(() => {
-      void listener.close().then(() => resolve(null));
-    }, 10_000);
+    // A remote server answers over SSH after a one-second CPU sample.
+    setTimeout(
+      () => {
+        void listener.close().then(() => resolve(null));
+      },
+      serverId ? 10_000 : 5_000,
+    );
   });
 
   release();
