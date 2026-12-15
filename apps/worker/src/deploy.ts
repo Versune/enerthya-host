@@ -4,6 +4,7 @@ import { join, resolve, sep } from "node:path";
 import { type ComposePlan, type ComposeService, planStack } from "@enerthya/core/compose";
 import { decryptSecret } from "@enerthya/core/crypto";
 import { dataVolumeName } from "@enerthya/core/data-paths";
+import { DISK_FREE_COMMAND, diskRefusal, parseDiskFree } from "@enerthya/core/disk";
 import { APPLICATION_LABEL, IMAGES_KEPT } from "@enerthya/core/image-retention";
 import { isPermittedMountSource } from "@enerthya/core/mounts";
 import { publishRoutes } from "@enerthya/core/proxy";
@@ -37,6 +38,7 @@ import {
   connectServerRuntime,
   openDaemonSocket,
   openHealthcheckTunnel,
+  runServerCommand,
   type ServerTarget,
 } from "@enerthya/core/transport";
 import {
@@ -313,6 +315,23 @@ async function executeDeployment(
     return;
   }
   await log(`Limits: ${describeLimits(target)}${target.kind === "compose" ? " per service" : ""}.`);
+
+  // A full disk on another machine otherwise fails mid-pull, after the work began.
+  if (remote && server) {
+    const free = await runServerCommand(remote, DISK_FREE_COMMAND)
+      .then(parseDiskFree)
+      .catch(async (error: unknown) => {
+        await log(
+          `Could not read the free disk space of ${server.name}: ${error instanceof Error ? error.message : String(error)}`,
+        );
+        return null;
+      });
+    const diskProblem = diskRefusal(free, server.name);
+    if (diskProblem) {
+      await failBeforeWork(db, deploymentId, log, diskProblem);
+      return;
+    }
+  }
 
   let contextDir: string | null = null;
   let containerId: string | null = null;

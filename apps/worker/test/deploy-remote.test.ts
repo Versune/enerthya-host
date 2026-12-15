@@ -29,6 +29,8 @@ const state = vi.hoisted(() => ({
   /** Set by a test to make the health check fail as a closed channel does. */
   healthyError: undefined as string | undefined,
   proxyRefusal: undefined as string | undefined,
+  /** Kilobytes `df` reports free on the remote host. */
+  diskFreeKb: 50_000_000,
 }));
 
 function client(name: string, options: { failRemove?: boolean } = {}): FakeClient {
@@ -56,6 +58,8 @@ vi.mock("@enerthya/core/proxy", () => ({
 }));
 
 vi.mock("@enerthya/core/transport", () => ({
+  runServerCommand: async () =>
+    `Filesystem 1024-blocks Used Available Capacity Mounted on\n/dev/sda1 100000000 1 ${state.diskFreeKb} 50% /`,
   connectServerRuntime: async (target: { id?: string; host?: string } | null) => {
     state.connects.push(target);
     const next = state.clients[state.connects.length - 1] ?? null;
@@ -242,6 +246,7 @@ describe("runDeployment — a remote host", () => {
     state.logs.length = 0;
     state.transitions.length = 0;
     state.healthyError = undefined;
+    state.diskFreeKb = 50_000_000;
     state.proxyRefusal = undefined;
     process.env.CADDY_ADMIN_URL = "http://127.0.0.1:2019";
   });
@@ -319,6 +324,17 @@ describe("runDeployment — a remote host", () => {
     // Nothing was pulled, started or even connected to: the guard runs first.
     expect(state.calls).not.toContain("create");
     expect(state.connects).toEqual([]);
+    expect(state.transitions.map((entry) => entry.to)).not.toContain("running");
+  });
+
+  it("refuses a server without the disk a pull needs, before anything is created", async () => {
+    state.diskFreeKb = 500_000;
+
+    await runDeployment("dep_1");
+
+    expect(lastFailure()).toMatch(/has 0\.5 GB free where Docker keeps its images/);
+    expect(state.calls).not.toContain("create");
+    expect(state.calls).not.toContain("stop:old-container");
     expect(state.transitions.map((entry) => entry.to)).not.toContain("running");
   });
 
