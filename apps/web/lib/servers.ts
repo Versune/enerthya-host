@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import os from "node:os";
 import { decryptSecret, encryptSecret, probeServer } from "@enerthya/core";
 import {
+  countServerDatabases,
   countServerDomains,
   findServer,
   getDb,
@@ -91,6 +92,14 @@ export async function deleteServer(organizationId: string, id: string): Promise<
   if (row.status === "ready" && row.proxyInstalled) {
     throw new ServerRefusal(
       `${row.name} still serves domains. Turn that off first, so its proxy is removed. If the server no longer exists, test it and then remove it.`,
+    );
+  }
+  // The row is how the worker reaches those databases; without it they would
+  // read as this machine's, and a removal would look for them here.
+  const holding = await countServerDatabases(db, id);
+  if (holding > 0) {
+    throw new ServerRefusal(
+      `${row.name} still runs ${holding === 1 ? "a managed database" : `${holding} managed databases`}. Remove ${holding === 1 ? "it" : "them"} first.`,
     );
   }
   return removeServer(db, organizationId, id);

@@ -374,10 +374,16 @@ the database already knows which container belongs to which deployment.
    `CLAUDE.md` says.
 4. **Observability and teardown.** Logs, container stats, terminal, host stats; the orphan sweep,
    application/project/organization removal and server deletion across hosts.
-5. **Databases.** Provision and deprovision on the target host, backups dumped over the tunnel, restore
-   verification on the same host. Document the cost: the dump crosses the network twice (out of the
-   remote container to the worker, back to the verification container) and `execCapture` caps a dump at
-   256 MB.
+5. **Databases** (done). `database.server_id` names the host; the panel offers this machine and every
+   `ready` remote server, and refuses a server of another organization or one without a recent probe,
+   as for an application. Provisioning, removal, backups, restores and dropping a restore all connect
+   to that server through `connectServerById`; a removed server is refused, never read as this
+   machine, and a server that still runs a managed database cannot be removed. The verification
+   server is started on the same host and the dump reaches it through `putArchive`, so no host path
+   is shared. The sweep of leftover verifiers visits every `ready` remote server too. The cost: the
+   dump crosses the network twice (out of the remote container to the worker, back to the
+   verification container), `execCapture` caps a dump at 256 MB, and only applications on that same
+   server reach the database by name; the "from the host" address is that server's loopback.
 
 ## Open questions
 

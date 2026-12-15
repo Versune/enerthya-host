@@ -100,7 +100,18 @@ export type ManagedDatabaseJobRow = {
   version: string;
   volumeName: string;
   credentialsEncrypted: string;
+  /** Null: this machine. */
+  serverId: string | null;
 };
+
+/** How many managed databases run on one server. */
+export async function countServerDatabases(db: Database, serverId: string): Promise<number> {
+  const [row] = await db
+    .select({ value: count() })
+    .from(databases)
+    .where(eq(databases.serverId, serverId));
+  return row?.value ?? 0;
+}
 
 /** How many managed databases the organization owns. */
 export async function countDatabases(db: Database, organizationId: string): Promise<number> {
@@ -177,6 +188,7 @@ export async function selectManagedDatabaseForWorker(
       version: databases.version,
       volumeName: databases.volumeName,
       credentialsEncrypted: databases.credentialsEncrypted,
+      serverId: databases.serverId,
     })
     .from(databases)
     .where(eq(databases.id, id))
