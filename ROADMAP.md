@@ -48,7 +48,7 @@ See the [latest published release](https://github.com/Versune/enerthya-host/rele
 
 ## Later
 
-- The rest of remote hosts: databases there, the orphan sweep across hosts, and a history of host metrics (a remote server is read on demand today). See the [plan](docs/remote-hosts.md).
+- The rest of remote hosts: databases there and a history of host metrics (a remote server is read on demand today). See the [plan](docs/remote-hosts.md).
 - Published container images, so installing pulls an image that CI has tested.
 
 ## Not planned
