@@ -9,6 +9,9 @@ const listContainers = vi.fn();
 const listVolumes = vi.fn();
 const stop = vi.fn();
 const removeVolume = vi.fn();
+const remoteServers = vi.fn();
+const connectHost = vi.fn();
+const locks: string[] = [];
 
 vi.mock("@enerthya/db", () => ({
   getDb: () => ({}),
@@ -16,10 +19,15 @@ vi.mock("@enerthya/db", () => ({
   selectExistingDatabaseIds: (...args: unknown[]) => existingDatabases(...args),
   selectInFlightApplicationIds: (...args: unknown[]) => inFlight(...args),
   selectDatabaseVolumeNames: (...args: unknown[]) => volumeNames(...args),
-  withAdvisoryLock: async (_db: unknown, _key: string, run: () => Promise<unknown>) => ({
-    locked: true,
-    value: await run(),
-  }),
+  selectReadyRemoteServers: () => remoteServers(),
+  withAdvisoryLock: async (_db: unknown, key: string, run: () => Promise<unknown>) => {
+    locks.push(key);
+    return { locked: true, value: await run() };
+  },
+}));
+
+vi.mock("../src/server-runtime", () => ({
+  connectHost: (...args: unknown[]) => connectHost(...args),
 }));
 
 vi.mock("@enerthya/core/runtime", () => ({
@@ -50,6 +58,9 @@ describe("sweepOrphanResources", () => {
     listVolumes.mockReset().mockResolvedValue({ Volumes: [] });
     stop.mockReset().mockResolvedValue(undefined);
     removeVolume.mockReset().mockResolvedValue(undefined);
+    remoteServers.mockReset().mockResolvedValue([]);
+    connectHost.mockReset();
+    locks.length = 0;
   });
 
   it("removes old orphaned containers and volumes, keeping live ones", async () => {
@@ -101,5 +112,42 @@ describe("sweepOrphanResources", () => {
       volumes: [],
     });
     expect(listContainers).not.toHaveBeenCalled();
+  });
+
+  it("sweeps each ready remote server under its own lock", async () => {
+    const remoteList = vi
+      .fn()
+      .mockResolvedValue([container("c-remote", { "enerthya.application": "app-gone" })]);
+    const remoteStopped = vi.fn();
+    remoteServers.mockResolvedValue([{ id: "srv-1" }]);
+    connectHost.mockResolvedValue({
+      client: { listContainers: remoteList, listVolumes: async () => ({ Volumes: [] }) },
+    });
+    stop.mockImplementation(async (client: { listContainers: unknown }) => {
+      if (client.listContainers === remoteList) remoteStopped();
+    });
+
+    const result = await sweepOrphanResources({ dryRun: false, now: NOW });
+
+    expect(locks).toEqual(["orphan-sweep", "orphan-sweep:srv-1"]);
+    expect(result.containers).toEqual(["c-remote"]);
+    expect(remoteStopped).toHaveBeenCalledOnce();
+  });
+
+  it("skips a remote server that does not answer and keeps going", async () => {
+    remoteServers.mockResolvedValue([{ id: "srv-down" }, { id: "srv-up" }]);
+    connectHost
+      .mockRejectedValueOnce(new Error("Could not reach it over SSH"))
+      .mockResolvedValueOnce({
+        client: {
+          listContainers: async () => [container("c-up", { "enerthya.application": "gone" })],
+          listVolumes: async () => ({ Volumes: [] }),
+        },
+      });
+
+    const result = await sweepOrphanResources({ dryRun: true, now: NOW });
+
+    expect(locks).toEqual(["orphan-sweep", "orphan-sweep:srv-up"]);
+    expect(result.containers).toEqual(["c-up"]);
   });
 });

@@ -254,11 +254,10 @@ What must be built:
   application must be stopped and its route dropped. `stopPreviousContainers` only sees the daemon it
   is given, so the deploy must group the application's running deployments by `server_id` and stop
   each on its own host.
-- **Teardown across hosts** (done for applications, projects and organizations; the sweep still sees
-  this machine only): collect the servers that hold resources for the rows being removed
+- **Teardown across hosts** (done for applications, projects and organizations, and for the sweep): collect the servers that hold resources for the rows being removed
   (`selectApplicationServers`) and act on each. For a removal, an unreachable host fails the job and keeps the row, so the only
   handle on those containers is not lost. For the sweep, a down host is skipped.
-- **The sweep**: `sweepOrphanResources` loops over `ready` servers, takes `orphan-sweep:<serverId>`
+- **The sweep** (done): `sweepOrphanResources` loops over `ready` servers, takes `orphan-sweep:<serverId>`
   instead of one global lock, and keeps the same grace window.
 - **Databases**: `provisionDatabase`, `deprovisionDatabase` and the backup paths in `backup.ts` use
   `connectServerRuntime` from `database.server_id`.
