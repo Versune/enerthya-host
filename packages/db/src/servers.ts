@@ -228,6 +228,14 @@ export function selectProxyServers(db: Database): Promise<ProxyServer[]> {
     .where(and(eq(servers.isLocal, false), eq(servers.proxyInstalled, true)));
 }
 
+/** Remote servers whose last probe answered; the orphan sweep visits each. */
+export function selectReadyRemoteServers(db: Database): Promise<RemoteServer[]> {
+  return db
+    .select(remoteServer)
+    .from(servers)
+    .where(and(eq(servers.isLocal, false), eq(servers.status, "ready")));
+}
+
 /** One of them, read again under its lock: an admin may have turned it off meanwhile. */
 export async function selectProxyServer(db: Database, id: string): Promise<ProxyServer | null> {
   const [row] = await db

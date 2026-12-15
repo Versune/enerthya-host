@@ -1,13 +1,20 @@
-import { connectRuntime, removeVolume, stopAndRemove } from "@enerthya/core/runtime";
+import {
+  connectRuntime,
+  type RuntimeConnection,
+  removeVolume,
+  stopAndRemove,
+} from "@enerthya/core/runtime";
 import {
   getDb,
   selectDatabaseVolumeNames,
   selectExistingApplicationIds,
   selectExistingDatabaseIds,
   selectInFlightApplicationIds,
+  selectReadyRemoteServers,
   withAdvisoryLock,
 } from "@enerthya/db";
 import { logger } from "./log";
+import { connectHost } from "./server-runtime";
 
 const GRACE_MS = Number(process.env.ENERTHYA_ORPHAN_GRACE_MS ?? 15 * 60_000);
 const MODE = process.env.ENERTHYA_ORPHAN_SWEEP ?? "dry-run";
@@ -25,11 +32,40 @@ export async function sweepOrphanResources(
 ): Promise<SweepResult> {
   const dryRun = options.dryRun ?? MODE !== "on";
   const now = options.now ?? Date.now();
-  const db = getDb();
-  const runtime = await connectRuntime();
-  if (!runtime) return { containers: [], volumes: [] };
+  const total: SweepResult = { containers: [], volumes: [] };
 
-  const result = await withAdvisoryLock(db, "orphan-sweep", async () => {
+  const local = await connectRuntime();
+  if (local) add(total, await sweepHost(local, "orphan-sweep", { dryRun, now }));
+
+  // Each remote server on its own lock; one that does not answer is skipped,
+  // never treated as empty, and the next run tries it again.
+  for (const server of await selectReadyRemoteServers(getDb())) {
+    try {
+      const runtime = await connectHost(server);
+      add(total, await sweepHost(runtime, `orphan-sweep:${server.id}`, { dryRun, now }));
+    } catch (error) {
+      logger.warn(
+        { serverId: server.id, error: error instanceof Error ? error.message : String(error) },
+        "orphan sweep skipped a server that did not answer",
+      );
+    }
+  }
+  return total;
+}
+
+function add(total: SweepResult, result: SweepResult): void {
+  total.containers.push(...result.containers);
+  total.volumes.push(...result.volumes);
+}
+
+/** One host's sweep, under that host's lock. */
+async function sweepHost(
+  runtime: RuntimeConnection,
+  lockKey: string,
+  { dryRun, now }: { dryRun: boolean; now: number },
+): Promise<SweepResult> {
+  const db = getDb();
+  const result = await withAdvisoryLock(db, lockKey, async () => {
     const containers = await runtime.client.listContainers({
       all: true,
       filters: { label: ["enerthya.managed=true"] },
@@ -102,7 +138,7 @@ export async function sweepOrphanResources(
   });
 
   if (!result.locked) {
-    logger.warn("orphan sweep skipped: another sweep is running");
+    logger.warn({ lockKey }, "orphan sweep skipped: another sweep is running");
     return { containers: [], volumes: [] };
   }
   return result.value;
