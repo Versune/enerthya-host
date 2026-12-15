@@ -7,11 +7,13 @@ import {
   enqueueDropRestoreJob,
   enqueueRestoreJob,
 } from "@enerthya/core/queue";
+import { targetRefusal } from "@enerthya/core/target";
 import {
   type BackupSummary,
   countDatabases,
   environmentInOrganization,
   findManagedDatabase,
+  findServer,
   getDb,
   insertBackup,
   insertManagedDatabase,
@@ -29,6 +31,9 @@ import { MAX_DATABASES_PER_ORGANIZATION, QuotaExceededError } from "./quota";
 export type DatabaseRow = ManagedDatabaseSummary;
 
 export class QueueUnavailableError extends Error {}
+
+/** The chosen server cannot hold a database: not this organization's, or not reachable. */
+export class DatabasePlacementError extends Error {}
 
 export function listManagedDatabases(organizationId: string): Promise<DatabaseRow[]> {
   return selectManagedDatabases(getDb(), organizationId);
@@ -64,11 +69,21 @@ export async function setDatabaseSchedule(
 
 export async function createManagedDatabase(
   organizationId: string,
-  input: { name: string; environmentId: string; version: "17" | "16" },
+  input: { name: string; environmentId: string; version: "17" | "16"; serverId?: string | null },
 ): Promise<string> {
   const db = getDb();
   if (!(await environmentInOrganization(db, organizationId, input.environmentId))) {
     throw new Error("Environment not found");
+  }
+  // The posted id is never trusted, as for an application: a row of this
+  // organization, and a remote one with a recent successful probe.
+  let serverId: string | null = null;
+  if (input.serverId) {
+    const server = await findServer(db, organizationId, input.serverId);
+    if (!server) throw new DatabasePlacementError("That server is not part of this organization");
+    const refusal = targetRefusal(server);
+    if (refusal) throw new DatabasePlacementError(refusal);
+    serverId = server.id;
   }
   if ((await countDatabases(db, organizationId)) >= MAX_DATABASES_PER_ORGANIZATION) {
     throw new QuotaExceededError(
@@ -92,6 +107,7 @@ export async function createManagedDatabase(
     port: 0,
     volumeName: `enerthya-db-${id.slice(0, 8)}`,
     credentialsEncrypted: encryptSecret(JSON.stringify(credentials)),
+    serverId,
   });
 
   const redisUrl = process.env.REDIS_URL;

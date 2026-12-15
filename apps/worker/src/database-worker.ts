@@ -3,7 +3,6 @@ import { decryptSecret } from "@enerthya/core/crypto";
 import { type DatabaseCredentials, databaseContainerName } from "@enerthya/core/database-address";
 import { DATABASE_QUEUE, type DatabaseJob, redisConnection } from "@enerthya/core/queue";
 import {
-  connectRuntime,
   createAndStart,
   ensureVolume,
   execInContainer,
@@ -23,6 +22,7 @@ import { Worker } from "bullmq";
 import { dropRestore, runBackup, runRestore } from "./backup";
 import { attachEnvironment } from "./environment-network";
 import { logger } from "./log";
+import { connectServerById } from "./server-runtime";
 
 const READY_TIMEOUT_MS = 90_000;
 
@@ -51,8 +51,8 @@ export async function provisionDatabase(databaseId: string): Promise<void> {
     throw new Error(`The ${row.engine} engine is not implemented yet.`);
   }
 
-  const runtime = await connectRuntime();
-  if (!runtime) throw new Error("No container runtime answered.");
+  // The database lives on the server it was created for; null is this machine.
+  const runtime = await connectServerById(row.serverId);
 
   const credentials = JSON.parse(decryptSecret(row.credentialsEncrypted)) as DatabaseCredentials;
 
@@ -105,8 +105,7 @@ export async function deprovisionDatabase(
 
   // Without a runtime the container may still be running, so keep the row:
   // it is what a retried removal reads to find the container and its volume.
-  const runtime = await connectRuntime();
-  if (!runtime) throw new Error("No container runtime answered.");
+  const runtime = await connectServerById(row.serverId);
 
   const containers = await runtime.client.listContainers({
     all: true,

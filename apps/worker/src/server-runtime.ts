@@ -12,6 +12,7 @@ import {
   type RemoteServer,
   selectApplicationServers,
   selectContainerServer,
+  selectDeployServer,
 } from "@enerthya/db";
 import { removeImages } from "./image-cleanup";
 
@@ -39,6 +40,18 @@ export async function connectHost(server: RemoteServer | null): Promise<RuntimeC
 /** The runtime that holds a deployed container, wherever it was placed. */
 export async function connectContainerHost(containerId: string): Promise<RuntimeConnection> {
   return connectHost(await selectContainerServer(getDb(), containerId));
+}
+
+/**
+ * The runtime of a row that records its server, such as a managed database.
+ * Null is this machine. A server that was removed is refused rather than read
+ * as this machine, where the container is not.
+ */
+export async function connectServerById(serverId: string | null): Promise<RuntimeConnection> {
+  if (!serverId) return connectHost(null);
+  const server = await selectDeployServer(getDb(), serverId);
+  if (!server) throw new Error("The server this database runs on no longer exists.");
+  return connectHost(server.isLocal ? null : server);
 }
 
 /**

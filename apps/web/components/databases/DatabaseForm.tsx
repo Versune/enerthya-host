@@ -6,13 +6,24 @@ import { firstIssue } from "@/lib/validation/auth";
 import { managedDatabaseSchema } from "@/lib/validation/database";
 
 type EnvironmentOption = { id: string; label: string };
+type ServerOption = { id: string; name: string; host: string; isLocal: boolean };
 
-export function DatabaseForm({ environments }: { environments: EnvironmentOption[] }) {
+export function DatabaseForm({
+  environments,
+  servers = [],
+}: {
+  environments: EnvironmentOption[];
+  servers?: ServerOption[];
+}) {
   const router = useRouter();
-  const ids = { name: useId(), environment: useId(), version: useId() };
+  const ids = { name: useId(), environment: useId(), version: useId(), server: useId() };
   const [name, setName] = useState("");
   const [environmentId, setEnvironmentId] = useState(environments[0]?.id ?? "");
   const [version, setVersion] = useState<"17" | "16">("17");
+  const [serverId, setServerId] = useState(
+    () => servers.find((server) => server.isLocal)?.id ?? "",
+  );
+  const selectedServer = servers.find((server) => server.id === serverId) ?? null;
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [hydrated, setHydrated] = useState(false);
@@ -22,7 +33,7 @@ export function DatabaseForm({ environments }: { environments: EnvironmentOption
     event.preventDefault();
     setError(null);
 
-    const parsed = managedDatabaseSchema.safeParse({ name, environmentId, version });
+    const parsed = managedDatabaseSchema.safeParse({ name, environmentId, version, serverId });
     if (!parsed.success) {
       setError(firstIssue(parsed.error));
       return;
@@ -101,6 +112,33 @@ export function DatabaseForm({ environments }: { environments: EnvironmentOption
           </select>
         </div>
       </div>
+
+      {servers.length > 1 ? (
+        <div className="field">
+          <label className="field__label" htmlFor={ids.server}>
+            Server
+          </label>
+          <select
+            className="field__input"
+            id={ids.server}
+            value={serverId}
+            onChange={(event) => setServerId(event.target.value)}
+          >
+            {servers.map((server) => (
+              <option key={server.id} value={server.id}>
+                {server.isLocal ? "This machine" : `${server.name} (${server.host})`}
+              </option>
+            ))}
+          </select>
+          {selectedServer && !selectedServer.isLocal ? (
+            <p className="field__hint">
+              Postgres runs on {selectedServer.name}, and each backup is restored into a throwaway
+              server there before it counts. Applications reach it by name only when they run on
+              that same server.
+            </p>
+          ) : null}
+        </div>
+      ) : null}
 
       <div className="form__actions">
         <button className="btn" type="submit" disabled={saving}>
