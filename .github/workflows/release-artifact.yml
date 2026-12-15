@@ -212,3 +212,19 @@ jobs:
             cat dist/IMAGE
             echo '```'
           } >>"$GITHUB_STEP_SUMMARY"
+
+      # The CDN copies a release only once both files are attached, which is
+      # now. Starting its sync here puts the release on cdn.enerthya.website in
+      # minutes; the CDN also looks every ten minutes, so without the token
+      # (a fine-grained PAT with Actions: write on enerthya-cdn) it still arrives.
+      - name: Start the CDN sync
+        env:
+          CDN_SYNC_TOKEN: ${{ secrets.CDN_SYNC_TOKEN }}
+        run: |
+          set -euo pipefail
+          if [ -z "$CDN_SYNC_TOKEN" ]; then
+            echo "::notice::CDN_SYNC_TOKEN is not set; the CDN picks $TAG up on its next ten-minute check"
+            exit 0
+          fi
+          GH_TOKEN="$CDN_SYNC_TOKEN" gh workflow run sync.yml -R Versune/enerthya-cdn
+          echo "started the CDN sync for $TAG"
