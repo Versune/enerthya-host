@@ -343,6 +343,11 @@ the database already knows which container belongs to which deployment.
   cannot read another machine. Remote hosts are Linux; a macOS remote is not supported.
 - The overview keeps showing the worker's host by default; the Servers page gets a per-server sample,
   on demand, like today.
+- **History** (done): once a minute the metric recorder runs the same fixed commands on every `ready`
+  remote server and stores CPU and memory in `server_metric`, kept seven days like `host_metric`. A
+  server that refuses or does not answer within 15 seconds leaves a gap for that minute, never a
+  guessed value, and never holds the other servers. `/api/servers/[id]/metrics` draws it on the
+  Servers page.
 
 ## Risks and how they are handled
 
