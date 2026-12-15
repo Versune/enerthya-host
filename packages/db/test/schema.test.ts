@@ -27,6 +27,7 @@ const EXPECTED_TABLES = [
   "project",
   "sent_notice",
   "server",
+  "server_metric",
   "session",
   "two_factor",
   "user",
@@ -39,7 +40,7 @@ function tables(): PgTable[] {
 }
 
 /** Measurements: the minute is the identity, and what stops a second writer. */
-const KEYED_BY_TIME = ["application_metric", "host_metric"];
+const KEYED_BY_TIME = ["application_metric", "host_metric", "server_metric"];
 
 describe("schema", () => {
   it("defines every table the product needs, and no orphans", () => {

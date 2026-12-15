@@ -1,9 +1,16 @@
 import { and, desc, eq, gt, gte, isNotNull, lt, type SQL, sql } from "drizzle-orm";
 import type { Database } from "./client";
-import { applicationMetrics, applications, deployments, hostMetrics } from "./schema";
+import {
+  applicationMetrics,
+  applications,
+  deployments,
+  hostMetrics,
+  serverMetrics,
+} from "./schema";
 
 export type Measurement = { cpuPercent: number; memoryUsed: number; memoryLimit: number };
 export type ApplicationMeasurement = Measurement & { applicationId: string };
+export type ServerMeasurement = Measurement & { serverId: string };
 
 /** The container that serves each application now: the newest running deployment of each. */
 export async function selectServingContainers(
@@ -55,10 +62,28 @@ export async function insertHostMetric(
     .onConflictDoNothing();
 }
 
+/** The same for remote servers; one removed while it was being read is skipped. */
+export async function insertServerMetrics(
+  db: Database,
+  at: Date,
+  measured: ServerMeasurement[],
+): Promise<void> {
+  for (const row of measured) {
+    await db.execute(sql`
+      insert into ${serverMetrics} (server_id, at, cpu_percent, memory_used, memory_limit)
+      select id, ${at.toISOString()}::timestamptz, ${row.cpuPercent}::real,
+        ${row.memoryUsed}::bigint, ${row.memoryLimit}::bigint
+      from server where id = ${row.serverId}
+      on conflict do nothing
+    `);
+  }
+}
+
 /** Drops what is older than the retention window. */
 export async function deleteMetricsBefore(db: Database, before: Date): Promise<void> {
   await db.delete(applicationMetrics).where(lt(applicationMetrics.at, before));
   await db.delete(hostMetrics).where(lt(hostMetrics.at, before));
+  await db.delete(serverMetrics).where(lt(serverMetrics.at, before));
 }
 
 /** One step of a chart: the average of its samples, and the highest of them. */
@@ -75,7 +100,7 @@ type MetricWindow = { since: Date; stepSeconds: number };
 
 async function selectSteps(
   db: Database,
-  table: typeof applicationMetrics | typeof hostMetrics,
+  table: typeof applicationMetrics | typeof hostMetrics | typeof serverMetrics,
   { since, stepSeconds }: MetricWindow,
   only?: SQL,
 ): Promise<MetricStepRow[]> {
@@ -117,6 +142,15 @@ export async function selectHostMetrics(
   window: MetricWindow,
 ): Promise<MetricStepRow[]> {
   return selectSteps(db, hostMetrics, window);
+}
+
+/** The caller checks that the server belongs to the organization. */
+export async function selectServerMetrics(
+  db: Database,
+  serverId: string,
+  window: MetricWindow,
+): Promise<MetricStepRow[]> {
+  return selectSteps(db, serverMetrics, window, eq(serverMetrics.serverId, serverId));
 }
 
 /** The memory of one target over a few minutes, as shares of its limit. */

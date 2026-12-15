@@ -60,9 +60,12 @@ function StatCard({
 /**
  * The machine the worker runs on, or the remote `server`, polled every ten
  * seconds while it is shown. Container numbers answer "is the app healthy";
- * these answer "is the host". Only this machine keeps a history.
+ * these answer "is the host". The worker keeps seven days of both.
  */
 export function HostStats({ server }: { server?: string } = {}) {
+  const history = server
+    ? `/api/servers/${encodeURIComponent(server)}/metrics`
+    : "/api/host/metrics";
   const { data, error } = useQuery<Sample>({
     queryKey: ["host-stats", server ?? "local"],
     queryFn: async () => {
@@ -84,7 +87,7 @@ export function HostStats({ server }: { server?: string } = {}) {
           {error.message}
           {/worker/i.test(error.message) ? " Start the worker service to read this machine." : null}
         </p>
-        {server ? null : <MetricHistory source="/api/host/metrics" />}
+        <MetricHistory source={history} />
       </div>
     );
   if (!data)
@@ -119,7 +122,7 @@ export function HostStats({ server }: { server?: string } = {}) {
         <StatCard label="Uptime" value={days(data.uptimeSeconds)} detail={data.platform} />
       </div>
 
-      {server ? null : <MetricHistory source="/api/host/metrics" />}
+      <MetricHistory source={history} />
     </div>
   );
 }

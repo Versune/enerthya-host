@@ -5,18 +5,32 @@ const insertApplications = vi.fn();
 const insertHost = vi.fn();
 const connect = vi.fn();
 const collect = vi.fn();
+const remoteServers = vi.fn();
+const insertServers = vi.fn();
+const runCommand = vi.fn();
 
 vi.mock("@enerthya/db", () => ({
   getDb: () => ({}),
   selectServingContainers: () => serving(),
   insertApplicationMetrics: (_db: unknown, ...args: unknown[]) => insertApplications(...args),
   insertHostMetric: (_db: unknown, ...args: unknown[]) => insertHost(...args),
+  selectReadyRemoteServers: () => remoteServers(),
+  insertServerMetrics: (_db: unknown, ...args: unknown[]) => insertServers(...args),
   deleteMetricsBefore: vi.fn(),
 }));
 vi.mock("../src/server-runtime", () => ({
   connectContainerHost: (containerId: string) => connect(containerId),
+  serverTransport: (server: { id: string }) => server,
 }));
 vi.mock("../src/host-stats-server", () => ({ collectHostStats: () => collect() }));
+vi.mock("@enerthya/core/transport", () => ({
+  runServerCommand: (target: { id: string }) => runCommand(target.id),
+}));
+// The parser has its own tests; here a server answers with the sample itself.
+vi.mock("@enerthya/core/host-stats", () => ({
+  REMOTE_HOST_STATS_COMMAND: "read the host",
+  parseRemoteHostStats: (text: string) => JSON.parse(text),
+}));
 
 const { recordMetrics } = await import("../src/metric-recorder");
 
@@ -41,6 +55,35 @@ describe("recordMetrics", () => {
     insertHost.mockReset().mockResolvedValue(undefined);
     connect.mockReset().mockResolvedValue(answering(busy));
     collect.mockReset().mockResolvedValue({ cpuPercent: 5, memoryUsed: 10, memoryTotal: 20 });
+    remoteServers.mockReset().mockResolvedValue([]);
+    insertServers.mockReset().mockResolvedValue(undefined);
+    runCommand.mockReset();
+  });
+
+  it("stores each remote server under the minute", async () => {
+    remoteServers.mockResolvedValue([{ id: "srv-1" }]);
+    runCommand.mockResolvedValue(
+      JSON.stringify({ cpuPercent: 12, memoryUsed: 300, memoryTotal: 1_000 }),
+    );
+    await recordMetrics(now);
+    expect(insertServers).toHaveBeenCalledWith(minute, [
+      { serverId: "srv-1", cpuPercent: 12, memoryUsed: 300, memoryLimit: 1_000 },
+    ]);
+  });
+
+  it("leaves a gap for a remote server that refuses or never answers", async () => {
+    vi.useFakeTimers();
+    remoteServers.mockResolvedValue([{ id: "refused" }, { id: "silent" }, { id: "well" }]);
+    runCommand.mockImplementation((id: string) => {
+      if (id === "refused") return Promise.reject(new Error("connect ECONNREFUSED"));
+      if (id === "silent") return new Promise(() => {});
+      return Promise.resolve(JSON.stringify({ cpuPercent: 1, memoryUsed: 2, memoryTotal: 4 }));
+    });
+    const done = recordMetrics(now);
+    await vi.advanceTimersByTimeAsync(15_000);
+    await done;
+    const stored = insertServers.mock.calls[0]?.[1] as { serverId: string }[];
+    expect(stored.map((row) => row.serverId)).toEqual(["well"]);
   });
 
   it("stores the machine and each application under the minute", async () => {
