@@ -45,6 +45,7 @@ jobs:
     needs: verify
     permissions:
       contents: write # attach the archive to the release
+      packages: write # publish the image the installer pulls
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     env:
@@ -136,7 +137,29 @@ jobs:
       # The Dockerfile is what actually ships. Build it from the same tree so a
       # path the installer relies on cannot be missing.
       - name: Build the image from the staged tree
-        run: docker build --tag "enerthya-host:${TAG}" dist/stage
+        run: |
+          docker build --tag "enerthya-host:${TAG}" \
+            --label "org.opencontainers.image.source=https://github.com/${GITHUB_REPOSITORY}" \
+            --label "org.opencontainers.image.version=${TAG}" \
+            dist/stage
+
+      # The installer pulls this by digest, so a moved tag cannot change what a
+      # host runs. The digest goes into the IMAGE asset beside the archive.
+      - name: Publish the image
+        run: |
+          set -euo pipefail
+          IMAGE="ghcr.io/${GITHUB_REPOSITORY,,}"
+          echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          docker tag "enerthya-host:${TAG}" "${IMAGE}:${TAG}"
+          docker push "${IMAGE}:${TAG}"
+          DIGEST="$(docker inspect --format '{{index .RepoDigests 0}}' "${IMAGE}:${TAG}")"
+          case "$DIGEST" in
+            "${IMAGE}@sha256:"*) ;;
+            *) echo "::error::unexpected digest reference: $DIGEST"; exit 1 ;;
+          esac
+          mkdir -p dist
+          echo "$DIGEST" >dist/IMAGE
+          echo "published $DIGEST"
 
       # Sorted entries, fixed mtime and ownership: the same commit yields the
       # same archive, so the checksum means something across rebuilds.
@@ -159,7 +182,7 @@ jobs:
           gh release view "$TAG" >/dev/null ||
             { echo "::error::release $TAG does not exist yet"; exit 1; }
           for attempt in 1 2 3; do
-            if gh release upload "$TAG" "dist/enerthya-host-${TAG}.tar.gz" dist/SHA256SUMS --clobber; then
+            if gh release upload "$TAG" "dist/enerthya-host-${TAG}.tar.gz" dist/SHA256SUMS dist/IMAGE --clobber; then
               break
             fi
             if [ "$attempt" = 3 ]; then
@@ -171,12 +194,12 @@ jobs:
           done
 
       # The installer retries a 404 because the tag and its assets are not
-      # atomic. Prove the two files are there before reporting success.
-      - name: Verify the release carries both assets
+      # atomic. Prove the three files are there before reporting success.
+      - name: Verify the release carries every asset
         run: |
           set -euo pipefail
           ASSETS="$(gh release view "$TAG" --json assets --jq '[.assets[].name] | sort | join(",")')"
-          EXPECTED="SHA256SUMS,enerthya-host-${TAG}.tar.gz"
+          EXPECTED="IMAGE,SHA256SUMS,enerthya-host-${TAG}.tar.gz"
           if [ "$ASSETS" != "$EXPECTED" ]; then
             echo "::error::release $TAG has [$ASSETS], expected [$EXPECTED]"
             exit 1
@@ -186,5 +209,6 @@ jobs:
             echo
             echo '```'
             cat dist/SHA256SUMS
+            cat dist/IMAGE
             echo '```'
           } >>"$GITHUB_STEP_SUMMARY"

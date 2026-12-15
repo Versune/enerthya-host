@@ -230,6 +230,10 @@ if [ ! -f "$SOURCE/.verified" ]; then
   for path in Dockerfile compose.yml drizzle apps/web/server.js apps/worker/dist/index.cjs; do
     [ -e "$TMP/unpacked/$path" ] || fail "$ASSET is missing $path"
   done
+  # The image CI built from this same tree and tested, by digest. Optional: a
+  # release without it, or a host that cannot pull it, builds the image here.
+  curl -fsSL --connect-timeout 10 --max-time 20 "$BASE/IMAGE" -o "$TMP/unpacked/IMAGE" 2>/dev/null ||
+    rm -f "$TMP/unpacked/IMAGE"
   rm -rf "$SOURCE"
   mkdir -p "$(dirname "$SOURCE")"
   mv "$TMP/unpacked" "$SOURCE"
@@ -413,8 +417,18 @@ chmod 600 "$NEW_ENV"
 COMPOSE=(docker compose --env-file "$NEW_ENV" -f "$SOURCE/compose.yml")
 
 # ---- image ------------------------------------------------------------------
-step "Building the panel image"
-docker build -t "enerthya-host:$VERSION" -f "$SOURCE/Dockerfile" "$SOURCE" >/dev/null
+step "Preparing the panel image"
+# Only a digest reference is pulled: it names exact content, so a tag moved on
+# the registry cannot change what gets installed.
+IMAGE_REF="$(head -n 1 "$SOURCE/IMAGE" 2>/dev/null | tr -d '[:space:]' || true)"
+if [[ "$IMAGE_REF" =~ ^ghcr\.io/[a-z0-9._/-]+@sha256:[0-9a-f]{64}$ ]] &&
+  docker pull "$IMAGE_REF" >/dev/null 2>&1; then
+  docker tag "$IMAGE_REF" "enerthya-host:$VERSION"
+  say "  Pulled the image CI tested: $IMAGE_REF"
+else
+  [ -n "$IMAGE_REF" ] && say "  Could not pull $IMAGE_REF; building the image here"
+  docker build -t "enerthya-host:$VERSION" -f "$SOURCE/Dockerfile" "$SOURCE" >/dev/null
+fi
 say "  enerthya-host:$VERSION"
 
 # ---- database and migrations ------------------------------------------------
