@@ -203,7 +203,8 @@ jobs:
             echo '```'
           } >>"$GITHUB_STEP_SUMMARY"
 
-      # A draft stays off the CDN until the stable workflow publishes it.
+      # A draft stays off the CDN until the stable workflow publishes it, so
+      # the publish comes first and the sync sees a released tag.
       - name: Publish a draft, if requested
         if: ${{ inputs.publish == true }}
         run: gh release edit "$TAG" --draft=false
@@ -211,7 +212,9 @@ jobs:
       # The CDN copies a release only once both files are attached, which is
       # now. Starting its sync here puts the release on cdn.enerthya.website in
       # minutes; the CDN also looks every ten minutes, so without the token
-      # (a fine-grained PAT with Actions: write on enerthya-cdn) it still arrives.
+      # (a fine-grained PAT with Actions: write on enerthya-cdn) it still
+      # arrives. The release is complete at this point, so an expired token
+      # must not turn the run red.
       - name: Start the CDN sync
         env:
           CDN_SYNC_TOKEN: ${{ secrets.CDN_SYNC_TOKEN }}
@@ -221,7 +224,6 @@ jobs:
             echo "::notice::CDN_SYNC_TOKEN is not set; the CDN picks $TAG up on its next ten-minute check"
             exit 0
           fi
-          # The release is already complete here; an expired token must not turn it red.
           if GH_TOKEN="$CDN_SYNC_TOKEN" gh workflow run sync.yml -R Versune/enerthya-cdn; then
             echo "started the CDN sync for $TAG"
           else
