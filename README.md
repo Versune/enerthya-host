@@ -120,8 +120,9 @@ Nothing is published by hand, and `./install.sh --version vX.Y.Z` pins an older 
 
 ## Install options
 
-The installer downloads and verifies the published release, builds the panel image, starts the
-Compose stack and applies the database migrations. Running the installer without
+The installer downloads and verifies the published release, pulls the panel image CI built and
+tested from that release by its digest (or builds it from the release when the release names no
+image or the host cannot pull it), starts the Compose stack and applies the database migrations. Running the installer without
 `--with-runtime` on a fresh host starts the panel, Postgres and Redis. Use the runtime profile
 for deploys and managed databases.
 

@@ -48,7 +48,9 @@ See the [latest published release](https://github.com/Versune/enerthya-host/rele
 
 ## Later
 
-- Published container images, so installing pulls an image that CI has tested.
+- Published container images: the release workflow pushes the image it tested to GHCR and attaches
+  its digest as `IMAGE`, and the installer pulls by that digest with a local build as the fallback.
+  Not proven until a release carries `IMAGE` and the package is public.
 
 ## Not planned
 
