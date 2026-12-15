@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { readHostStats } from "../src/host-stats";
+import { parseRemoteHostStats, readHostStats } from "../src/host-stats";
 
 const base = {
   load: { currentLoad: 12.34, avgLoad: 1.5 },
@@ -31,5 +31,42 @@ describe("readHostStats", () => {
 
   it("does not divide by a zero-sized disk", () => {
     expect(readHostStats({ ...base, disk: { size: 0, used: 0 } }).diskPercent).toBe(0);
+  });
+});
+
+describe("parseRemoteHostStats", () => {
+  const output = [
+    "cpu  100 0 100 700 100 0 0 0 0 0",
+    "cpu  150 0 150 750 150 0 0 0 0 0",
+    "---",
+    "0.42 0.30 0.20 1/123 4567",
+    "---",
+    "MemTotal:        8000000 kB\nMemFree:          500000 kB\nMemAvailable:    6000000 kB",
+    "---",
+    "Filesystem     1024-blocks    Used Available Capacity Mounted on\n/dev/sda1         1000000  250000    750000      25% /",
+    "---",
+    "4",
+    "---",
+    "3600.55 7000.00",
+    "---",
+    "Linux 6.1.0-57-amd64",
+  ].join("\n");
+
+  it("reads /proc, df, nproc and uname into one sample", () => {
+    const sample = parseRemoteHostStats(output);
+    // 200 ticks elapsed, 100 of them idle or waiting.
+    expect(sample.cpuPercent).toBe(50);
+    expect(sample.loadAverage).toBe(0.42);
+    expect(sample.memoryTotal).toBe(8_000_000 * 1024);
+    expect(sample.memoryUsed).toBe(2_000_000 * 1024);
+    expect(sample.diskTotal).toBe(1_000_000 * 1024);
+    expect(sample.diskPercent).toBe(25);
+    expect(sample.cores).toBe(4);
+    expect(sample.uptimeSeconds).toBe(3600);
+    expect(sample.platform).toBe("Linux 6.1.0-57-amd64");
+  });
+
+  it("refuses output that is missing a section", () => {
+    expect(() => parseRemoteHostStats("cpu 1 2 3 4\n---\n0.1")).toThrow(/every host reading/);
   });
 });

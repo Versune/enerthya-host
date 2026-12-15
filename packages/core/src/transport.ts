@@ -543,3 +543,40 @@ export async function openHealthcheckTunnel(
   if (refusal) throw new Error(refusal);
   return openTunnel(transport.client, "127.0.0.1", hostPort);
 }
+
+/**
+ * Runs one fixed command on a remote server over its cached SSH connection and
+ * returns stdout. Callers pass constants only: nothing a user typed reaches it.
+ */
+export async function runServerCommand(
+  target: ServerTarget,
+  command: string,
+  timeoutMs = 10_000,
+): Promise<string> {
+  // Only SSH is needed here, not the daemon, so only a missing key refuses.
+  if (!target.privateKey) throw new Error(nodeRefusal(target) ?? "No private key is stored.");
+  const transport = await getTransport(target, timeoutMs);
+  return new Promise<string>((resolve, reject) => {
+    transport.client.exec(command, (error, stream) => {
+      if (error) return reject(error);
+      let stdout = "";
+      let stderr = "";
+      const timer = setTimeout(() => {
+        stream.close();
+        reject(new Error(`${target.host} did not finish the command in time.`));
+      }, timeoutMs);
+      stream.on("data", (chunk: Buffer) => {
+        stdout += chunk.toString("utf8");
+      });
+      stream.stderr.on("data", (chunk: Buffer) => {
+        stderr += chunk.toString("utf8");
+      });
+      stream.on("close", (code: number | null) => {
+        clearTimeout(timer);
+        if (code === 0) resolve(stdout);
+        else
+          reject(new Error(stderr.trim() || `The command exited with ${code} on ${target.host}.`));
+      });
+    });
+  });
+}

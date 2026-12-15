@@ -58,14 +58,17 @@ function StatCard({
 }
 
 /**
- * The machine the worker runs on, polled every ten seconds while the panel is
- * open. Container numbers answer "is the app healthy"; these answer "is the host".
+ * The machine the worker runs on, or the remote `server`, polled every ten
+ * seconds while it is shown. Container numbers answer "is the app healthy";
+ * these answer "is the host". Only this machine keeps a history.
  */
-export function HostStats() {
+export function HostStats({ server }: { server?: string } = {}) {
   const { data, error } = useQuery<Sample>({
-    queryKey: ["host-stats"],
+    queryKey: ["host-stats", server ?? "local"],
     queryFn: async () => {
-      const response = await fetch("/api/host/stats");
+      const response = await fetch(
+        server ? `/api/host/stats?server=${encodeURIComponent(server)}` : "/api/host/stats",
+      );
       const body = (await response.json().catch(() => ({}))) as Sample & { error?: string };
       if (!response.ok) throw new Error(body.error ?? `The panel answered ${response.status}.`);
       return body;
@@ -81,10 +84,15 @@ export function HostStats() {
           {error.message}
           {/worker/i.test(error.message) ? " Start the worker service to read this machine." : null}
         </p>
-        <MetricHistory source="/api/host/metrics" />
+        {server ? null : <MetricHistory source="/api/host/metrics" />}
       </div>
     );
-  if (!data) return <p className="deployment__meta">Reading this machine…</p>;
+  if (!data)
+    return (
+      <p className="deployment__meta">
+        {server ? "Reading this server…" : "Reading this machine…"}
+      </p>
+    );
   const memoryPercent = data.memoryTotal > 0 ? (data.memoryUsed / data.memoryTotal) * 100 : 0;
 
   return (
@@ -111,7 +119,7 @@ export function HostStats() {
         <StatCard label="Uptime" value={days(data.uptimeSeconds)} detail={data.platform} />
       </div>
 
-      <MetricHistory source="/api/host/metrics" />
+      {server ? null : <MetricHistory source="/api/host/metrics" />}
     </div>
   );
 }

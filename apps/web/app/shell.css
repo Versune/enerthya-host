@@ -1420,3 +1420,12 @@ html {
     scroll-behavior: auto !important;
   }
 }
+
+/* Read on demand: a full-width row under the server it belongs to. */
+.server__stats {
+  grid-column: 1 / -1;
+}
+
+.server__stats[open] > summary {
+  margin-bottom: var(--s-3);
+}

@@ -6,6 +6,9 @@ const closed = vi.fn();
 vi.mock("@enerthya/db", () => ({
   getDb: () => ({}),
   applicationInOrganization: async () => true,
+  // Only `srv-own` belongs to org-1.
+  findServer: async (_db: unknown, organizationId: string, id: string) =>
+    organizationId === "org-1" && id === "srv-own" ? { id } : null,
   notifyChannel: async () => undefined,
   listenToChannel: () => ({ ready: ready(), close: async () => closed() }),
 }));
@@ -37,7 +40,7 @@ describe("a stream gives its slot back", () => {
     vi.useFakeTimers();
     try {
       for (let asked = 0; asked <= MAX_CONCURRENT_LISTENERS; asked += 1) {
-        const answer = host.GET();
+        const answer = host.GET(new Request("http://panel/api/host/stats"));
         await vi.advanceTimersByTimeAsync(5_000);
         expect((await answer).status).toBe(504);
       }
@@ -70,5 +73,11 @@ describe("a stream gives its slot back", () => {
     await openTerminal();
     await vi.waitFor(() => expect(activeListenerSlots()).toBe(0));
     expect(closed).toHaveBeenCalledOnce();
+  });
+
+  it("when the server named is not this organization's", async () => {
+    const answer = await host.GET(new Request("http://panel/api/host/stats?server=srv-other"));
+    expect(answer.status).toBe(404);
+    expect(activeListenerSlots()).toBe(0);
   });
 });

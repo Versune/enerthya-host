@@ -19,7 +19,13 @@ export {
 export { decryptSecret, encryptSecret } from "./crypto";
 export { type DeployKey, generateDeployKey, publicKeyFromPrivate } from "./deploy-key";
 export { isAcceptableRepositoryUrl } from "./git-url";
-export { type HostStats, type HostStatsInput, readHostStats } from "./host-stats";
+export {
+  type HostStats,
+  type HostStatsInput,
+  parseRemoteHostStats,
+  REMOTE_HOST_STATS_COMMAND,
+  readHostStats,
+} from "./host-stats";
 export { isValidHostname, isValidPort } from "./hostname";
 export { type CaddyConfig, caddyConfig, type ProxyRoute, publishRoutes } from "./proxy";
 export {

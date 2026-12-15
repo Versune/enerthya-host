@@ -6,6 +6,7 @@ import { redirect } from "next/navigation";
 import { RefreshWhileWaiting } from "@/components/applications/DomainStatus";
 import { ServerActions } from "@/components/servers/ServerActions";
 import { ServerForm } from "@/components/servers/ServerForm";
+import { ServerStats } from "@/components/servers/ServerStats";
 import { PageHeader } from "@/components/shell/PageHeader";
 import { currentOrganization } from "@/lib/current-org";
 import { ensureLocalServer, listServers, type ServerRow } from "@/lib/servers";
@@ -137,6 +138,7 @@ export default async function ServersPage() {
                 servesDomains={server.servesDomains}
               />
             ) : null}
+            {!server.isLocal && server.status === "ready" ? <ServerStats id={server.id} /> : null}
           </li>
         ))}
       </ul>

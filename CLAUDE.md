@@ -129,7 +129,10 @@ showing a disabled control.
 13. ~~Metrics per container and per server; notifications (Discord, email, webhook); templates~~
     (done: live metrics and seven days of history, three notification transports, and a template catalog that creates an
     image application, stores its variables encrypted and queues its first deployment)
-14. Invitations and member management screens; zero-downtime handover and resumable deployments.
+14. ~~Invitations and member management screens; zero-downtime handover and resumable deployments.~~
+    (done)
+15. The rest of remote hosts (`docs/remote-hosts.md`): host usage is read on demand; databases and the
+    orphan sweep there are next.
 
 Each stage ships working. A placeholder is not a stage.
 

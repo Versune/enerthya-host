@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
-import { getDb, listenToChannel, notifyChannel } from "@enerthya/db";
+import { findServer, getDb, listenToChannel, notifyChannel } from "@enerthya/db";
+import { z } from "zod";
 import { currentOrganization } from "@/lib/current-org";
 import { acquireListenerSlot } from "@/lib/listener-cap";
 
@@ -7,12 +8,22 @@ export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 
 /**
- * One reading of the machine that runs the worker. The request and the answer
- * travel over Postgres channels, like every other runtime read.
+ * One reading of the machine that runs the worker, or of `?server=<id>` when
+ * it is one of this organization's servers. The request and the answer travel
+ * over Postgres channels, like every other runtime read.
  */
-export async function GET() {
+export async function GET(request: Request) {
   const context = await currentOrganization();
   if (!context) return Response.json({ error: "Not signed in" }, { status: 401 });
+
+  const serverId = new URL(request.url).searchParams.get("server");
+  if (serverId !== null) {
+    const parsed = z.string().min(1).max(64).safeParse(serverId);
+    const server = parsed.success
+      ? await findServer(getDb(), context.organization.id, parsed.data)
+      : null;
+    if (!server) return Response.json({ error: "Server not found" }, { status: 404 });
+  }
 
   const url = process.env.DATABASE_URL;
   if (!url) return Response.json({ error: "DATABASE_URL is not set" }, { status: 503 });
@@ -34,10 +45,20 @@ export async function GET() {
       }
     });
 
-    void listener.ready.then(() => notifyChannel(db, "host_stats_request", requestId));
-    setTimeout(() => {
-      void listener.close().then(() => resolve(null));
-    }, 5_000);
+    void listener.ready.then(() =>
+      notifyChannel(
+        db,
+        "host_stats_request",
+        serverId ? JSON.stringify({ id: requestId, serverId }) : requestId,
+      ),
+    );
+    // A remote server answers over SSH after a one-second CPU sample.
+    setTimeout(
+      () => {
+        void listener.close().then(() => resolve(null));
+      },
+      serverId ? 10_000 : 5_000,
+    );
   });
 
   release();
