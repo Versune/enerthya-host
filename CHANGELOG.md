@@ -1,5 +1,17 @@
 # Changelog
 
+## [1.6.0](https://github.com/Versune/enerthya-host/compare/v1.5.1...v1.6.0) (2026-12-15)
+
+
+### Features
+
+* keep seven days of CPU and memory for remote servers ([#290](https://github.com/Versune/enerthya-host/issues/290)) ([6890ed5](https://github.com/Versune/enerthya-host/commit/6890ed51ec06332b29e48f429aaa83675691ccd6))
+* pull the panel image CI tested instead of building it on the host ([#293](https://github.com/Versune/enerthya-host/issues/293)) ([f08b9f8](https://github.com/Versune/enerthya-host/commit/f08b9f88de375fc632b276de047a969745da3bf4))
+* read a remote server's CPU, memory, disk and uptime ([#286](https://github.com/Versune/enerthya-host/issues/286)) ([433774d](https://github.com/Versune/enerthya-host/commit/433774d65746a499f7871a7a34951946c6147d5d))
+* refuse a remote deployment when the server is out of disk ([#291](https://github.com/Versune/enerthya-host/issues/291)) ([0efd0de](https://github.com/Versune/enerthya-host/commit/0efd0de34071dacee5a7249149a6731516ad45b9))
+* run managed Postgres on a remote server ([#292](https://github.com/Versune/enerthya-host/issues/292)) ([3e97288](https://github.com/Versune/enerthya-host/commit/3e97288ac630de9f46d41e7962ab566a5f421c4d))
+* sweep orphaned containers on remote servers too ([#287](https://github.com/Versune/enerthya-host/issues/287)) ([2238324](https://github.com/Versune/enerthya-host/commit/223832428ca49f366d98919d93544a4f54e020fa))
+
 ## [1.5.1](https://github.com/Versune/enerthya-host/compare/v1.5.0...v1.5.1) (2026-12-14)
 
 
