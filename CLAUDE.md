@@ -147,6 +147,10 @@ Each stage ships working. A placeholder is not a stage.
 - The enterprise forbids `GITHUB_TOKEN` from creating PRs, so release-please authenticates with
   `RELEASE_PLEASE_TOKEN`: a fine-grained PAT with **Contents: write** and **Pull requests: write**
   on this repository. Without that secret the release workflow fails at "create pull request".
+- The artifact workflow also pushes the tested image to GHCR and attaches its digest as `IMAGE`, then
+  starts the sync of `Versune/enerthya-cdn` with `CDN_SYNC_TOKEN` (a fine-grained PAT with
+  **Actions: write** on that repository). Without it the CDN still finds the release within ten
+  minutes on its own schedule.
 - Commit messages are Conventional Commits because they decide the next version.
 - Since 1.0 the versions follow the commits: `fix` bumps the patch, `feat` the minor, a breaking
   change the major. Merge the release PR when a slice is worth shipping, not after every merge.
