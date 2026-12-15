@@ -95,8 +95,11 @@ pnpm db:studio
 Versions follow Conventional Commits. On every push to `main`, release-please opens (or updates) a
 release PR with the next version and the changelog; merging that PR tags `vX.Y.Z`, writes
 `CHANGELOG.md` and publishes the GitHub release. A second workflow then builds the standalone
-server and attaches `enerthya-host-vX.Y.Z.tar.gz` plus `SHA256SUMS`, the pair `install.sh`
-downloads and verifies before extracting.
+server and the container image, then attaches `enerthya-host-vX.Y.Z.tar.gz`, `SHA256SUMS` and
+`IMAGE`, the digest of the image published to GHCR. The installer verifies the archive and pulls
+the image by digest, with a local build as the fallback. After the assets are attached, the workflow
+starts the CDN sync when `CDN_SYNC_TOKEN` is configured; the CDN also checks for releases every ten
+minutes.
 
 Nothing is published by hand, and `./install.sh --version vX.Y.Z` pins an older release.
 
@@ -201,9 +204,10 @@ procedure.
   choose **Serve domains** for it, and the worker runs a Caddy there on ports 80 and 443. See
   [Domains on another server](docs/remote-domains.md). To remove an application whose server is gone
   for good, remove the server first.
+  Remote server CPU, memory, disk and uptime can be read on demand; CPU and memory history is kept
+  for seven days. Managed Postgres can also run on a ready remote server, with backups restored and
+  checked there.
   The worker resumes interrupted steps from database checkpoints.
-- Next capabilities are tracked in the roadmap, including host metrics and
-  databases on remote hosts.
 
 See `ROADMAP.md` for what ships next, `CLAUDE.md` for the architecture rules and the stage order,
 and `PRODUCT.md` for product truth.
