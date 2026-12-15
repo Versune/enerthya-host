@@ -1,3 +1,4 @@
+import { parseRemoteHostStats, REMOTE_HOST_STATS_COMMAND } from "@enerthya/core/host-stats";
 import {
   METRIC_INTERVAL_MS,
   METRIC_RETENTION_MS,
@@ -5,17 +6,22 @@ import {
 } from "@enerthya/core/metric-history";
 import { readContainerStats } from "@enerthya/core/runtime";
 import { readStats } from "@enerthya/core/stats";
+import { runServerCommand } from "@enerthya/core/transport";
 import {
   type ApplicationMeasurement,
+  type Database,
   deleteMetricsBefore,
   getDb,
   insertApplicationMetrics,
   insertHostMetric,
+  insertServerMetrics,
+  type ServerMeasurement,
+  selectReadyRemoteServers,
   selectServingContainers,
 } from "@enerthya/db";
 import { collectHostStats } from "./host-stats-server";
 import { logger } from "./log";
-import { connectContainerHost } from "./server-runtime";
+import { connectContainerHost, serverTransport } from "./server-runtime";
 
 /** A host that does not answer must not hold the minute of the others. */
 const ANSWER_TIMEOUT_MS = 15_000;
@@ -74,7 +80,43 @@ export async function recordMetrics(now = new Date()): Promise<void> {
   await Promise.all(Array.from({ length: AT_ONCE }, next));
   await insertApplicationMetrics(db, at, measured);
   if (unanswered > 0) logger.debug({ unanswered }, "some containers were not measured");
+  await recordServerMetrics(db, at);
   await host;
+}
+
+/**
+ * Reads every ready remote server over SSH. One that does not answer in time
+ * leaves a gap for that minute, never a guessed value, and never holds the others.
+ */
+export async function recordServerMetrics(db: Database, at: Date): Promise<void> {
+  const waiting = await selectReadyRemoteServers(db);
+  const measured: ServerMeasurement[] = [];
+  const next = async (): Promise<void> => {
+    for (let server = waiting.pop(); server; server = waiting.pop()) {
+      const id = server.id;
+      const sample = await inTime(
+        runServerCommand(serverTransport(server), REMOTE_HOST_STATS_COMMAND).then(
+          parseRemoteHostStats,
+        ),
+      ).catch((error: unknown) => {
+        logger.debug(
+          { serverId: id, error: error instanceof Error ? error.message : String(error) },
+          "a remote server was not measured",
+        );
+        return null;
+      });
+      if (sample && sample.memoryTotal > 0) {
+        measured.push({
+          serverId: id,
+          cpuPercent: sample.cpuPercent,
+          memoryUsed: sample.memoryUsed,
+          memoryLimit: sample.memoryTotal,
+        });
+      }
+    }
+  };
+  await Promise.all(Array.from({ length: AT_ONCE }, next));
+  await insertServerMetrics(db, at, measured);
 }
 
 export function startMetricRecorder(): void {

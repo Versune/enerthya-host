@@ -131,8 +131,9 @@ showing a disabled control.
     image application, stores its variables encrypted and queues its first deployment)
 14. ~~Invitations and member management screens; zero-downtime handover and resumable deployments.~~
     (done)
-15. The rest of remote hosts (`docs/remote-hosts.md`): host usage is read on demand and the orphan
-    sweep covers every ready server; databases there and a history of host metrics are next.
+15. ~~The rest of remote hosts (`docs/remote-hosts.md`)~~ (done: host usage read on demand and kept
+    for seven days, the orphan sweep across every ready server, a disk check before each remote
+    deployment, and managed databases with verified restores on a remote server)
 
 Each stage ships working. A placeholder is not a stage.
 

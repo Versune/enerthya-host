@@ -496,6 +496,24 @@ export const hostMetrics = pgTable("host_metric", {
   memoryLimit: bigint("memory_limit", { mode: "number" }).notNull(),
 });
 
+/** The same for each remote server, read over SSH once a minute. */
+export const serverMetrics = pgTable(
+  "server_metric",
+  {
+    serverId: text("server_id")
+      .notNull()
+      .references(() => servers.id, { onDelete: "cascade" }),
+    at: timestamp("at", { withTimezone: true }).notNull(),
+    cpuPercent: real("cpu_percent").notNull(),
+    memoryUsed: bigint("memory_used", { mode: "number" }).notNull(),
+    memoryLimit: bigint("memory_limit", { mode: "number" }).notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.serverId, table.at] }),
+    index("server_metric_at_idx").on(table.at),
+  ],
+);
+
 export const serversRelations = relations(servers, ({ one, many }) => ({
   organization: one(organizations, {
     fields: [servers.organizationId],

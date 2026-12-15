@@ -343,6 +343,11 @@ the database already knows which container belongs to which deployment.
   cannot read another machine. Remote hosts are Linux; a macOS remote is not supported.
 - The overview keeps showing the worker's host by default; the Servers page gets a per-server sample,
   on demand, like today.
+- **History** (done): once a minute the metric recorder runs the same fixed commands on every `ready`
+  remote server and stores CPU and memory in `server_metric`, kept seven days like `host_metric`. A
+  server that refuses or does not answer within 15 seconds leaves a gap for that minute, never a
+  guessed value, and never holds the other servers. `/api/servers/[id]/metrics` draws it on the
+  Servers page.
 
 ## Risks and how they are handled
 
@@ -351,7 +356,7 @@ the database already knows which container belongs to which deployment.
 | SSH drops mid-deploy | in-flight calls reject, the deployment fails, the old container keeps the route; names and labels let the retry adopt or remove the half-created container; the reconciler resumes at the first unfinished step; the dead client is evicted and the next call re-verifies the host key |
 | Two workers deploy to one host | the per-application advisory lock is unchanged, so the same application is never deployed twice; two different applications may deploy at once, which the daemon handles; route publishes are serialised per host (`proxy:routes:<serverId>`); container names and ports are per deployment; the proxy is create-or-adopt by name and label, so a race ends in "already exists", not a second Caddy |
 | Stale host key after a reinstall | the pinned fingerprint refuses the connection with the existing message; the deploy fails before touching the host; "Forget key" on the Servers page re-pins; a deploy never forgets it automatically |
-| Remote disk full | the build, pull or start fails with the daemon's "no space left on device" before the swap; the previous container keeps traffic; the error is in the deployment log. No preflight in v1; a `df` check in the probe is the later guard, and old images accumulate on every host, locally too — a prune policy is a separate decision |
+| Remote disk full | the build, pull or start fails with the daemon's "no space left on device" before the swap; the previous container keeps traffic; the error is in the deployment log. Before pulling or building, the worker reads `df` where Docker keeps its data on that host and refuses the deployment below 2 GB free, naming the server; a host whose `df` cannot be read is logged and deployed to as before. Old images still accumulate on every host, locally too — a prune policy is a separate decision |
 | Remote Docker version skew | the probe stores `docker_version`; `connectServerRuntime` refuses a daemon below the install's minimum (Docker 24, the same `MINIMUM` in `apps/web/lib/runtime.ts`) with the host and version in the message; remote Podman is refused in v1 |
 | DNS or TLS not pointed at the remote | the deploy succeeds and the domain does not; the panel says the DNS prerequisite when a domain is added to a remote application; certificate state lives in `caddy-data` per host |
 | Two installs on one host | documented as unsupported: the orphan sweep would delete the other install's containers. Not mitigated by code in v1 |
@@ -374,10 +379,16 @@ the database already knows which container belongs to which deployment.
    `CLAUDE.md` says.
 4. **Observability and teardown.** Logs, container stats, terminal, host stats; the orphan sweep,
    application/project/organization removal and server deletion across hosts.
-5. **Databases.** Provision and deprovision on the target host, backups dumped over the tunnel, restore
-   verification on the same host. Document the cost: the dump crosses the network twice (out of the
-   remote container to the worker, back to the verification container) and `execCapture` caps a dump at
-   256 MB.
+5. **Databases** (done). `database.server_id` names the host; the panel offers this machine and every
+   `ready` remote server, and refuses a server of another organization or one without a recent probe,
+   as for an application. Provisioning, removal, backups, restores and dropping a restore all connect
+   to that server through `connectServerById`; a removed server is refused, never read as this
+   machine, and a server that still runs a managed database cannot be removed. The verification
+   server is started on the same host and the dump reaches it through `putArchive`, so no host path
+   is shared. The sweep of leftover verifiers visits every `ready` remote server too. The cost: the
+   dump crosses the network twice (out of the remote container to the worker, back to the
+   verification container), `execCapture` caps a dump at 256 MB, and only applications on that same
+   server reach the database by name; the "from the host" address is that server's loopback.
 
 ## Open questions
 

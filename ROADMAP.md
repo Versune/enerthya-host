@@ -23,7 +23,7 @@ See the [latest published release](https://github.com/Versune/enerthya-host/rele
 | Applications | repository or image attached to an environment, with build type, port and healthcheck path; unique slug per environment |
 | Templates | a curated catalog — NGINX, Uptime Kuma, Grafana and n8n — that creates an image application, stores its variables encrypted and queues the first deployment |
 | Backups | `pg_dump`, a restore into a throwaway server before it counts, and upload to an S3-compatible bucket when configured |
-| Managed Postgres | one-click database with its own volume and a generated password, provisioned by the worker |
+| Managed Postgres | one-click database with its own volume and a generated password, provisioned by the worker on this machine or on a ready remote server, where its backups are also restored and checked |
 | Metrics | CPU and memory per running container, read on demand, and once a minute into Postgres for seven days; a time nobody could measure is a gap in the line |
 | Notifications | Discord, generic webhook or email on `deployment.failed`, `application.failed`, `memory.high`, `backup.failed` and `domain.failed`, chosen per channel and changeable later; the destination is encrypted at rest |
 | Assistant access | MCP over HTTP at `/api/mcp`: reading, and deploying or rolling back when the key was given that permission, with one expiring key per assistant that opens one organization; checked with Claude Code and both generations of the official client: [docs/mcp.md](docs/mcp.md) |
@@ -42,13 +42,12 @@ See the [latest published release](https://github.com/Versune/enerthya-host/rele
 | Restore cleanup | `Drop` on the row removes that database on request, and a 30-minute sweep drops any restore older than `ENERTHYA_RESTORE_TTL_HOURS` (168h) |
 | Builds without a Dockerfile | Railpack and Nixpacks, read in a throwaway container and built on this host or another server; the installer CI deploys a Node project with each |
 | Compose workloads | `docker-compose.yml` from the repository: one entry service takes traffic, the rest stay on the application network; dependency order, health-gated `depends_on`, per-service rows in the panel, failure cleanup that keeps volumes; the installer CI deploys the documented nginx + redis stack through the real worker and asserts both services healthy |
-| Host metrics | CPU, memory, disk and uptime from the machine, polled by the panel over a channel; CPU and memory kept for seven days. A remote server is read on demand from the Servers page over SSH, with no history |
+| Host metrics | CPU, memory, disk and uptime from the machine, polled by the panel over a channel; CPU and memory kept for seven days. A remote server is read on demand from the Servers page over SSH, and the worker keeps seven days of its CPU and memory the same way |
 | Email | deployment failures rendered with react-email and sent through SMTP by the worker |
 | Team | members and invitations with owner/admin/member roles, the invitation link accepted by the invitee |
 
 ## Later
 
-- The rest of remote hosts: databases there and a history of host metrics (a remote server is read on demand today). See the [plan](docs/remote-hosts.md).
 - Published container images: the release workflow pushes the image it tested to GHCR and attaches
   its digest as `IMAGE`, and the installer pulls by that digest with a local build as the fallback.
   Not proven until a release carries `IMAGE` and the package is public.

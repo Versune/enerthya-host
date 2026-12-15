@@ -31,6 +31,8 @@ export type BackupJobRow = {
   tableCounts: { table: string; rows: number }[] | null;
   restoreState: string | null;
   restoredDatabase: string | null;
+  /** Where the database runs; null is this machine. */
+  serverId: string | null;
 };
 
 const backupSummary = {
@@ -165,6 +167,7 @@ export async function selectBackupJob(
       tableCounts: backups.tableCounts,
       restoreState: backups.restoreState,
       restoredDatabase: backups.restoredDatabase,
+      serverId: databases.serverId,
     })
     .from(backups)
     .innerJoin(databases, eq(backups.databaseId, databases.id))

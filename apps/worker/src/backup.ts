@@ -20,6 +20,7 @@ import {
   getDb,
   selectBackupJob,
   selectExpiredRestores,
+  selectReadyRemoteServers,
   updateBackup,
 } from "@enerthya/db";
 import tar from "tar-fs";
@@ -27,6 +28,7 @@ import { withDatabaseSnapshot } from "./database-snapshot";
 import { tableRowCounts, verifyDump } from "./dump-verification";
 import { logger } from "./log";
 import { notifyBackupFailure, notifyBackupRecovery } from "./notify";
+import { connectHost, connectServerById } from "./server-runtime";
 
 const BACKUP_DIR = process.env.ENERTHYA_BACKUP_DIR ?? "/data/enerthya/backups";
 
@@ -72,8 +74,9 @@ export async function runBackup(backupId: string): Promise<void> {
   let dumpPath: string | null = null;
 
   try {
-    runtime = await connectRuntime().catch(() => null);
-    if (!runtime) throw new Error("No container runtime answered.");
+    // On a remote server the dump crosses the SSH connection twice: out of the
+    // database to this worker, then back into the verifier on that server.
+    runtime = await connectServerById(backup.serverId);
 
     const credentials = JSON.parse(decryptSecret(backup.credentialsEncrypted)) as Credentials;
 
@@ -190,8 +193,7 @@ export async function runRestore(backupId: string): Promise<void> {
   let localPath: string | null = null;
 
   try {
-    runtime = await connectRuntime();
-    if (!runtime) throw new Error("No container runtime answered.");
+    runtime = await connectServerById(backup.serverId);
 
     const credentials = JSON.parse(decryptSecret(backup.credentialsEncrypted)) as Credentials;
 
@@ -302,8 +304,7 @@ export async function dropRestore(backupId: string): Promise<void> {
 
   const target = backup.restoredDatabase ?? restoreDatabaseName(backupId);
 
-  const runtime = await connectRuntime();
-  if (!runtime) throw new Error("No container runtime answered.");
+  const runtime = await connectServerById(backup.serverId);
 
   const credentials = JSON.parse(decryptSecret(backup.credentialsEncrypted)) as Credentials;
   const [source] = await runtime.client.listContainers({
@@ -346,18 +347,35 @@ export async function expireRestores(now = new Date(), db: Database = getDb()): 
  * backups begin. Returns how many containers were removed.
  */
 export async function sweepVerificationContainers(): Promise<number> {
-  let runtime: RuntimeConnection | null = null;
+  let removed = 0;
+  let local: RuntimeConnection | null = null;
   try {
-    runtime = await connectRuntime();
+    local = await connectRuntime();
   } catch (error) {
     logger.warn(
       { err: error instanceof Error ? error.message : String(error) },
       "could not check for leftover verification containers",
     );
-    return 0;
   }
-  if (!runtime) return 0;
+  if (local) removed += await removeVerifiers(local);
 
+  // A database on another server is verified there, so its leftovers are there too.
+  const remotes = await selectReadyRemoteServers(getDb()).catch(() => []);
+  for (const server of remotes) {
+    try {
+      removed += await removeVerifiers(await connectHost(server));
+    } catch (error) {
+      logger.warn(
+        { serverId: server.id, err: error instanceof Error ? error.message : String(error) },
+        "could not check a server for leftover verification containers",
+      );
+    }
+  }
+  return removed;
+}
+
+/** One host's share of the sweep. */
+async function removeVerifiers(runtime: RuntimeConnection): Promise<number> {
   const containers = await runtime.client
     .listContainers({ all: true, filters: { label: ["enerthya.verification"] } })
     .catch((error: unknown) => {

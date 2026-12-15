@@ -12,6 +12,7 @@ import { PageHeader } from "@/components/shell/PageHeader";
 import { currentOrganization } from "@/lib/current-org";
 import { connectionStrings, listLatestBackups, listManagedDatabases } from "@/lib/databases";
 import { listProjects } from "@/lib/projects";
+import { ensureLocalServer, listServers } from "@/lib/servers";
 
 export const dynamic = "force-dynamic";
 
@@ -24,10 +25,13 @@ export default async function DatabasesPage() {
   if (!context) redirect("/sign-in");
 
   const canWrite = roleAtLeast(context.role, "admin");
-  const [databases, projects, backups] = await Promise.all([
+  // As for applications: the local row always, a remote one once its probe passed.
+  await ensureLocalServer(context.organization.id);
+  const [databases, projects, backups, servers] = await Promise.all([
     listManagedDatabases(context.organization.id),
     listProjects(context.organization.id),
     listLatestBackups(context.organization.id),
+    listServers(context.organization.id),
   ]);
 
   const latestBackup = new Map(backups.map((backup) => [backup.databaseId, backup]));
@@ -154,7 +158,17 @@ export default async function DatabasesPage() {
             <Plus size={16} strokeWidth={1.75} aria-hidden />
             Create a database
           </summary>
-          <DatabaseForm environments={environments} />
+          <DatabaseForm
+            environments={environments}
+            servers={servers
+              .filter((server) => server.isLocal || server.status === "ready")
+              .map((server) => ({
+                id: server.id,
+                name: server.name,
+                host: server.host,
+                isLocal: server.isLocal,
+              }))}
+          />
         </details>
       ) : null}
     </>

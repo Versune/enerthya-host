@@ -6,9 +6,11 @@ const connect = vi.fn();
 const removeFile = vi.fn();
 const removeObject = vi.fn();
 
+vi.mock("../src/server-runtime", () => ({
+  connectServerById: (serverId: string | null) => connect(serverId),
+}));
 vi.mock("@enerthya/core/runtime", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@enerthya/core/runtime")>()),
-  connectRuntime: () => connect(),
   stopAndRemove: async () => {
     events.push("stop");
   },
@@ -32,7 +34,7 @@ vi.mock("node:fs/promises", () => ({
 vi.mock("@enerthya/db", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@enerthya/db")>()),
   getDb: () => ({}),
-  selectManagedDatabaseForWorker: async () => ({ id: "db_1", volumeName: "vol_1" }),
+  selectManagedDatabaseForWorker: async () => ({ id: "db_1", volumeName: "vol_1", serverId: null }),
   selectDatabaseBackupFiles: async () => [
     { id: "b1", destination: "local", storagePath: "/data/enerthya/backups/b1.dump" },
     { id: "b2", destination: "s3", storagePath: "s3://bucket/backups/b2.dump" },
@@ -69,8 +71,13 @@ describe("deprovisionDatabase", () => {
   });
 
   it("keeps the row when no runtime answers", async () => {
-    connect.mockResolvedValue(null);
+    connect.mockRejectedValue(new Error("No container runtime answered."));
     await expect(deprovisionDatabase("db_1", "org_1")).rejects.toThrow("runtime");
     expect(deleteRow).not.toHaveBeenCalled();
+  });
+
+  it("looks for the database on the server it was created for", async () => {
+    await deprovisionDatabase("db_1", "org_1");
+    expect(connect).toHaveBeenCalledWith(null);
   });
 });

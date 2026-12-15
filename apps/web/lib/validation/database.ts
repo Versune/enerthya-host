@@ -9,6 +9,12 @@ export const managedDatabaseSchema = z.object({
     .regex(/^[a-z][a-z0-9-]*$/, "Use lowercase letters, digits and dashes."),
   environmentId: z.string().min(1, "Choose an environment."),
   version: z.enum(["17", "16"]).default("17"),
+  /** The server the database runs on. Empty or absent means this machine. */
+  serverId: z
+    .string()
+    .trim()
+    .optional()
+    .transform((value) => (value ? value : null)),
 });
 
 export type ManagedDatabaseInput = z.infer<typeof managedDatabaseSchema>;
