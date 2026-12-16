@@ -30,9 +30,10 @@ and adding people later does not require reinstalling or reconfiguring anything.
 
 ## Product Purpose
 
-Enerthya Host runs applications and managed PostgreSQL on a single host. An operator should be
-able to see which deployment is serving, what the last backup verified, and what failed. A new
-operator can use the guided NGINX deployment to check the worker and the HTTP path.
+Enerthya Host runs applications and managed PostgreSQL on the install's host, or on a Docker host
+it reaches over SSH. An operator should be able to see which deployment is serving, what the last
+backup verified, and what failed. A new operator can use the guided NGINX deployment to check the
+worker and the HTTP path.
 
 ## Positioning
 
@@ -80,8 +81,10 @@ attempt, and the backup record to describe the dump and its verification.
 
 The repository includes the guided deploy, deployment history and logs, and per-database backup
 history. CI stages a release, installs it with Compose, deploys through the real worker, upgrades it
-and proves that a failed upgrade rolls back. The [roadmap](ROADMAP.md) tracks what is left:
-host metrics and databases on remote hosts.
+and proves that a failed upgrade rolls back. Host metrics and managed databases on a remote server
+have shipped. The [roadmap](ROADMAP.md) has no open stage. What is still unproven is a public
+certificate on a second machine: domains on another Docker host are proven, Let's Encrypt on that
+machine is not.
 
 ## Product Principles
 
