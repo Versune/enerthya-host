@@ -209,7 +209,7 @@ procedure.
   checked there.
   The worker resumes interrupted steps from database checkpoints.
 
-See `ROADMAP.md` for what ships next, `CLAUDE.md` for the architecture rules and the stage order,
+See `ROADMAP.md` for what has shipped and what is not planned, `CLAUDE.md` for the architecture rules and the stage order,
 and `PRODUCT.md` for product truth.
 
 ## Security
