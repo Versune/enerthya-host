@@ -1,11 +1,12 @@
 # Compose workloads — plan
 
-Status: milestones 1–4 shipped, milestone 5 is the example in [compose-example.md](compose-example.md).
+Status: milestones 1–5 shipped; milestone 5 is the example in [compose-example.md](compose-example.md),
+verified end to end in installer CI by `e2e/compose-deploy.spec.ts`.
 Milestone 1 (parser and planner) is `packages/core/src/compose.ts`;
 milestone 2 (a single-service stack deploys end to end) is `apps/worker/src/compose.ts` plus the
 `kind = compose` branch in `deploy.ts`; milestone 3 (multi-service stacks: ordering, health-gated
 `depends_on`, per-service rows, failure cleanup) extends that branch; milestone 4 is the per-service
-list on the application and deployment pages. An end-to-end CI run of the example is still missing.
+list on the application and deployment pages.
 Written after reading the current pipeline (`apps/worker/src/deploy.ts`, `packages/core/src/runtime.ts`,
 `packages/core/src/mounts.ts`, `packages/core/src/proxy.ts`) so the steps below fit what exists.
 
