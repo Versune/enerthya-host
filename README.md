@@ -9,7 +9,7 @@
 One machine, your applications, verified recovery. Deploy a Docker image or a Git repository, with or
 without a Dockerfile: the worker waits for the container's HTTP check before it moves domain
 traffic, and a managed Postgres backup only earns `verified` after it has been restored into an
-isolated database and the table count compared.
+isolated database and each table's row count compared.
 
 [![CI](https://github.com/Versune/enerthya-host/actions/workflows/ci.yml/badge.svg)](https://github.com/Versune/enerthya-host/actions/workflows/ci.yml)
 [![Latest release](https://img.shields.io/github/v/release/Versune/enerthya-host?label=release)](https://github.com/Versune/enerthya-host/releases/latest)
@@ -45,9 +45,10 @@ version, platform, step and a relevant log excerpt with credentials removed.
 
 A backup row starts as `scheduled`. The worker runs `pg_dump`, uploads the dump when an
 S3-compatible bucket is configured, then restores it into an isolated Postgres instance. The
-backup becomes `verified` only when that restore succeeds and the public-schema table count
-matches; otherwise it stays failed and records the reason. The rows are counted in the same instant
-the dump is taken from, so a database in use is verified exactly too. Each database has its own schedule and
+backup becomes `verified` only when that restore succeeds and every public-schema table has the
+same row count it had when the dump was taken; otherwise it stays failed and records the first
+difference. The counts are taken in the same instant the dump is taken from, so a database in use
+is verified exactly too. Each database has its own schedule and
 retention window, and the panel shows the recorded history rather than a synthesized verdict.
 
 The same rule applies to deploys: a container is moved into service only after its health check
