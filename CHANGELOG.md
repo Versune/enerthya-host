@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.8.0](https://github.com/Versune/enerthya-host/compare/v1.7.0...v1.8.0) (2026-12-16)
+
+
+### Features
+
+* read the service-template catalog from the CDN ([#307](https://github.com/Versune/enerthya-host/issues/307)) ([a7e9ddb](https://github.com/Versune/enerthya-host/commit/a7e9ddb5043a593472bc0263199cb05ac3368ceb))
+
 ## [1.7.0](https://github.com/Versune/enerthya-host/compare/v1.6.0...v1.7.0) (2026-12-16)
 
 
