@@ -10,9 +10,10 @@ See the [latest published release](https://github.com/Versune/enerthya-host/rele
 
 | Area | What works |
 |---|---|
-| Foundation | pnpm monorepo, Drizzle schema (18 tables), Biome, Vitest, Playwright, release automation |
+| Foundation | pnpm monorepo, Drizzle schema (28 tables), Biome, Vitest, Playwright, release automation |
 | Install | container-first installer: Docker, Postgres, Redis, panel, migrations, healthcheck; `--with-runtime` adds the deploy worker |
 | Installer CI | the workflow stages a release, installs it with Compose, deploys through the real worker, upgrades, and proves a failed upgrade rolls back |
+| Published container image | release workflow pushes the tested image to GHCR and attaches its immutable digest as `IMAGE`; v1.6.0 is publicly pullable without authentication |
 | Auth | better-auth email/password, organizations, sessions, 2FA-capable schema |
 | Dashboard | shell with sidebar, ⌘K palette, light by default with a dark scheme |
 | First deploy | guided NGINX example on the Overview, worker preflight, live progress and an authenticated preview |
@@ -45,12 +46,6 @@ See the [latest published release](https://github.com/Versune/enerthya-host/rele
 | Host metrics | CPU, memory, disk and uptime from the machine, polled by the panel over a channel; CPU and memory kept for seven days. A remote server is read on demand from the Servers page over SSH, and the worker keeps seven days of its CPU and memory the same way |
 | Email | deployment failures rendered with react-email and sent through SMTP by the worker |
 | Team | members and invitations with owner/admin/member roles, the invitation link accepted by the invitee |
-
-## Later
-
-- Published container images: the release workflow pushes the image it tested to GHCR and attaches
-  its digest as `IMAGE`, and the installer pulls by that digest with a local build as the fallback.
-  Not proven until a release carries `IMAGE` and the package is public.
 
 ## Not planned
 
