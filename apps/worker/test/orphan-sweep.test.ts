@@ -7,6 +7,8 @@ const volumeNames = vi.fn();
 const connect = vi.fn();
 const listContainers = vi.fn();
 const listVolumes = vi.fn();
+const listImages = vi.fn();
+const getImage = vi.fn();
 const stop = vi.fn();
 const removeVolume = vi.fn();
 const remoteServers = vi.fn();
@@ -53,9 +55,13 @@ describe("sweepOrphanResources", () => {
     existingDatabases.mockReset().mockResolvedValue(new Set());
     inFlight.mockReset().mockResolvedValue(new Set());
     volumeNames.mockReset().mockResolvedValue(new Set());
-    connect.mockReset().mockResolvedValue({ client: { listContainers, listVolumes } });
+    connect
+      .mockReset()
+      .mockResolvedValue({ client: { listContainers, listVolumes, listImages, getImage } });
     listContainers.mockReset().mockResolvedValue([]);
     listVolumes.mockReset().mockResolvedValue({ Volumes: [] });
+    listImages.mockReset().mockResolvedValue([]);
+    getImage.mockReset();
     stop.mockReset().mockResolvedValue(undefined);
     removeVolume.mockReset().mockResolvedValue(undefined);
     remoteServers.mockReset().mockResolvedValue([]);
@@ -110,6 +116,7 @@ describe("sweepOrphanResources", () => {
     await expect(sweepOrphanResources({ dryRun: false, now: NOW })).resolves.toEqual({
       containers: [],
       volumes: [],
+      images: [],
     });
     expect(listContainers).not.toHaveBeenCalled();
   });
@@ -121,7 +128,11 @@ describe("sweepOrphanResources", () => {
     const remoteStopped = vi.fn();
     remoteServers.mockResolvedValue([{ id: "srv-1" }]);
     connectHost.mockResolvedValue({
-      client: { listContainers: remoteList, listVolumes: async () => ({ Volumes: [] }) },
+      client: {
+        listContainers: remoteList,
+        listVolumes: async () => ({ Volumes: [] }),
+        listImages: async () => [],
+      },
     });
     stop.mockImplementation(async (client: { listContainers: unknown }) => {
       if (client.listContainers === remoteList) remoteStopped();
@@ -142,6 +153,7 @@ describe("sweepOrphanResources", () => {
         client: {
           listContainers: async () => [container("c-up", { "enerthya.application": "gone" })],
           listVolumes: async () => ({ Volumes: [] }),
+          listImages: async () => [],
         },
       });
 
@@ -149,5 +161,107 @@ describe("sweepOrphanResources", () => {
 
     expect(locks).toEqual(["orphan-sweep", "orphan-sweep:srv-up"]);
     expect(result.containers).toEqual(["c-up"]);
+  });
+
+  it("removes only the worker's images of an application that no longer exists", async () => {
+    const OLD = Math.floor((NOW - 25 * 3_600_000) / 1000);
+    const YOUNG = Math.floor((NOW - 3_600_000) / 1000);
+    const removed: string[] = [];
+    getImage.mockImplementation((reference: string) => ({
+      remove: async () => {
+        if (reference === "enerthya/shop:555555555555")
+          throw new Error("conflict: image is in use");
+        removed.push(reference);
+      },
+    }));
+    listImages.mockResolvedValue([
+      {
+        Id: "i1",
+        RepoTags: ["enerthya/shop:111111111111"],
+        Labels: { "enerthya.application": "app-gone" },
+        Created: OLD,
+      },
+      {
+        Id: "i2",
+        RepoTags: ["enerthya/shop:222222222222"],
+        Labels: { "enerthya.application": "app-gone" },
+        Created: YOUNG,
+      },
+      {
+        Id: "i3",
+        RepoTags: ["enerthya/shop:333333333333"],
+        Labels: { "enerthya.application": "app-live" },
+        Created: OLD,
+      },
+      { Id: "i4", RepoTags: ["enerthya/shop:444444444444"], Labels: {}, Created: OLD },
+      // A tag somebody added to a built image: only the worker's own tag goes.
+      {
+        Id: "i5",
+        RepoTags: ["shop:latest", "enerthya/shop:555555555555"],
+        Labels: { "enerthya.application": "app-gone" },
+        Created: OLD,
+      },
+      {
+        Id: "i6",
+        RepoTags: ["nginx:1.28"],
+        Labels: { "enerthya.application": "app-gone" },
+        Created: OLD,
+      },
+      // Left untagged: only its own id can reach it.
+      { Id: "i7", RepoTags: null, Labels: { "enerthya.application": "app-gone" }, Created: OLD },
+    ]);
+    existingApplications.mockResolvedValue(new Set(["app-live"]));
+
+    const result = await sweepOrphanResources({ dryRun: false, now: NOW });
+
+    expect(result.images).toEqual(["enerthya/shop:111111111111", "i7"]);
+    expect(removed).toEqual(["enerthya/shop:111111111111", "i7"]);
+    expect(getImage).not.toHaveBeenCalledWith("enerthya/shop:333333333333");
+    expect(getImage).not.toHaveBeenCalledWith("enerthya/shop:444444444444");
+    expect(getImage).not.toHaveBeenCalledWith("nginx:1.28");
+    // A host that refuses one image does not stop the sweep of the next.
+    expect(getImage).toHaveBeenCalledWith("enerthya/shop:555555555555");
+  });
+
+  it("only reports orphaned images in dry-run mode", async () => {
+    const OLD = Math.floor((NOW - 25 * 3_600_000) / 1000);
+    listImages.mockResolvedValue([
+      {
+        Id: "i1",
+        RepoTags: ["enerthya/shop:111111111111"],
+        Labels: { "enerthya.application": "app-gone" },
+        Created: OLD,
+      },
+    ]);
+    const result = await sweepOrphanResources({ dryRun: true, now: NOW });
+    expect(result.images).toEqual(["enerthya/shop:111111111111"]);
+    expect(getImage).not.toHaveBeenCalled();
+  });
+
+  it("leaves an image the host did not date, and goes on when images cannot be listed", async () => {
+    const OLD = Math.floor((NOW - 25 * 3_600_000) / 1000);
+    getImage.mockImplementation(() => ({ remove: async () => undefined }));
+    listImages.mockResolvedValue([
+      {
+        Id: "i1",
+        RepoTags: ["enerthya/shop:111111111111"],
+        Labels: { "enerthya.application": "app-gone" },
+      },
+      {
+        Id: "i2",
+        RepoTags: ["enerthya/shop:222222222222"],
+        Labels: { "enerthya.application": "app-gone" },
+        Created: OLD,
+      },
+    ]);
+    existingApplications.mockResolvedValue(new Set());
+    const result = await sweepOrphanResources({ dryRun: false, now: NOW });
+    expect(result.images).toEqual(["enerthya/shop:222222222222"]);
+
+    listImages.mockRejectedValue(new Error("the daemon said no"));
+    listContainers.mockResolvedValue([container("c-orphan", { "enerthya.application": "gone" })]);
+    const partial = await sweepOrphanResources({ dryRun: true, now: NOW });
+    expect(partial.containers).toEqual(["c-orphan"]);
+    expect(partial.images).toEqual([]);
   });
 });

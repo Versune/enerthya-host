@@ -1,3 +1,4 @@
+import { APPLICATION_LABEL, imagesToPrune } from "@enerthya/core/image-retention";
 import {
   connectRuntime,
   type RuntimeConnection,
@@ -19,20 +20,21 @@ import { connectHost } from "./server-runtime";
 const GRACE_MS = Number(process.env.ENERTHYA_ORPHAN_GRACE_MS ?? 15 * 60_000);
 const MODE = process.env.ENERTHYA_ORPHAN_SWEEP ?? "dry-run";
 
-export type SweepResult = { containers: string[]; volumes: string[] };
+export type SweepResult = { containers: string[]; volumes: string[]; images: string[] };
 
 /**
- * Removes managed containers and database volumes whose owning row no longer
- * exists. This is the backstop for a delete path that removed the row before
- * the worker could tear the resource down; the grace window and the in-flight
- * deployment check keep it away from a deployment that is still starting.
+ * Removes managed containers, database volumes and the worker's images whose
+ * owning application no longer exists. This is the backstop for a delete path
+ * that removed the row before the worker could tear the resource down; the
+ * grace window and the in-flight deployment check keep it away from a
+ * deployment that is still starting.
  */
 export async function sweepOrphanResources(
   options: { dryRun?: boolean; now?: number } = {},
 ): Promise<SweepResult> {
   const dryRun = options.dryRun ?? MODE !== "on";
   const now = options.now ?? Date.now();
-  const total: SweepResult = { containers: [], volumes: [] };
+  const total: SweepResult = { containers: [], volumes: [], images: [] };
 
   const local = await connectRuntime();
   if (local) add(total, await sweepHost(local, "orphan-sweep", { dryRun, now }));
@@ -56,6 +58,7 @@ export async function sweepOrphanResources(
 function add(total: SweepResult, result: SweepResult): void {
   total.containers.push(...result.containers);
   total.volumes.push(...result.volumes);
+  total.images.push(...result.images);
 }
 
 /** One host's sweep, under that host's lock. */
@@ -70,6 +73,26 @@ async function sweepHost(
       all: true,
       filters: { label: ["enerthya.managed=true"] },
     });
+    // A host that will not list its images still gets its containers and
+    // volumes swept; the next run tries the images again.
+    const images = await runtime.client
+      .listImages()
+      .then((listed) =>
+        listed.map((image) => ({
+          id: image.Id,
+          tags: image.RepoTags ?? [],
+          // Docker says null, not an empty map, for an image without either.
+          labels: (image.Labels ?? {}) as Record<string, string>,
+          created: image.Created,
+        })),
+      )
+      .catch((error: unknown) => {
+        logger.warn(
+          { error: error instanceof Error ? error.message : String(error) },
+          "could not list images for the orphan sweep",
+        );
+        return [];
+      });
 
     const applications = new Set<string>();
     const databaseIds = new Set<string>();
@@ -79,6 +102,10 @@ async function sweepHost(
       const database = container.Labels?.["enerthya.database"];
       if (application) applications.add(application);
       else if (database) databaseIds.add(database);
+    }
+    for (const { labels } of images) {
+      const application = labels[APPLICATION_LABEL];
+      if (application) applications.add(application);
     }
 
     const existingApplications = await selectExistingApplicationIds(db, [...applications]);
@@ -134,12 +161,37 @@ async function sweepHost(
       removedVolumes.push(volume.Name);
     }
 
-    return { containers: removedContainers, volumes: removedVolumes };
+    const removedImages: string[] = [];
+    for (const reference of imagesToPrune(existingApplications, images, now)) {
+      logger.warn(
+        { image: reference },
+        dryRun ? "would remove orphaned image" : "removing orphaned image",
+      );
+      if (!dryRun) {
+        try {
+          // Never forced: Docker refuses what a container still uses, and an
+          // image with another tag somebody added keeps that tag.
+          await runtime.client.getImage(reference).remove();
+        } catch (error) {
+          logger.warn(
+            {
+              image: reference,
+              reason: error instanceof Error ? error.message : String(error),
+            },
+            "image kept",
+          );
+          continue;
+        }
+      }
+      removedImages.push(reference);
+    }
+
+    return { containers: removedContainers, volumes: removedVolumes, images: removedImages };
   });
 
   if (!result.locked) {
     logger.warn({ lockKey }, "orphan sweep skipped: another sweep is running");
-    return { containers: [], volumes: [] };
+    return { containers: [], volumes: [], images: [] };
   }
   return result.value;
 }
