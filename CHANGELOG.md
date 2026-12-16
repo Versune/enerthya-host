@@ -1,5 +1,17 @@
 # Changelog
 
+## [1.7.0](https://github.com/Versune/enerthya-host/compare/v1.6.0...v1.7.0) (2026-12-16)
+
+
+### Features
+
+* **worker:** prune images of removed applications in the orphan sweep ([#305](https://github.com/Versune/enerthya-host/issues/305)) ([deb8519](https://github.com/Versune/enerthya-host/commit/deb8519799a8d4704fb175fa2c4406561e11fb70))
+
+
+### Bug Fixes
+
+* report log stream drops and release follower slots on end ([#302](https://github.com/Versune/enerthya-host/issues/302)) ([edf5c09](https://github.com/Versune/enerthya-host/commit/edf5c097417b1befa26661b737e81a6e195c2942))
+
 ## [1.6.0](https://github.com/Versune/enerthya-host/compare/v1.5.1...v1.6.0) (2026-12-15)
 
 
