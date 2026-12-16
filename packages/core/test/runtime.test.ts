@@ -1,12 +1,14 @@
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
-import { describe, expect, it } from "vitest";
+import { PassThrough } from "node:stream";
+import { describe, expect, it, vi } from "vitest";
 import {
   containerName,
   describeRuntime,
   isHealthy,
   portBindings,
   pullImage,
+  streamContainerLogs,
   waitForHealthy,
 } from "../src/runtime";
 
@@ -169,5 +171,109 @@ describe("pullImage", () => {
     await expect(pullImage(client, "shop:1")).rejects.toThrow(
       "Could not download the image shop:1. unexpected EOF",
     );
+  });
+});
+
+describe("streamContainerLogs", () => {
+  const fakeClient = (
+    logs: () => Promise<NodeJS.ReadableStream>,
+    demux?: ReturnType<typeof vi.fn>,
+  ) =>
+    ({
+      getContainer: () => ({ logs }),
+      modem: {
+        demuxStream:
+          demux ??
+          ((stream: NodeJS.ReadableStream, stdout: NodeJS.WritableStream) => {
+            stream.on("data", (chunk: Buffer) => stdout.write(chunk));
+          }),
+      },
+    }) as never;
+
+  it("reports an error on the opened stream and invokes onEnd once", async () => {
+    const stream = new PassThrough();
+    const lines: string[] = [];
+    const onEnd = vi.fn();
+
+    streamContainerLogs(
+      fakeClient(async () => stream),
+      "c1",
+      (line) => lines.push(line),
+      {
+        onEnd,
+      },
+    );
+
+    await vi.waitFor(() => expect(stream.listenerCount("error")).toBeGreaterThan(0));
+    stream.emit("error", new Error("SSH channel closed"));
+    stream.emit("close");
+
+    expect(lines).toEqual(["[enerthya] container log stream lost: SSH channel closed"]);
+    expect(onEnd).toHaveBeenCalledTimes(1);
+  });
+
+  it("invokes onEnd when the log stream finishes cleanly", async () => {
+    const stream = new PassThrough();
+    const lines: string[] = [];
+    const onEnd = vi.fn();
+
+    streamContainerLogs(
+      fakeClient(async () => stream),
+      "c1",
+      (line) => lines.push(line),
+      {
+        onEnd,
+      },
+    );
+
+    await vi.waitFor(() => expect(stream.listenerCount("end")).toBeGreaterThan(0));
+    stream.end(Buffer.from("ready\n"));
+
+    await vi.waitFor(() => expect(onEnd).toHaveBeenCalledTimes(1));
+    expect(lines).toEqual(["ready"]);
+  });
+
+  it("reports opening failures and invokes onEnd", async () => {
+    const lines: string[] = [];
+    const onEnd = vi.fn();
+
+    streamContainerLogs(
+      fakeClient(async () => {
+        throw new Error("No such container");
+      }),
+      "c1",
+      (line) => lines.push(line),
+      { onEnd },
+    );
+
+    await vi.waitFor(() => expect(onEnd).toHaveBeenCalledTimes(1));
+    expect(lines).toEqual(["[enerthya] could not read the container log: No such container"]);
+  });
+
+  it("destroys a stream that resolves after stop is called", async () => {
+    const stream = new PassThrough();
+    const demux = vi.fn();
+    const onEnd = vi.fn();
+    let resolveLogs!: (value: NodeJS.ReadableStream) => void;
+
+    const stop = streamContainerLogs(
+      fakeClient(
+        () =>
+          new Promise<NodeJS.ReadableStream>((resolve) => {
+            resolveLogs = resolve;
+          }),
+        demux,
+      ),
+      "c1",
+      vi.fn(),
+      { onEnd },
+    );
+
+    stop();
+    resolveLogs(stream);
+
+    await vi.waitFor(() => expect(stream.destroyed).toBe(true));
+    expect(demux).not.toHaveBeenCalled();
+    expect(onEnd).toHaveBeenCalledTimes(1);
   });
 });

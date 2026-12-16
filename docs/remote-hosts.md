@@ -328,9 +328,9 @@ the database already knows which container belongs to which deployment.
 
 - **Container stats** (`stats-server.ts`): `selectDeploymentContainer` returns `server_id`; connect to
   that server and `readContainerStats` is unchanged.
-- **Logs** (`log-server.ts`): same lookup; `streamContainerLogs` is unchanged. Add one line to the
-  stream when the SSH channel ends with an error — today a dropped follower goes quiet, and the panel
-  shows an empty stream.
+- **Logs** (`log-server.ts`): same lookup; `streamContainerLogs` reports stream errors inline and
+  notifies `log-server.ts` on end or failure so the follower slot is released immediately instead of
+  going quiet until the 5-minute timeout.
 - **Terminal** (`terminal-server.ts`): `terminal_start` carries `applicationId` and `containerId`;
   resolve the container's deployment to its server (`selectDeploymentByContainer`) and open the TTY on
   that runtime. The panel is unchanged. The 8-session and 30-minute caps stay; each session is one

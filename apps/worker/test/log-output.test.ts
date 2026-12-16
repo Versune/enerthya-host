@@ -6,10 +6,13 @@ const state = vi.hoisted(() => ({
   sent: [] as { channel: string; message: Record<string, unknown> }[],
   /** Called before each message is accepted. */
   accept: (async () => undefined) as (message: Record<string, unknown>) => Promise<void>,
+  connect: (async () => ({ client: {} })) as () => Promise<{ client: unknown }>,
   request: (_payload: string): void => undefined,
   print: (_line: string): void => {
     throw new Error("nothing is being followed yet");
   },
+  end: (): void => undefined,
+  starts: 0,
 }));
 
 vi.mock("../src/log", () => ({ logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn() } }));
@@ -30,12 +33,21 @@ vi.mock("@enerthya/db", () => ({
     status: "running",
   }),
 }));
-vi.mock("../src/server-runtime", () => ({ connectContainerHost: async () => ({ client: {} }) }));
+vi.mock("../src/server-runtime", () => ({ connectContainerHost: () => state.connect() }));
 vi.mock("@enerthya/core/runtime", async (original) => ({
   ...(await original<typeof import("@enerthya/core/runtime")>()),
-  streamContainerLogs: (_client: unknown, _id: string, onLine: (line: string) => void) => {
+  streamContainerLogs: (
+    _client: unknown,
+    _id: string,
+    onLine: (line: string) => void,
+    options?: { onEnd?: () => void },
+  ) => {
+    state.starts += 1;
     state.print = onLine;
-    return () => undefined;
+    state.end = options?.onEnd ?? (() => undefined);
+    return () => {
+      state.end();
+    };
   },
 }));
 
@@ -48,6 +60,9 @@ describe("what a container prints, on its way to the panel", () => {
   beforeEach(() => {
     state.sent.length = 0;
     state.accept = async () => undefined;
+    state.connect = async () => ({ client: {} });
+    state.end = () => undefined;
+    state.starts = 0;
   });
 
   it("keeps the order even when an earlier message takes longer", async () => {
@@ -85,5 +100,39 @@ describe("what a container prints, on its way to the panel", () => {
     expect(lines()).toHaveLength(1 + 1000 + 1 + 1);
     expect(lines().at(-3)).toBe("line 1000");
     expect(lines().at(-2)).toContain("500 lines skipped");
+  });
+
+  it("releases the follower slot when the stream ends so a reconnect starts again", async () => {
+    startLogServer("postgres://unused");
+    state.request("d-retry");
+    await vi.waitFor(() => expect(state.starts).toBe(1));
+
+    state.request("d-retry");
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    expect(state.starts).toBe(1);
+
+    state.print("[enerthya] container log stream lost: SSH dropped");
+    state.end();
+    state.request("d-retry");
+    await vi.waitFor(() => expect(state.starts).toBe(2));
+
+    state.print("back online");
+    await vi.waitFor(() => expect(lines().at(-1)).toBe("back online"));
+  });
+
+  it("ignores concurrent requests for the same deployment while connecting", async () => {
+    let releaseConnect!: (value: { client: unknown }) => void;
+    state.connect = () =>
+      new Promise<{ client: unknown }>((resolve) => {
+        releaseConnect = resolve;
+      });
+
+    startLogServer("postgres://unused");
+    state.request("d-race");
+    state.request("d-race");
+    await vi.waitFor(() => expect(releaseConnect).toBeTypeOf("function"));
+
+    releaseConnect({ client: {} });
+    await vi.waitFor(() => expect(state.starts).toBe(1));
   });
 });

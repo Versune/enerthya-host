@@ -633,11 +633,18 @@ export function streamContainerLogs(
   client: Docker,
   containerId: string,
   onLine: (line: string) => void,
-  { tail = 200 }: { tail?: number } = {},
+  { tail = 200, onEnd }: { tail?: number; onEnd?: () => void } = {},
 ): () => void {
   const container = client.getContainer(containerId);
-  let opened: { destroy?: () => void } | null = null;
+  type LogStream = NodeJS.ReadableStream & { destroy?: () => void };
+  let opened: LogStream | null = null;
   let stopped = false;
+  let ended = false;
+  const finish = () => {
+    if (ended) return;
+    ended = true;
+    onEnd?.();
+  };
   const writeLines = createLineWriter((line) => {
     if (!stopped) onLine(line);
   });
@@ -651,16 +658,40 @@ export function streamContainerLogs(
 
   container
     .logs({ follow: true, stdout: true, stderr: true, tail })
-    .then((stream) => {
-      opened = stream as unknown as { destroy?: () => void };
+    .then((raw) => {
+      const stream = raw as unknown as LogStream;
+      if (stopped) {
+        stream.on?.("error", () => undefined);
+        try {
+          stream.destroy?.();
+        } catch {
+          // The container may have gone away first.
+        }
+        finish();
+        return;
+      }
+      opened = stream;
+      // Attach error/end listeners so a dropped SSH or daemon stream reports
+      // why it stopped instead of crashing the worker or stalling silently.
+      stream.on?.("error", (error: unknown) => {
+        if (!stopped) {
+          const message = error instanceof Error ? error.message : String(error);
+          onLine(`[enerthya] container log stream lost: ${message}`);
+        }
+        finish();
+      });
+      stream.on?.("end", finish);
+      stream.on?.("close", finish);
       client.modem.demuxStream(stream, sink, sink);
     })
     .catch((error: Error) => {
       if (!stopped) onLine(`[enerthya] could not read the container log: ${error.message}`);
+      finish();
     });
 
   return () => {
     stopped = true;
+    finish();
     try {
       opened?.destroy?.();
     } catch {
