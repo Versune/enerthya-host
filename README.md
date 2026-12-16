@@ -184,7 +184,9 @@ procedure.
   replaced. The panel has its own screens for an unknown address and for a lost database.
 - Also works: a service-template catalog — NGINX, Uptime Kuma, Grafana and n8n — where creating a
   template stores an image application, encrypts the variables it needs and queues the first
-  deployment.
+  deployment. The panel reads that catalog from
+  `https://cdn.enerthya.website/enerthya-host/templates` and keeps these four when the CDN does not
+  answer.
 - Also works: memory and CPU limits per application, 512 MB and one CPU unless you change them. A
   deployment that asks for more than the server has is refused before anything stops, and one that
   fails because the memory ran out says so.
