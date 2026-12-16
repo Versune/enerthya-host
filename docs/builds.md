@@ -78,6 +78,13 @@ Only images the worker built are touched. One you deploy by name, such as `nginx
 images of a build stay; `docker image prune -a` removes what no container uses, including the versions
 a rollback needs.
 
+When a delete path cannot reach a host, the orphan sweep (`ENERTHYA_ORPHAN_SWEEP=on`) is the
+backstop: on every reachable server, including this one, it removes the worker's images whose
+`enerthya.application` row no longer exists, once they are at least 24 hours old. It removes only
+`enerthya/...` tags, or the id of a labelled image left untagged, and never forces one Docker says a
+container still uses. Images of an application that moved to another server keep their three
+versions on the old host; nothing prunes those.
+
 ## Limits
 
 - The image is built without the cache of earlier Nixpacks builds, so each one installs everything.

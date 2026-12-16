@@ -1,6 +1,9 @@
 /** Versions of an application whose images stay: the one serving and what a rollback can reach. */
 export const IMAGES_KEPT = 3;
 
+/** How long the image of an application that no longer exists waits before the sweep takes it. */
+export const ORPHAN_IMAGE_GRACE_MS = 24 * 60 * 60_000;
+
 /** On every image the worker builds, so it is found again by who it belongs to. */
 export const APPLICATION_LABEL = "enerthya.application";
 
@@ -14,6 +17,13 @@ export type DeployedImage = {
 export type StoredImage = {
   tags: string[];
   labels: Record<string, string>;
+};
+
+export type HostImage = StoredImage & {
+  /** The image's own id, the only reference a dangling image has. */
+  id: string;
+  /** Docker's creation time in Unix seconds; NaN when the host did not say. */
+  created: number;
 };
 
 const IN_FLIGHT = new Set(["queued", "building", "deploying", "healthcheck"]);
@@ -78,4 +88,31 @@ export function imagesToRemove(
       );
     }),
   );
+}
+
+/**
+ * The worker's images of an application that no longer exists: what a delete
+ * path could not reach, on the server it ran on or on one that was not
+ * answering. `existingApplications` is every application the database still
+ * knows. An image without the label, a tag somebody added, and a dangling
+ * layer nobody labelled are never named: only the worker's own tags and the
+ * id of a labelled image left with no tag at all can go. Images created inside
+ * the grace window wait, so a build in flight is not taken, and an image whose
+ * creation time the host did not give is not guessed at.
+ */
+export function imagesToPrune(
+  existingApplications: ReadonlySet<string>,
+  images: HostImage[],
+  now: number,
+  graceMs: number = ORPHAN_IMAGE_GRACE_MS,
+): string[] {
+  return images.flatMap(({ id, tags, labels, created }) => {
+    const applicationId = labels[APPLICATION_LABEL];
+    if (!applicationId || existingApplications.has(applicationId)) return [];
+    const at = created * 1000;
+    if (!Number.isFinite(at) || now - at < graceMs) return [];
+    const own = tags.filter((tag) => tag.startsWith(PREFIX));
+    if (own.length > 0) return own;
+    return tags.length === 0 && id ? [id] : [];
+  });
 }

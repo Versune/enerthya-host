@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { type DeployedImage, imagesToRemove } from "../src/image-retention";
+import {
+  type DeployedImage,
+  type HostImage,
+  imagesToPrune,
+  imagesToRemove,
+} from "../src/image-retention";
 
 const id = (n: number) => `${String(n).repeat(8)}-aaaa-bbbb-cccc-dddddddddddd`;
 const tag = (n: number, service = "") =>
@@ -86,5 +91,56 @@ describe("imagesToRemove", () => {
       tag(2),
     ]);
     expect(imagesToRemove("app", [], images, 0)).toEqual([tag(2)]);
+  });
+});
+
+describe("imagesToPrune", () => {
+  const NOW = Date.parse("2026-12-16T12:00:00Z");
+  const old = (NOW - 25 * 3_600_000) / 1000;
+  const young = (NOW - 3_600_000) / 1000;
+  const hosted = (
+    reference: string,
+    application: string | undefined,
+    created = old,
+    id = `id-${reference}`,
+  ): HostImage => ({
+    id,
+    tags: [reference],
+    labels: application ? { "enerthya.application": application } : {},
+    created,
+  });
+
+  it("names the worker's images of an application that no longer exists, after the grace window", () => {
+    const images = [
+      hosted(tag(1), "app-gone"),
+      hosted(tag(2), "app-gone", young),
+      hosted(tag(3), "app-live"),
+      hosted(tag(4), undefined),
+      hosted("nginx:1.28", "app-gone"),
+    ];
+    expect(imagesToPrune(new Set(["app-live"]), images, NOW)).toEqual([tag(1)]);
+  });
+
+  it("takes a labelled dangling image by id, and never a tag somebody added", () => {
+    const dangling: HostImage = {
+      id: "sha256:dangling",
+      tags: [],
+      labels: { "enerthya.application": "app-gone" },
+      created: old,
+    };
+    const retagged: HostImage = { ...hosted("shop:latest", "app-gone"), tags: ["shop:latest"] };
+    expect(imagesToPrune(new Set(), [dangling, retagged], NOW)).toEqual(["sha256:dangling"]);
+  });
+
+  it("does not guess when the host did not say when the image was created", () => {
+    const undated: HostImage[] = [
+      {
+        id: "i1",
+        tags: [tag(1)],
+        labels: { "enerthya.application": "app-gone" },
+        created: Number.NaN,
+      },
+    ];
+    expect(imagesToPrune(new Set(), undated, NOW)).toEqual([]);
   });
 });
