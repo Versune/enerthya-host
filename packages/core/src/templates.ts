@@ -135,3 +135,147 @@ export const SERVICE_TEMPLATES: readonly ServiceTemplate[] = [
 export function findServiceTemplate(id: string): ServiceTemplate | null {
   return SERVICE_TEMPLATES.find((template) => template.id === id) ?? null;
 }
+
+const TEMPLATE_ID = /^[a-z0-9][a-z0-9-]{0,40}$/;
+const VARIABLE_KEY = /^[A-Z][A-Z0-9_]{0,64}$/;
+const MAX_TEMPLATES = 32;
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function text(value: unknown, max: number): value is string {
+  return typeof value === "string" && value.trim().length > 0 && value.length <= max;
+}
+
+/** A tag is a colon after the last slash. `:latest` and a bare name are refused. */
+function pinnedImage(value: unknown): value is string {
+  if (
+    typeof value !== "string" ||
+    value.length === 0 ||
+    value.length > 200 ||
+    value.includes(" ")
+  ) {
+    return false;
+  }
+  const tagAt = value.lastIndexOf(":");
+  const pathAt = value.lastIndexOf("/");
+  if (tagAt <= pathAt) return false;
+  const tag = value.slice(tagAt + 1);
+  return tag.length > 0 && tag !== "latest";
+}
+
+function parseVariable(value: unknown): TemplateVariable | null {
+  if (!isRecord(value) || typeof value.key !== "string" || !VARIABLE_KEY.test(value.key))
+    return null;
+  if (!text(value.label, 80) || typeof value.required !== "boolean") return null;
+  const variable: TemplateVariable = {
+    key: value.key,
+    label: value.label,
+    required: value.required,
+  };
+  if (value.help !== undefined) {
+    if (typeof value.help !== "string" || value.help.length > 400) return null;
+    variable.help = value.help;
+  }
+  if (value.secret !== undefined) {
+    if (typeof value.secret !== "boolean") return null;
+    variable.secret = value.secret;
+  }
+  if (value.defaultValue !== undefined) {
+    if (typeof value.defaultValue !== "string" || value.defaultValue.length > 4096) return null;
+    variable.defaultValue = value.defaultValue;
+  }
+  return variable;
+}
+
+function parseTemplate(value: unknown): ServiceTemplate | null {
+  if (!isRecord(value) || typeof value.id !== "string" || !TEMPLATE_ID.test(value.id)) return null;
+  if (!text(value.name, 60) || !text(value.summary, 120) || !text(value.description, 600)) {
+    return null;
+  }
+  if (!pinnedImage(value.image)) return null;
+  if (
+    typeof value.port !== "number" ||
+    !Number.isInteger(value.port) ||
+    value.port < 1 ||
+    value.port > 65535
+  ) {
+    return null;
+  }
+  if (
+    typeof value.healthcheckPath !== "string" ||
+    !value.healthcheckPath.startsWith("/") ||
+    value.healthcheckPath.includes(" ") ||
+    value.healthcheckPath.includes("..") ||
+    value.healthcheckPath.length > 200
+  ) {
+    return null;
+  }
+  if (
+    typeof value.docsUrl !== "string" ||
+    !value.docsUrl.startsWith("https://") ||
+    value.docsUrl.includes(" ") ||
+    value.docsUrl.length > 300
+  ) {
+    return null;
+  }
+  if (!Array.isArray(value.dataPaths) || value.dataPaths.length > 8) return null;
+  const dataPaths: string[] = [];
+  for (const path of value.dataPaths) {
+    if (
+      typeof path !== "string" ||
+      !path.startsWith("/") ||
+      path.includes("..") ||
+      path.length > 200
+    ) {
+      return null;
+    }
+    dataPaths.push(path);
+  }
+  if (!Array.isArray(value.variables) || value.variables.length > 32) return null;
+  const variables: TemplateVariable[] = [];
+  const keys = new Set<string>();
+  for (const entry of value.variables) {
+    const variable = parseVariable(entry);
+    if (!variable || keys.has(variable.key)) return null;
+    keys.add(variable.key);
+    variables.push(variable);
+  }
+  const template: ServiceTemplate = {
+    id: value.id,
+    name: value.name,
+    summary: value.summary,
+    description: value.description,
+    image: value.image,
+    port: value.port,
+    healthcheckPath: value.healthcheckPath,
+    docsUrl: value.docsUrl,
+    dataPaths,
+    variables,
+  };
+  if (value.caveat !== undefined) {
+    if (typeof value.caveat !== "string" || value.caveat.length > 400) return null;
+    template.caveat = value.caveat;
+  }
+  return template;
+}
+
+/**
+ * The document at cdn.enerthya.website/enerthya-host/templates. Null when it is
+ * not that document: the caller keeps the catalog shipped with the panel.
+ * Fields this type does not declare, such as a command, are dropped.
+ */
+export function parseServiceCatalog(body: unknown): readonly ServiceTemplate[] | null {
+  if (!isRecord(body) || body.version !== 1 || !Array.isArray(body.templates)) return null;
+  if (body.templates.length === 0 || body.templates.length > MAX_TEMPLATES) return null;
+  const templates: ServiceTemplate[] = [];
+  const ids = new Set<string>();
+  for (const entry of body.templates) {
+    const template = parseTemplate(entry);
+    if (!template || ids.has(template.id)) return null;
+    ids.add(template.id);
+    templates.push(template);
+  }
+  return templates;
+}

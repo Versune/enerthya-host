@@ -1,5 +1,4 @@
 import { roleAtLeast } from "@enerthya/core/roles";
-import { SERVICE_TEMPLATES } from "@enerthya/core/templates";
 import { LayoutTemplate, Plus, ShieldCheck } from "lucide-react";
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
@@ -9,6 +8,7 @@ import { PageHeader } from "@/components/shell/PageHeader";
 import { TemplateForm } from "@/components/templates/TemplateForm";
 import { currentOrganization } from "@/lib/current-org";
 import { listProjects } from "@/lib/projects";
+import { loadServiceTemplates } from "@/lib/template-catalog";
 
 export const dynamic = "force-dynamic";
 
@@ -21,6 +21,7 @@ export default async function TemplatesPage() {
   if (!context) redirect("/sign-in");
 
   const projects = await listProjects(context.organization.id);
+  const templates = await loadServiceTemplates();
   const canWrite = roleAtLeast(context.role, "admin");
   const environments = projects.flatMap((project) =>
     project.environments.map((environment) => ({
@@ -33,9 +34,7 @@ export default async function TemplatesPage() {
     <>
       <PageHeader
         label="Templates"
-        title={
-          SERVICE_TEMPLATES.length === 1 ? "1 template." : `${SERVICE_TEMPLATES.length} templates.`
-        }
+        title={templates.length === 1 ? "1 template." : `${templates.length} templates.`}
         icon={<LayoutTemplate size={22} strokeWidth={1.75} aria-hidden />}
       >
         A curated image, its port and its health-check path. Creating one stores an application and
@@ -55,7 +54,7 @@ export default async function TemplatesPage() {
 
       <Reveal>
         <ul className="templates">
-          {SERVICE_TEMPLATES.map((template) => (
+          {templates.map((template) => (
             <li key={template.id}>
               <MotionCard className="template">
                 <div>

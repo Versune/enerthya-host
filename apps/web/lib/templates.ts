@@ -1,7 +1,7 @@
-import { findServiceTemplate } from "@enerthya/core/templates";
 import { createApplication } from "./applications";
 import { DeploymentQuotaError, QueueUnavailableError, startDeployment } from "./deployments";
 import { saveEnvVar } from "./env-vars";
+import { loadServiceTemplates } from "./template-catalog";
 import { resolveTemplateVariables } from "./validation/template";
 
 export class TemplateNotFoundError extends Error {}
@@ -26,7 +26,7 @@ export async function createApplicationFromTemplate(
   templateId: string,
   input: { name: string; environmentId: string; variables: Record<string, string> },
 ): Promise<TemplateCreation> {
-  const template = findServiceTemplate(templateId);
+  const template = (await loadServiceTemplates()).find((entry) => entry.id === templateId) ?? null;
   if (!template) throw new TemplateNotFoundError("That template does not exist.");
 
   const resolved = resolveTemplateVariables(template, input.variables);

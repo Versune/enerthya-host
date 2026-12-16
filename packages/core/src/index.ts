@@ -101,6 +101,7 @@ export {
 export { type ContainerStats, type ContainerStatsPayload, readStats } from "./stats";
 export {
   findServiceTemplate,
+  parseServiceCatalog,
   SERVICE_TEMPLATES,
   type ServiceTemplate,
   type TemplateVariable,
