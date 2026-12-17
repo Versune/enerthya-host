@@ -74,6 +74,9 @@ export async function createApplication(
     cpus?: number;
     gitUrl?: string;
     dockerImage?: string;
+    registryHost?: string;
+    registryUsername?: string;
+    registryToken?: string;
     gitBranch: string;
     buildType: BuildType;
     port: number;
@@ -104,6 +107,15 @@ export async function createApplication(
     serverId = server.id;
   }
 
+  const imageSource = input.sourceType === "image";
+  const registryUsername = imageSource ? input.registryUsername?.trim() || null : null;
+  const registryToken = imageSource ? input.registryToken?.trim() || null : null;
+  if (imageSource && registryUsername && !registryToken) {
+    throw new PlacementError("Enter the registry token.");
+  }
+  if (imageSource && registryToken && !registryUsername) {
+    throw new PlacementError("Enter the registry username too.");
+  }
   return insertApplication(db, {
     id: randomUUID(),
     environmentId: input.environmentId,
@@ -118,7 +130,10 @@ export async function createApplication(
     cpuMillis: input.cpus === undefined ? undefined : Math.round(input.cpus * 1000),
     gitUrl: input.sourceType === "git" ? (input.gitUrl ?? null) : null,
     gitBranch: input.gitBranch,
-    dockerImage: input.sourceType === "image" ? (input.dockerImage ?? null) : null,
+    dockerImage: imageSource ? (input.dockerImage ?? null) : null,
+    registryHost: imageSource ? input.registryHost?.trim() || null : null,
+    registryUsername,
+    registryTokenEncrypted: registryToken ? encryptSecret(registryToken) : null,
     buildType: input.buildType,
     port: input.port,
     healthcheckPath: input.healthcheckPath,
@@ -177,12 +192,51 @@ export async function updateApplication(
   const stored = isGit ? (await selectDeployHook(db, id))?.deployKeyEncrypted : null;
   const needsKey = isGit && (!stored || publicKeyFromPrivate(decryptSecret(stored)) === null);
 
+  // An edit that leaves the registry fields out keeps what is stored. Clearing
+  // the username removes both halves; a new token replaces only the secret, so
+  // the stored one never comes back to the browser.
+  let registry: {
+    registryHost: string | null;
+    registryUsername: string | null;
+    registryTokenEncrypted?: string | null;
+  };
+  if (isGit) {
+    registry = { registryHost: null, registryUsername: null, registryTokenEncrypted: null };
+  } else {
+    const removing = input.registryUsername !== undefined && !input.registryUsername.trim();
+    const username = removing ? null : (input.registryUsername?.trim() ?? current.registryUsername);
+    if (removing && input.registryToken?.trim()) {
+      throw new SettingsError("Enter the registry username too.");
+    }
+    if (!username && input.registryToken?.trim()) {
+      throw new SettingsError("Enter the registry username too.");
+    }
+    const host =
+      input.registryHost !== undefined ? input.registryHost.trim() || null : current.registryHost;
+    if (username) {
+      const token = input.registryToken?.trim();
+      if (token) {
+        registry = {
+          registryHost: host,
+          registryUsername: username,
+          registryTokenEncrypted: encryptSecret(token),
+        };
+      } else {
+        if (!current.registryTokenSet) throw new SettingsError("Enter the registry token.");
+        registry = { registryHost: host, registryUsername: username };
+      }
+    } else {
+      registry = { registryHost: null, registryUsername: null, registryTokenEncrypted: null };
+    }
+  }
+
   const outcome = await updateApplicationSettings(db, organizationId, id, {
     name: input.name,
     sourceType: input.sourceType,
     gitUrl: isGit ? input.gitUrl : null,
     gitBranch: input.gitBranch,
     dockerImage: isGit ? null : (input.dockerImage ?? null),
+    ...registry,
     buildType: current.kind === "compose" ? "docker-compose" : input.buildType,
     port: input.port,
     healthcheckPath: input.healthcheckPath,

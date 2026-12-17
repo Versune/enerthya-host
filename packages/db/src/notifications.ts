@@ -8,6 +8,7 @@ import {
   notificationChannels,
   projects,
   sentNotices,
+  servers,
   users,
 } from "./schema";
 
@@ -88,7 +89,11 @@ export async function updateNotificationEvents(
 }
 
 /** Whose channels hear about a failure. `install` is the account that set it up. */
-export type NoticeScope = { applicationId: string } | { databaseId: string } | "install";
+export type NoticeScope =
+  | { applicationId: string }
+  | { databaseId: string }
+  | { serverId: string }
+  | "install";
 
 function organizationsOf(db: Database, scope: NoticeScope) {
   if (scope === "install") {
@@ -97,6 +102,12 @@ function organizationsOf(db: Database, scope: NoticeScope) {
       .from(members)
       .innerJoin(users, eq(members.userId, users.id))
       .where(and(eq(users.installOwner, true), eq(members.role, "owner")));
+  }
+  if ("serverId" in scope) {
+    return db
+      .select({ id: servers.organizationId })
+      .from(servers)
+      .where(eq(servers.id, scope.serverId));
   }
   const owned = db
     .select({ id: projects.organizationId })

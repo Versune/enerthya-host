@@ -32,6 +32,9 @@ export function ApplicationForm({
     server: useId(),
     source: useId(),
     repo: useId(),
+    registryHost: useId(),
+    registryUsername: useId(),
+    registryToken: useId(),
     branch: useId(),
     build: useId(),
     port: useId(),
@@ -53,6 +56,9 @@ export function ApplicationForm({
   const [sourceType, setSourceType] = useState<"git" | "image">("git");
   const [gitUrl, setGitUrl] = useState("");
   const [dockerImage, setDockerImage] = useState("");
+  const [registryHost, setRegistryHost] = useState("");
+  const [registryUsername, setRegistryUsername] = useState("");
+  const [registryToken, setRegistryToken] = useState("");
   const [gitBranch, setGitBranch] = useState("main");
   const [buildType, setBuildType] = useState<BuildType>("dockerfile");
   const [port, setPort] = useState("3000");
@@ -90,6 +96,9 @@ export function ApplicationForm({
       cpus,
       gitUrl,
       dockerImage,
+      registryHost,
+      registryUsername,
+      registryToken,
       gitBranch,
       buildType,
       port,
@@ -115,6 +124,9 @@ export function ApplicationForm({
       setName("");
       setGitUrl("");
       setDockerImage("");
+      setRegistryHost("");
+      setRegistryUsername("");
+      setRegistryToken("");
       router.refresh();
     } finally {
       setSubmitting(false);
@@ -266,6 +278,58 @@ export function ApplicationForm({
             />
           </div>
         )}
+
+        {sourceType === "image" ? (
+          <fieldset className="field-group">
+            <legend className="field__label">Private registry (optional)</legend>
+            <p className="field__hint">
+              For a private image, enter the registry host, username and token. The token is stored
+              encrypted and never shown again; leave the fields empty for a public image.
+            </p>
+            <div className="server-form__row">
+              <div className="field">
+                <label className="field__label" htmlFor={ids.registryHost}>
+                  Registry host
+                </label>
+                <input
+                  className="field__input"
+                  id={ids.registryHost}
+                  value={registryHost}
+                  onChange={(event) => setRegistryHost(event.target.value)}
+                  placeholder="ghcr.io (blank uses the image host)"
+                  autoCapitalize="none"
+                  spellCheck={false}
+                />
+              </div>
+              <div className="field">
+                <label className="field__label" htmlFor={ids.registryUsername}>
+                  Registry username
+                </label>
+                <input
+                  className="field__input"
+                  id={ids.registryUsername}
+                  value={registryUsername}
+                  onChange={(event) => setRegistryUsername(event.target.value)}
+                  autoComplete="off"
+                  spellCheck={false}
+                />
+              </div>
+              <div className="field">
+                <label className="field__label" htmlFor={ids.registryToken}>
+                  Registry token
+                </label>
+                <input
+                  className="field__input"
+                  id={ids.registryToken}
+                  type="password"
+                  value={registryToken}
+                  onChange={(event) => setRegistryToken(event.target.value)}
+                  autoComplete="new-password"
+                />
+              </div>
+            </div>
+          </fieldset>
+        ) : null}
 
         {sourceType === "git" ? (
           <div className="field">

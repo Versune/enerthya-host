@@ -160,6 +160,22 @@ describe("pullImage", () => {
     expect(failure).not.toContain("HTTP code");
   });
 
+  it("sends registry credentials to the daemon when auth is given", async () => {
+    const pull = vi.fn(async () => ({}));
+    const client = {
+      pull,
+      modem: { followProgress: (_: unknown, done: () => void) => done() },
+    } as never;
+    await pullImage(client, "ghcr.io/owner/app:1", {
+      username: "bot",
+      password: "token",
+      serveraddress: "ghcr.io",
+    });
+    expect(pull).toHaveBeenCalledWith("ghcr.io/owner/app:1", {
+      authconfig: { username: "bot", password: "token", serveraddress: "ghcr.io" },
+    });
+  });
+
   it("explains a download that breaks midway too", async () => {
     const client = {
       pull: async () => ({}),

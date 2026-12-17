@@ -33,6 +33,7 @@ import { startBackupScheduler } from "./backup-scheduler";
 import { startDatabaseWorker } from "./database-worker";
 import { recoverPreviousVersion, runDeployment } from "./deploy";
 import { expireQueuedDeployments, failDeploymentJob } from "./deploy-recovery";
+import { startDiskWatch } from "./disk-watch";
 import { startDomainChecker } from "./domain-checker";
 import { startEmailServer } from "./email-server";
 import { startEnvironmentNetworks } from "./environment-network";
@@ -50,6 +51,7 @@ import { startPortSync } from "./port-sync";
 import { startProjectWorker } from "./project-worker";
 import { startProxyServer } from "./proxy-server";
 import { startRemoteProxies } from "./remote-proxies";
+import { startRuntimeLogCollector } from "./runtime-log-collector";
 import { startStatsServer } from "./stats-server";
 import { startTaskScheduler } from "./tasks";
 import { startTerminalServer } from "./terminal-server";
@@ -231,6 +233,8 @@ if (redisUrl) {
     startRemoteProxies(databaseUrl);
     startPortSync();
     startDomainChecker();
+    startDiskWatch();
+    startRuntimeLogCollector();
     logger.info("terminal server listening on terminal_start");
   } else
     logger.warn("DATABASE_URL is not set; logs, metrics and backup scheduling are unavailable");

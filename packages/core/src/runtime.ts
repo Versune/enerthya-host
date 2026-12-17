@@ -4,6 +4,7 @@ import { StringDecoder } from "node:string_decoder";
 import Docker from "dockerode";
 import tar from "tar-fs";
 import { splitForNotify } from "./notify-size";
+import type { RegistryAuth } from "./registry";
 import type { ContainerStatsPayload } from "./stats";
 
 /**
@@ -167,10 +168,14 @@ function whyNotPulled(reason: string): string {
   return reason;
 }
 
-export async function pullImage(client: Docker, reference: string): Promise<void> {
+export async function pullImage(
+  client: Docker,
+  reference: string,
+  auth?: RegistryAuth,
+): Promise<void> {
   try {
     // An image the registry refuses fails here, one that breaks midway below.
-    const stream = await client.pull(reference);
+    const stream = await client.pull(reference, auth ? { authconfig: auth } : {});
     await new Promise<void>((resolve, reject) => {
       client.modem.followProgress(stream, (error: Error | null) =>
         error ? reject(error) : resolve(),

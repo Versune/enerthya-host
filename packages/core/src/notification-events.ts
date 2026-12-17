@@ -3,6 +3,7 @@ export const NOTIFICATION_EVENTS = [
   "deployment.failed",
   "application.failed",
   "memory.high",
+  "disk.high",
   "backup.failed",
   "domain.failed",
 ] as const;
@@ -13,6 +14,7 @@ const LABELS: Record<NotificationEvent, string> = {
   "deployment.failed": "Failed deployments",
   "application.failed": "Applications that stop",
   "memory.high": "Memory running out",
+  "disk.high": "Disks running out",
   "backup.failed": "Failed backups",
   "domain.failed": "Domains that stop working",
 };

@@ -18,6 +18,9 @@ type EditableApplication = {
   gitBranch: string;
   buildType: BuildType;
   dockerImage: string | null;
+  registryHost: string | null;
+  registryUsername: string | null;
+  registryTokenSet: boolean;
   port: number;
   healthcheckPath: string;
   volumes: { source: string; target: string }[] | null;
@@ -40,6 +43,9 @@ export function ApplicationSettings({ application }: { application: EditableAppl
     name: useId(),
     source: useId(),
     address: useId(),
+    registryHost: useId(),
+    registryUsername: useId(),
+    registryToken: useId(),
     branch: useId(),
     build: useId(),
     port: useId(),
@@ -61,6 +67,9 @@ export function ApplicationSettings({ application }: { application: EditableAppl
   const [gitBranch, setGitBranch] = useState(application.gitBranch);
   const [buildType, setBuildType] = useState(application.buildType);
   const [dockerImage, setDockerImage] = useState(application.dockerImage ?? "");
+  const [registryHost, setRegistryHost] = useState(application.registryHost ?? "");
+  const [registryUsername, setRegistryUsername] = useState(application.registryUsername ?? "");
+  const [registryToken, setRegistryToken] = useState("");
   const [port, setPort] = useState(String(application.port));
   const [healthcheckPath, setHealthcheckPath] = useState(application.healthcheckPath);
   const [mounts, setMounts] = useState(
@@ -91,6 +100,9 @@ export function ApplicationSettings({ application }: { application: EditableAppl
       gitBranch,
       buildType,
       dockerImage,
+      registryHost,
+      registryUsername,
+      registryToken,
       port,
       healthcheckPath,
       dataPaths: dataPathLines(dataPaths),
@@ -127,6 +139,7 @@ export function ApplicationSettings({ application }: { application: EditableAppl
         setError(body.error ?? `The panel answered ${response.status}.`);
         return;
       }
+      setRegistryToken("");
       setSaved(true);
       router.refresh();
     } catch {
@@ -223,20 +236,74 @@ export function ApplicationSettings({ application }: { application: EditableAppl
               )}
             </>
           ) : (
-            <div className="field">
-              <label className="field__label" htmlFor={ids.address}>
-                Image
-              </label>
-              <input
-                className="field__input"
-                id={ids.address}
-                value={dockerImage}
-                onChange={(event) => setDockerImage(event.target.value)}
-                placeholder="nginx:1.27-alpine"
-                autoCapitalize="none"
-                spellCheck={false}
-              />
-            </div>
+            <>
+              <div className="field">
+                <label className="field__label" htmlFor={ids.address}>
+                  Image
+                </label>
+                <input
+                  className="field__input"
+                  id={ids.address}
+                  value={dockerImage}
+                  onChange={(event) => setDockerImage(event.target.value)}
+                  placeholder="nginx:1.27-alpine"
+                  autoCapitalize="none"
+                  spellCheck={false}
+                />
+              </div>
+              <fieldset className="field-group">
+                <legend className="field__label">Private registry</legend>
+                <p className="field__hint">
+                  Leave the token empty to keep the stored one. Clear the username to remove the
+                  credentials.
+                </p>
+                <div className="server-form__row">
+                  <div className="field">
+                    <label className="field__label" htmlFor={ids.registryHost}>
+                      Registry host
+                    </label>
+                    <input
+                      className="field__input"
+                      id={ids.registryHost}
+                      value={registryHost}
+                      onChange={(event) => setRegistryHost(event.target.value)}
+                      placeholder="ghcr.io (blank uses the image host)"
+                      autoCapitalize="none"
+                      spellCheck={false}
+                    />
+                  </div>
+                  <div className="field">
+                    <label className="field__label" htmlFor={ids.registryUsername}>
+                      Registry username
+                    </label>
+                    <input
+                      className="field__input"
+                      id={ids.registryUsername}
+                      value={registryUsername}
+                      onChange={(event) => setRegistryUsername(event.target.value)}
+                      autoComplete="off"
+                      spellCheck={false}
+                    />
+                  </div>
+                  <div className="field">
+                    <label className="field__label" htmlFor={ids.registryToken}>
+                      Registry token
+                    </label>
+                    <input
+                      className="field__input"
+                      id={ids.registryToken}
+                      type="password"
+                      value={registryToken}
+                      onChange={(event) => setRegistryToken(event.target.value)}
+                      placeholder={
+                        application.registryTokenSet ? "Stored; leave blank to keep" : ""
+                      }
+                      autoComplete="new-password"
+                    />
+                  </div>
+                </div>
+              </fieldset>
+            </>
           )}
 
           {kind === "web" ? (

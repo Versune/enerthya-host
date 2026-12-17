@@ -1,4 +1,4 @@
-import { and, asc, count, eq, inArray, notExists } from "drizzle-orm";
+import { and, asc, count, eq, inArray, notExists, sql } from "drizzle-orm";
 import type { Database } from "./client";
 import { applications, deployments, environments, projects, servers } from "./schema";
 
@@ -11,6 +11,10 @@ export type ApplicationSummary = {
   gitUrl: string | null;
   gitBranch: string;
   dockerImage: string | null;
+  registryHost: string | null;
+  registryUsername: string | null;
+  /** Whether a registry token is stored; the token itself is never selected here. */
+  registryTokenSet: boolean;
   buildType: (typeof applications.$inferSelect)["buildType"];
   port: number;
   healthcheckPath: string;
@@ -61,6 +65,9 @@ export async function selectApplications(
       gitUrl: applications.gitUrl,
       gitBranch: applications.gitBranch,
       dockerImage: applications.dockerImage,
+      registryHost: applications.registryHost,
+      registryUsername: applications.registryUsername,
+      registryTokenSet: sql<boolean>`${applications.registryTokenEncrypted} is not null`,
       buildType: applications.buildType,
       port: applications.port,
       healthcheckPath: applications.healthcheckPath,
@@ -111,6 +118,9 @@ export async function selectApplication(
       gitUrl: applications.gitUrl,
       gitBranch: applications.gitBranch,
       dockerImage: applications.dockerImage,
+      registryHost: applications.registryHost,
+      registryUsername: applications.registryUsername,
+      registryTokenSet: sql<boolean>`${applications.registryTokenEncrypted} is not null`,
       buildType: applications.buildType,
       port: applications.port,
       healthcheckPath: applications.healthcheckPath,
@@ -216,6 +226,9 @@ export type ApplicationSettings = Pick<
   | "gitUrl"
   | "gitBranch"
   | "dockerImage"
+  | "registryHost"
+  | "registryUsername"
+  | "registryTokenEncrypted"
   | "buildType"
   | "port"
   | "healthcheckPath"

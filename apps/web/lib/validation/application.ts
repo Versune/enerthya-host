@@ -149,6 +149,24 @@ const applicationFields = z.object({
       ]),
     ),
   dockerImage: z.string().trim().max(255).optional().or(z.literal("")),
+  /** Host the registry credentials belong to; blank derives it from the image. */
+  registryHost: z
+    .string()
+    .trim()
+    .max(253, "Use at most 253 characters.")
+    .regex(
+      /^$|^(?:[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?)*)(?::[0-9]{1,5})?$|^https:\/\/index\.docker\.io\/v1\/$/,
+      "Use a registry host like ghcr.io or registry.example.com:5000, without a path.",
+    )
+    .optional()
+    .default(""),
+  registryUsername: z
+    .string()
+    .trim()
+    .max(255, "Use at most 255 characters.")
+    .optional()
+    .default(""),
+  registryToken: z.string().trim().max(4096, "The token is too long.").optional().default(""),
   gitBranch: z.string().trim().min(1).max(120).default("main"),
   /**
    * A Compose stack builds each service from its own build key, so the form
@@ -188,6 +206,22 @@ export const applicationSchema = applicationFields
         message: "A Compose stack is read from the repository; choose the Git source.",
       });
     }
+    if (value.sourceType === "image") {
+      if (value.registryUsername && !value.registryToken) {
+        context.addIssue({
+          code: "custom",
+          path: ["registryToken"],
+          message: "Enter the registry token.",
+        });
+      }
+      if (value.registryToken && !value.registryUsername) {
+        context.addIssue({
+          code: "custom",
+          path: ["registryUsername"],
+          message: "Enter the registry username too.",
+        });
+      }
+    }
   })
   .transform((value) =>
     value.kind === "compose" ? { ...value, buildType: "docker-compose" as const } : value,
@@ -207,6 +241,9 @@ export const applicationSettingsSchema = z
     sourceType: applicationFields.shape.sourceType,
     gitUrl: applicationFields.shape.gitUrl,
     dockerImage: applicationFields.shape.dockerImage,
+    registryHost: applicationFields.shape.registryHost.unwrap().optional(),
+    registryUsername: applicationFields.shape.registryUsername.unwrap().optional(),
+    registryToken: applicationFields.shape.registryToken.unwrap().optional(),
     gitBranch: applicationFields.shape.gitBranch.unwrap(),
     buildType: applicationFields.shape.buildType.unwrap(),
     port: applicationFields.shape.port,
@@ -238,6 +275,13 @@ export const applicationSettingsSchema = z
   .superRefine((value, context) => {
     requireSource(value, context);
     refuseRepeatedFolders(value, context);
+    if (value.registryToken && !value.registryUsername) {
+      context.addIssue({
+        code: "custom",
+        path: ["registryUsername"],
+        message: "Enter the registry username too.",
+      });
+    }
     if (value.previewsEnabled && !value.previewDomain) {
       context.addIssue({
         code: "custom",

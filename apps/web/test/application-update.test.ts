@@ -109,6 +109,95 @@ describe("PATCH /api/applications/[id]", () => {
     expect(state.written?.deployKeyEncrypted).toBe("enc:new-key");
   });
 
+  it("stores registry credentials encrypted on an image application", async () => {
+    state.application = {
+      id: "app_1",
+      kind: "web",
+      sourceType: "image",
+      serverIsLocal: null,
+      registryHost: null,
+      registryUsername: null,
+      registryTokenSet: false,
+    };
+    const response = await patch({
+      ...body,
+      sourceType: "image",
+      gitUrl: "",
+      dockerImage: "ghcr.io/team/shop:1",
+      registryHost: "ghcr.io",
+      registryUsername: "bot",
+      registryToken: "secret-token",
+    });
+    expect(response.status).toBe(200);
+    expect(state.written).toMatchObject({
+      dockerImage: "ghcr.io/team/shop:1",
+      registryHost: "ghcr.io",
+      registryUsername: "bot",
+      registryTokenEncrypted: "enc:secret-token",
+    });
+  });
+
+  it("keeps a stored registry token on a blank field and clears it with the username", async () => {
+    state.application = {
+      id: "app_1",
+      kind: "web",
+      sourceType: "image",
+      serverIsLocal: null,
+      registryHost: "ghcr.io",
+      registryUsername: "bot",
+      registryTokenSet: true,
+    };
+    const image = {
+      ...body,
+      sourceType: "image",
+      gitUrl: "",
+      dockerImage: "ghcr.io/team/shop:1",
+      registryHost: "ghcr.io",
+      registryUsername: "bot",
+      registryToken: "",
+    };
+    expect((await patch(image)).status).toBe(200);
+    expect(state.written).toMatchObject({ registryHost: "ghcr.io", registryUsername: "bot" });
+    expect(state.written).not.toHaveProperty("registryTokenEncrypted");
+
+    expect((await patch({ ...image, registryUsername: "" })).status).toBe(200);
+    expect(state.written).toMatchObject({
+      registryHost: null,
+      registryUsername: null,
+      registryTokenEncrypted: null,
+    });
+
+    expect((await patch({ ...image, registryUsername: "", registryToken: "orphan" })).status).toBe(
+      400,
+    );
+    expect((await patch({ ...image, registryToken: "new-token" })).status).toBe(200);
+    expect(state.written?.registryTokenEncrypted).toBe("enc:new-token");
+  });
+
+  it("refuses registry credentials that cannot be used together", async () => {
+    state.application = {
+      id: "app_1",
+      kind: "web",
+      sourceType: "image",
+      serverIsLocal: null,
+      registryHost: null,
+      registryUsername: null,
+      registryTokenSet: false,
+    };
+    const image = {
+      ...body,
+      sourceType: "image",
+      gitUrl: "",
+      dockerImage: "ghcr.io/team/shop:1",
+    };
+    const missingToken = await patch({ ...image, registryUsername: "bot" });
+    expect(missingToken.status).toBe(400);
+    expect(await errorOf(missingToken)).toMatch(/registry token/);
+    const missingUser = await patch({ ...image, registryToken: "secret" });
+    expect(missingUser.status).toBe(400);
+    expect(await errorOf(missingUser)).toMatch(/username/);
+  });
+
   it("refuses a read-only member and an anonymous caller", async () => {
     context.mockResolvedValue({ organization: { id: "org_1" }, role: "member" });
     expect((await patch(body)).status).toBe(403);

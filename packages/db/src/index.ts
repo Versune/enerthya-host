@@ -19,6 +19,7 @@ export * from "./previews";
 export * from "./projects";
 export * from "./published-ports";
 export * from "./registration";
+export * from "./runtime-logs";
 export * from "./schema";
 export * from "./servers";
 export * from "./storage-providers";
