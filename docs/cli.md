@@ -17,6 +17,31 @@ The bundle is written to `packages/cli/dist/enerthya-host.mjs`, an executable ES
 24. Run it with `node packages/cli/dist/enerthya-host.mjs <command>`, or directly as
 `./packages/cli/dist/enerthya-host.mjs <command>`.
 
+## Login
+
+`enerthya-host login <url>` signs the CLI in through the panel instead of handling an access key by
+hand:
+
+```sh
+enerthya-host login https://panel.example.com
+```
+
+1. The CLI starts a temporary listener on `127.0.0.1` at a random port, prints a panel address for
+   `/cli-login`, and waits.
+2. Open that address in a browser. If you are not signed in, the panel asks you to sign in first and
+   returns to the approval page. An owner or admin of the active organization chooses how long the
+   key works (7, 30, 90 or 365 days; default 30) and whether the CLI may deploy and roll back (off
+   by default), then approves it. Members cannot approve.
+3. The panel creates an access key named `enerthya-host CLI` in the active organization and gives
+   the browser a one-time code valid for five minutes. The browser never receives the access key
+   itself.
+4. The CLI receives the code on the loopback listener, exchanges it for the key, checks it against
+   the panel and saves the connection to `~/.config/enerthya-host/config.json` (mode 0600; same as
+   `connect`). The CLI never prints the key. A code works once and expires.
+
+The key has the lifetime chosen on the approval page and can be removed under **Access keys**.
+`connect <url> <key>` remains for existing keys and automation.
+
 ## Connect
 
 1. Open **Access keys** in the panel and create a key. Owners and admins can.
@@ -44,6 +69,7 @@ saved connection is the normal way.
 
 | Command | Reads or does |
 |---|---|
+| `login <url>` | signs in through the panel and saves an access key |
 | `apps [--json]` | every application, its project, environment, last deployment and what is running |
 | `app <name\|id> [--json]` | one application: kind, source, server, domains, the **names** of its variables, latest deployments |
 | `deployments [--app <name\|id>] [--status <state>] [--limit N] [--json]` | deployments, newest first |
@@ -78,6 +104,7 @@ behind the key stops being an owner or admin.
 ## Examples
 
 ```sh
+enerthya-host login https://panel.example.com
 enerthya-host apps
 enerthya-host app "Example app"
 enerthya-host deployments --app "Example app" --limit 5
