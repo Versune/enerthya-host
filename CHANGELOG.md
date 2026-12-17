@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.14.0](https://github.com/Versune/enerthya-host/compare/v1.13.0...v1.14.0) (2026-12-17)
+
+
+### Features
+
+* **installer:** match Hermes-style output and add optional CLI ([#324](https://github.com/Versune/enerthya-host/issues/324)) ([4ee7f69](https://github.com/Versune/enerthya-host/commit/4ee7f696dfa4f9d31eda0478e1d37282e6d28a01))
+* **installer:** use gum for styled output and emoji ([#326](https://github.com/Versune/enerthya-host/issues/326)) ([01859ab](https://github.com/Versune/enerthya-host/commit/01859abf5414549fd54d6720ce3d5f16cae88ace))
+
 ## [1.13.0](https://github.com/Versune/enerthya-host/compare/v1.12.1...v1.13.0) (2026-12-17)
 
 
