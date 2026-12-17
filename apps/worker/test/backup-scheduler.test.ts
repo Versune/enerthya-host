@@ -11,10 +11,14 @@ vi.mock("@enerthya/core", async (importOriginal) => ({
   s3ConfigFromEnv: vi.fn(),
 }));
 vi.mock("@enerthya/db", () => ({
+  deleteApplicationBackupRecord: vi.fn(),
   deleteBackupRecord: vi.fn(),
   getDb: vi.fn(() => ({})),
+  selectApplicationBackupsCreatedBefore: vi.fn(async () => []),
   selectBackupsCreatedBefore: vi.fn(),
+  selectNewestSuccessfulApplicationBackupId: vi.fn(async () => "newest"),
   selectNewestSuccessfulBackupId: vi.fn(async () => "newest"),
+  selectScheduledApplications: vi.fn(async () => []),
   selectScheduledDatabases: vi.fn(async () => [{ id: "db-1", retentionDays: 7 }]),
 }));
 vi.mock("../src/log", () => ({ logger: { warn: vi.fn() } }));

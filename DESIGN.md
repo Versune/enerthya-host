@@ -109,14 +109,15 @@ did, and never dresses a failure up as a product state. What changed in revision
 language: the sheet of paper became a soft lavender workspace, the ledger became cards, and one
 indigo accent now says "this is the action" and "this is where you are".
 
-The default is **light**. A tinted canvas (#f4f5fa) carries white cards with a 1px hairline and a
-wide, low shadow; the sidebar is a white rail with pill-shaped nav items; the topbar is the only
-glass surface in the product: translucent paper, blurred over the scrolling canvas. Type
+The default is **dark**. A near-black canvas (#0c0b10) carries surfaces at #171922 / #1c1f29 with
+a 1px hairline and a wide, low shadow; the sidebar sits on #161222 with pill-shaped nav items; the
+topbar is the only glass surface in the product: translucent canvas, blurred over the scrolling
+surface. Light is the same system on a lavender-tinted canvas (#f4f5fa) with white cards. Type
 is Archivo throughout — mono survives only where the text is machine data (logs, terminal, SSH
 addresses, key fingerprints).
 
 **Key Characteristics:**
-- Light canvas, white surfaces, near-black ink (#16171f); dark is the same system inverted.
+- Dark canvas, dark surfaces, near-white ink (#eef0f7); light is the same system inverted.
 - One accent: indigo #6c5ce7 fills the primary button and focus ring; its tint #efedfe marks the
   current nav item and nothing else.
 - Depth is a hairline plus a shadow: cards `--shadow-1`, floating layers `--shadow-3`. No gradients.
@@ -151,10 +152,11 @@ addresses, key fingerprints).
 - **Warn** (#b9822a): declared for quota/backup warnings; the shipped screens do not use it yet.
 
 ### Dark scheme
-The canvas goes #0e0f15, surfaces lift to #171922 / #1c1f29, ink to #eef0f7, and the accent
-brightens to #8b7bf5 so it still reads; text on it is `--on-accent`, near-black there because white
-is 3.4:1. Same token names, same relationships: a component never
-special-cases a scheme.
+Dark is the working scene: canvas #0c0b10, surfaces #171922 / #1c1f29, ink #eef0f7, and the
+accent brightens to #8b7bf5 so it still reads; text on it is `--on-accent`, near-black there
+because white is 3.4:1. Same token names, same relationships: a component never special-cases a
+scheme. The light scheme is the original lavender canvas with white cards (#f4f5fa / #ffffff);
+a stored light choice is applied before first paint.
 
 ### Named Rules
 **The One Accent Rule.** Indigo marks the action and the current location. It is never a heading, a
@@ -321,8 +323,9 @@ display, names neither the panel nor the cause, and loads nothing.
 - Menus: 15rem, 14px radius, `--shadow-3`; items 0.875rem at 8px radius, hover accent-soft.
 
 ### Terminal
-- The xterm host keeps a dark surface (`--terminal-bg`) at 14px radius inside the white card; the
-  rest of the panel stays light. It is the one place where the machine's own colours show.
+- The xterm host keeps a dark surface (`--terminal-bg`) at 14px radius inside its card; the rest of
+  the panel stays on the scheme's own surface. It is the one place where the machine's own colours
+  show.
 
 ## Motion
 
@@ -333,8 +336,8 @@ every authored transition to 0.01ms.
 ## Do's and Don'ts
 
 ### Do
-- **Do** keep the canvas light and let white cards carry the content; the rail is white, the page is
-  tinted.
+- **Do** let the canvas carry the content and the surfaces lift off it; both schemes use the same
+  token names, so a new component never checks the scheme.
 - **Do** use `--accent-soft` for location and `--accent` for the action.
 - **Do** keep both schemes on the same token names; the dark block only re-points values.
 - **Do** report the engine's answer verbatim, with the remedy when the panel knows one.

@@ -1,6 +1,7 @@
 import { and, eq } from "drizzle-orm";
 import type { Database } from "./client";
 import {
+  applicationBackups,
   applications,
   backups,
   databases,
@@ -26,6 +27,12 @@ export type OrganizationTeardownManifest = {
   backups: {
     id: string;
     destination: (typeof backups.$inferSelect)["destination"];
+    storagePath: string | null;
+  }[];
+  /** Data-folder archives of the organization's applications. Missing in an older manifest. */
+  applicationBackups?: {
+    id: string;
+    destination: (typeof applicationBackups.$inferSelect)["destination"];
     storagePath: string | null;
   }[];
 };
@@ -74,6 +81,18 @@ export async function snapshotOrganizationTeardown(
     .innerJoin(projects, eq(environments.projectId, projects.id))
     .where(eq(projects.organizationId, organizationId));
 
+  const applicationBackupRows = await db
+    .select({
+      id: applicationBackups.id,
+      destination: applicationBackups.destination,
+      storagePath: applicationBackups.storagePath,
+    })
+    .from(applicationBackups)
+    .innerJoin(applications, eq(applicationBackups.applicationId, applications.id))
+    .innerJoin(environments, eq(applications.environmentId, environments.id))
+    .innerJoin(projects, eq(environments.projectId, projects.id))
+    .where(eq(projects.organizationId, organizationId));
+
   const remoteApplications: { applicationId: string; server: RemoteServer }[] = [];
   for (const { id } of applicationRows) {
     for (const server of await selectApplicationServers(db, id)) {
@@ -97,6 +116,7 @@ export async function snapshotOrganizationTeardown(
     remoteProxies,
     databases: databaseRows,
     backups: backupRows,
+    applicationBackups: applicationBackupRows,
   };
 
   await db

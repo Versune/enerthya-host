@@ -138,7 +138,7 @@ export default async function DatabasesPage() {
                           : " · off"}
                       </summary>
                       <ScheduleForm
-                        databaseId={database.id}
+                        endpoint={`/api/databases/${database.id}/schedule`}
                         intervalHours={database.backupIntervalHours}
                         retentionDays={database.backupRetentionDays}
                         lastBackupAt={database.lastBackupAt?.toISOString().slice(0, 16) ?? null}

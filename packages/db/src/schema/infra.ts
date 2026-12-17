@@ -154,6 +154,12 @@ export const applications = pgTable(
     volumes: jsonb("volumes").$type<{ source: string; target: string }[]>(),
     /** Folders in the container kept in a named volume across deployments. */
     dataPaths: jsonb("data_paths").$type<string[]>(),
+    /** Hours between automatic data-folder backups; null means no schedule. */
+    backupIntervalHours: integer("backup_interval_hours"),
+    /** Days a successful data-folder backup is kept before retention removes it. */
+    backupRetentionDays: integer("backup_retention_days"),
+    /** When the scheduler last enqueued a data-folder backup for this application. */
+    lastBackupAt: timestamp("last_backup_at", { withTimezone: true }),
     /** What each container of the application may use; see core/resources. */
     memoryMb: integer("memory_mb").notNull().default(512),
     cpuMillis: integer("cpu_millis").notNull().default(1000),
@@ -380,6 +386,44 @@ export const backups = pgTable(
   (table) => [index("backup_database_idx").on(table.databaseId, table.createdAt)],
 );
 
+/** What one captured data folder held, recorded when the backup was verified. */
+export type ApplicationBackupFolder = {
+  /** The folder inside the container, such as /data. */
+  path: string;
+  /** The Docker volume that holds it. */
+  volume: string;
+  files: number;
+  bytes: number;
+  /** sha256 over the sorted file hashes, so a restore can prove the content. */
+  manifestHash: string;
+};
+
+export const applicationBackups = pgTable(
+  "application_backup",
+  {
+    id: text("id").primaryKey(),
+    applicationId: text("application_id")
+      .notNull()
+      .references(() => applications.id, { onDelete: "cascade" }),
+    status: backupStatus("status").notNull().default("scheduled"),
+    destination: backupDestination("destination").notNull().default("local"),
+    storagePath: text("storage_path"),
+    sizeBytes: bigint("size_bytes", { mode: "number" }),
+    /** The data folders captured and what their verification restore found. */
+    folders: jsonb("folders").$type<ApplicationBackupFolder[]>(),
+    /** Set only after the archive was restored and compared in a throwaway container. */
+    verifiedAt: timestamp("verified_at", { withTimezone: true }),
+    restoreState: text("restore_state"),
+    restoredAt: timestamp("restored_at", { withTimezone: true }),
+    restoreNote: text("restore_note"),
+    error: text("error"),
+    startedAt: timestamp("started_at", { withTimezone: true }),
+    finishedAt: timestamp("finished_at", { withTimezone: true }),
+    createdAt,
+  },
+  (table) => [index("application_backup_application_idx").on(table.applicationId, table.createdAt)],
+);
+
 /**
  * Copies of this install's own database. It belongs to the install, not to an
  * organization: it holds every organization's rows.
@@ -546,6 +590,14 @@ export const applicationsRelations = relations(applications, ({ one, many }) => 
   deployments: many(deployments),
   domains: many(domains),
   variables: many(environmentVariables),
+  backups: many(applicationBackups),
+}));
+
+export const applicationBackupsRelations = relations(applicationBackups, ({ one }) => ({
+  application: one(applications, {
+    fields: [applicationBackups.applicationId],
+    references: [applications.id],
+  }),
 }));
 
 export const deploymentsRelations = relations(deployments, ({ one, many }) => ({

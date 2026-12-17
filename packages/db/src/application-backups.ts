@@ -1,0 +1,308 @@
+import { and, desc, eq, isNotNull, lt } from "drizzle-orm";
+import type { Database } from "./client";
+import {
+  type ApplicationBackupFolder,
+  applicationBackups,
+  applications,
+  environments,
+  projects,
+} from "./schema";
+
+export type ApplicationBackupSummary = {
+  id: string;
+  applicationId: string;
+  status: (typeof applicationBackups.$inferSelect)["status"];
+  destination: (typeof applicationBackups.$inferSelect)["destination"];
+  sizeBytes: number | null;
+  verifiedAt: Date | null;
+  restoreState: string | null;
+  restoredAt: Date | null;
+  restoreNote: string | null;
+  error: string | null;
+  createdAt: Date;
+};
+
+export type ApplicationBackupJobRow = {
+  id: string;
+  applicationId: string;
+  applicationName: string;
+  organizationId: string;
+  /** Where the application runs; null is this machine. */
+  serverId: string | null;
+  /** The folders the application keeps today. */
+  dataPaths: string[] | null;
+  status: (typeof applicationBackups.$inferSelect)["status"];
+  destination: (typeof applicationBackups.$inferSelect)["destination"];
+  storagePath: string | null;
+  folders: ApplicationBackupFolder[] | null;
+  restoreState: string | null;
+  restoreNote: string | null;
+};
+
+const summary = {
+  id: applicationBackups.id,
+  applicationId: applicationBackups.applicationId,
+  status: applicationBackups.status,
+  destination: applicationBackups.destination,
+  sizeBytes: applicationBackups.sizeBytes,
+  verifiedAt: applicationBackups.verifiedAt,
+  restoreState: applicationBackups.restoreState,
+  restoredAt: applicationBackups.restoredAt,
+  restoreNote: applicationBackups.restoreNote,
+  error: applicationBackups.error,
+  createdAt: applicationBackups.createdAt,
+};
+
+/** The newest data backup for each application of one organization. */
+export async function selectLatestApplicationBackups(
+  db: Database,
+  organizationId: string,
+): Promise<ApplicationBackupSummary[]> {
+  return db
+    .selectDistinctOn([applicationBackups.applicationId], summary)
+    .from(applicationBackups)
+    .innerJoin(applications, eq(applicationBackups.applicationId, applications.id))
+    .innerJoin(environments, eq(applications.environmentId, environments.id))
+    .innerJoin(projects, eq(environments.projectId, projects.id))
+    .where(eq(projects.organizationId, organizationId))
+    .orderBy(
+      applicationBackups.applicationId,
+      desc(applicationBackups.createdAt),
+      desc(applicationBackups.id),
+    );
+}
+
+export function selectApplicationBackups(
+  db: Database,
+  organizationId: string,
+  applicationId: string,
+  limit: number,
+  offset: number,
+): Promise<ApplicationBackupSummary[]> {
+  return db
+    .select(summary)
+    .from(applicationBackups)
+    .innerJoin(applications, eq(applicationBackups.applicationId, applications.id))
+    .innerJoin(environments, eq(applications.environmentId, environments.id))
+    .innerJoin(projects, eq(environments.projectId, projects.id))
+    .where(
+      and(
+        eq(projects.organizationId, organizationId),
+        eq(applicationBackups.applicationId, applicationId),
+      ),
+    )
+    .orderBy(desc(applicationBackups.createdAt), desc(applicationBackups.id))
+    .limit(limit)
+    .offset(offset);
+}
+
+export async function insertApplicationBackup(
+  db: Database,
+  applicationId: string,
+  id: string,
+): Promise<void> {
+  await db.insert(applicationBackups).values({ id, applicationId, destination: "local" });
+}
+
+export async function updateApplicationBackup(
+  db: Database,
+  id: string,
+  patch: {
+    status?: ApplicationBackupSummary["status"];
+    destination?: ApplicationBackupSummary["destination"];
+    storagePath?: string;
+    sizeBytes?: number;
+    folders?: ApplicationBackupFolder[];
+    verifiedAt?: Date;
+    restoreState?: string;
+    restoredAt?: Date;
+    restoreNote?: string;
+    error?: string;
+    startedAt?: Date;
+    finishedAt?: Date;
+  },
+): Promise<void> {
+  await db.update(applicationBackups).set(patch).where(eq(applicationBackups.id, id));
+}
+
+export async function selectApplicationBackupJob(
+  db: Database,
+  backupId: string,
+): Promise<ApplicationBackupJobRow | null> {
+  const [row] = await db
+    .select({
+      id: applicationBackups.id,
+      applicationId: applications.id,
+      applicationName: applications.name,
+      organizationId: projects.organizationId,
+      serverId: applications.serverId,
+      dataPaths: applications.dataPaths,
+      status: applicationBackups.status,
+      destination: applicationBackups.destination,
+      storagePath: applicationBackups.storagePath,
+      folders: applicationBackups.folders,
+      restoreState: applicationBackups.restoreState,
+      restoreNote: applicationBackups.restoreNote,
+    })
+    .from(applicationBackups)
+    .innerJoin(applications, eq(applicationBackups.applicationId, applications.id))
+    .innerJoin(environments, eq(applications.environmentId, environments.id))
+    .innerJoin(projects, eq(environments.projectId, projects.id))
+    .where(eq(applicationBackups.id, backupId))
+    .limit(1);
+  return row ?? null;
+}
+
+/** Every archive recorded for an application, so its removal can delete the files. */
+export async function selectApplicationBackupFiles(
+  db: Database,
+  applicationId: string,
+): Promise<
+  {
+    id: string;
+    destination: (typeof applicationBackups.$inferSelect)["destination"];
+    storagePath: string | null;
+  }[]
+> {
+  return db
+    .select({
+      id: applicationBackups.id,
+      destination: applicationBackups.destination,
+      storagePath: applicationBackups.storagePath,
+    })
+    .from(applicationBackups)
+    .where(eq(applicationBackups.applicationId, applicationId));
+}
+
+/** Backups left behind by a worker that died. */
+export async function selectStaleApplicationBackups(
+  db: Database,
+  status: "scheduled" | "running",
+  before: Date,
+): Promise<{ id: string }[]> {
+  const ageColumn =
+    status === "running" ? applicationBackups.startedAt : applicationBackups.createdAt;
+  return db
+    .select({ id: applicationBackups.id })
+    .from(applicationBackups)
+    .where(and(eq(applicationBackups.status, status), lt(ageColumn, before)))
+    .limit(100);
+}
+
+export type ScheduledApplication = {
+  id: string;
+  name: string;
+  dataPaths: string[] | null;
+  intervalHours: number | null;
+  retentionDays: number | null;
+  lastBackupAt: Date | null;
+};
+
+/** Applications that want automatic data backups. */
+export async function selectScheduledApplications(db: Database): Promise<ScheduledApplication[]> {
+  return db
+    .select({
+      id: applications.id,
+      name: applications.name,
+      dataPaths: applications.dataPaths,
+      intervalHours: applications.backupIntervalHours,
+      retentionDays: applications.backupRetentionDays,
+      lastBackupAt: applications.lastBackupAt,
+    })
+    .from(applications)
+    .where(and(isNotNull(applications.backupIntervalHours), isNotNull(applications.dataPaths)));
+}
+
+export async function setApplicationBackupSchedule(
+  db: Database,
+  applicationId: string,
+  patch: { intervalHours: number | null; retentionDays: number | null },
+): Promise<void> {
+  await db
+    .update(applications)
+    .set({
+      backupIntervalHours: patch.intervalHours,
+      backupRetentionDays: patch.retentionDays,
+      updatedAt: new Date(),
+    })
+    .where(eq(applications.id, applicationId));
+}
+
+/** Records that a backup was enqueued, so the next run waits a full interval. */
+export async function markApplicationBackupEnqueued(
+  db: Database,
+  applicationId: string,
+  at: Date,
+): Promise<void> {
+  await db
+    .update(applications)
+    .set({ lastBackupAt: at, updatedAt: at })
+    .where(eq(applications.id, applicationId));
+}
+
+export type ApplicationBackupFileRow = {
+  id: string;
+  createdAt: Date;
+  destination: (typeof applicationBackups.$inferSelect)["destination"];
+  storagePath: string | null;
+};
+
+/** Successful data backups of one application older than the cutoff, newest first. */
+export async function selectApplicationBackupsCreatedBefore(
+  db: Database,
+  applicationId: string,
+  cutoff: Date,
+): Promise<ApplicationBackupFileRow[]> {
+  return db
+    .select({
+      id: applicationBackups.id,
+      createdAt: applicationBackups.createdAt,
+      destination: applicationBackups.destination,
+      storagePath: applicationBackups.storagePath,
+    })
+    .from(applicationBackups)
+    .where(
+      and(
+        eq(applicationBackups.applicationId, applicationId),
+        eq(applicationBackups.status, "succeeded"),
+        lt(applicationBackups.createdAt, cutoff),
+      ),
+    )
+    .orderBy(desc(applicationBackups.createdAt));
+}
+
+export async function selectNewestSuccessfulApplicationBackupId(
+  db: Database,
+  applicationId: string,
+): Promise<string | null> {
+  const [row] = await db
+    .select({ id: applicationBackups.id })
+    .from(applicationBackups)
+    .where(
+      and(
+        eq(applicationBackups.applicationId, applicationId),
+        eq(applicationBackups.status, "succeeded"),
+      ),
+    )
+    .orderBy(desc(applicationBackups.createdAt))
+    .limit(1);
+  return row?.id ?? null;
+}
+
+export async function deleteApplicationBackupRecord(db: Database, id: string): Promise<void> {
+  await db.delete(applicationBackups).where(eq(applicationBackups.id, id));
+}
+
+/** Whether the application has a deployment queued or in flight. */
+export async function applicationHasActiveDeployment(
+  db: Database,
+  applicationId: string,
+): Promise<boolean> {
+  const rows = await db.$client`
+    select id from "deployment"
+    where application_id = ${applicationId}
+      and status in ('queued', 'building', 'deploying', 'healthcheck')
+    limit 1
+  `;
+  return rows.length > 0;
+}

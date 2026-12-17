@@ -409,5 +409,25 @@ async function removeVerifiers(runtime: RuntimeConnection): Promise<number> {
       "removed orphaned backup verifiers",
     );
   }
+
+  // Verification containers mount throwaway volumes; a worker that died
+  // before its finally ran leaves those behind with a copy of the data.
+  const volumes = await runtime.client
+    .listVolumes({ filters: { label: ["enerthya.verification"] } })
+    .catch(() => null);
+  for (const volume of volumes?.Volumes ?? []) {
+    if (!volume.Name) continue;
+    try {
+      await runtime.client.getVolume(volume.Name).remove();
+    } catch (error) {
+      logger.warn(
+        {
+          volume: volume.Name,
+          err: error instanceof Error ? error.message : String(error),
+        },
+        "could not remove an orphaned verification volume",
+      );
+    }
+  }
   return removed.length;
 }

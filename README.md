@@ -51,7 +51,14 @@ difference. The counts are taken in the same instant the dump is taken from, so 
 is verified exactly too. Each database has its own schedule and
 retention window, and the panel shows the recorded history rather than a synthesized verdict.
 
-The same rule applies to deploys: a container is moved into service only after its health check
+An application's data folders follow the same rule: the worker archives every folder, restores the
+archive into throwaway volumes and compares a sha256 manifest of every file before the row becomes
+`verified`. A verified archive can replace the folders on the running application — its containers
+stop during the swap and start again afterwards — and the schedule and retention window are set per
+application. The archive is taken while the application runs, so a file written at that instant can
+land mid-write.
+
+The same rule applies to a deploy: a container is moved into service only after its health check
 answers 2xx. A release that fails leaves the previous container running. An application that keeps data
 is handed over differently: its previous version stops before the new one starts, so only one of them
 ever writes, and it is started again if the new one fails.
@@ -194,7 +201,10 @@ procedure.
   names the exit code when the application does not stay up. It stops waiting after eight restarts.
 - Also works: data folders. A folder of an application is kept in a Docker volume across deployments;
   Uptime Kuma, Grafana and n8n from the catalog use one. Removing the application keeps the volume
-  unless you ask for the data to go. The panel does not back these volumes up.
+  unless you ask for the data to go. A backup archives every data folder, restores it into
+  throwaway volumes and compares each file before it counts as verified; a verified backup can
+  replace the folders on the running application, with a schedule and retention window per
+  application.
 - Also works: Compose workloads. A `docker-compose.yml` in the repository deploys with one entry
   service taking traffic and the rest on the application network. See
   [Compose workloads](docs/compose-workloads.md) for the supported subset.

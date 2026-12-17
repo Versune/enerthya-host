@@ -1,0 +1,256 @@
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+const selectJob = vi.fn();
+const updateBackup = vi.fn(async (_db: unknown, _id: string, _patch: unknown) => undefined);
+const hasActiveDeployment = vi.fn(async (_db: unknown, _id: string) => false);
+const claim = vi.fn();
+const connectServer = vi.fn();
+const imageExists = vi.fn(async (_client: unknown, _ref: string) => true);
+const pullImage = vi.fn(async (_client: unknown, _ref: string) => undefined);
+const createAndStart = vi.fn();
+const execCapture = vi.fn();
+const listApplicationContainers = vi.fn();
+const stopAndRemove = vi.fn(async (_client: unknown, _id: string) => undefined);
+const inspectVolume = vi.fn(
+  async (_client: unknown, _name: string): Promise<{ labels: Record<string, string> } | null> => ({
+    labels: {},
+  }),
+);
+const ensureVolume = vi.fn(async (_client: unknown, _name: string, _labels?: unknown) => undefined);
+const removeVolume = vi.fn(async (_client: unknown, _name: string) => undefined);
+const notifyFailure = vi.fn(async (_id: string, _error?: string) => undefined);
+const notifyRecovery = vi.fn(async (_id: string) => undefined);
+
+vi.mock("@enerthya/db", () => ({
+  getDb: () => ({ $client: (...args: unknown[]) => claim(...args) }),
+  selectApplicationBackupJob: (db: unknown, id: string) => selectJob(db, id),
+  updateApplicationBackup: (db: unknown, id: string, patch: unknown) => updateBackup(db, id, patch),
+  applicationHasActiveDeployment: (db: unknown, id: string) => hasActiveDeployment(db, id),
+  selectApplicationBackupFiles: vi.fn(async () => []),
+}));
+
+vi.mock("@enerthya/core/runtime", () => ({
+  imageExists: (client: unknown, ref: string) => imageExists(client, ref),
+  pullImage: (client: unknown, ref: string) => pullImage(client, ref),
+  createAndStart: (...args: unknown[]) => createAndStart(...args),
+  execCapture: (...args: unknown[]) => execCapture(...args),
+  listApplicationContainers: (...args: unknown[]) => listApplicationContainers(...args),
+  stopAndRemove: (client: unknown, id: string) => stopAndRemove(client, id),
+  inspectVolume: (client: unknown, name: string) => inspectVolume(client, name),
+  ensureVolume: (client: unknown, name: string, labels?: unknown) =>
+    ensureVolume(client, name, labels),
+  removeVolume: (client: unknown, name: string) => removeVolume(client, name),
+}));
+
+vi.mock("../src/server-runtime", () => ({
+  connectServerById: (id: string | null) => connectServer(id),
+}));
+vi.mock("../src/notify", () => ({
+  notifyApplicationBackupFailure: (id: string, error: string) => notifyFailure(id, error),
+  notifyApplicationBackupRecovery: (id: string) => notifyRecovery(id),
+}));
+vi.mock("../src/log", () => ({ logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn() } }));
+
+const { runApplicationBackup, runApplicationRestore } = await import("../src/application-backup");
+const { manifestEntry, manifestHash } = await import("@enerthya/core/application-backup");
+
+const DIGEST = "a".repeat(64);
+const FILE_LINE = `${DIGEST}  ./file.txt`;
+const HASH = manifestHash([manifestEntry(DIGEST, "file.txt")]);
+
+const baseJob = {
+  id: "b1",
+  applicationId: "app-1",
+  applicationName: "Grafana",
+  organizationId: "org-1",
+  serverId: null,
+  dataPaths: ["/data"],
+  status: "scheduled" as const,
+  destination: "local" as const,
+  storagePath: null,
+  folders: null,
+  restoreState: null,
+  restoreNote: null,
+};
+
+const storedJob = {
+  ...baseJob,
+  status: "succeeded" as const,
+  storagePath: "/tmp/fake.tar",
+  folders: [
+    { path: "/data", volume: "enerthya-app-app-1-data", files: 1, bytes: 5, manifestHash: HASH },
+  ],
+};
+
+describe("runApplicationBackup", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    claim.mockResolvedValue([{ id: "b1" }]);
+    updateBackup.mockResolvedValue(undefined);
+    notifyFailure.mockResolvedValue(undefined);
+    notifyRecovery.mockResolvedValue(undefined);
+    inspectVolume.mockResolvedValue({ labels: {} });
+    hasActiveDeployment.mockResolvedValue(false);
+    imageExists.mockResolvedValue(true);
+    pullImage.mockResolvedValue(undefined);
+  });
+
+  it("refuses an application without data folders and records why", async () => {
+    selectJob.mockResolvedValue({ ...baseJob, dataPaths: null });
+
+    await expect(runApplicationBackup("b1")).rejects.toThrow(/no data folders/);
+    expect(updateBackup).toHaveBeenCalledWith(
+      expect.anything(),
+      "b1",
+      expect.objectContaining({
+        status: "failed",
+        error: "This application has no data folders to back up.",
+      }),
+    );
+    expect(notifyFailure).toHaveBeenCalledWith(
+      "b1",
+      "This application has no data folders to back up.",
+    );
+    expect(connectServer).not.toHaveBeenCalled();
+  });
+
+  it("leaves a backup alone when another delivery already claimed it", async () => {
+    selectJob.mockResolvedValue(baseJob);
+    claim.mockResolvedValue([]);
+
+    await runApplicationBackup("b1");
+    expect(updateBackup).not.toHaveBeenCalled();
+    expect(notifyFailure).not.toHaveBeenCalled();
+  });
+
+  it("fails clearly when the data volume was never created", async () => {
+    selectJob.mockResolvedValue(baseJob);
+    connectServer.mockResolvedValue({ client: {} });
+    inspectVolume.mockResolvedValue(null);
+
+    await expect(runApplicationBackup("b1")).rejects.toThrow(/has no volume yet/);
+    expect(updateBackup).toHaveBeenCalledWith(
+      expect.anything(),
+      "b1",
+      expect.objectContaining({ status: "failed" }),
+    );
+  });
+});
+
+describe("runApplicationRestore", () => {
+  const putArchive = vi.fn(
+    async (stream: NodeJS.ReadableStream) =>
+      await new Promise<void>((resolve, reject) => {
+        stream.on("data", () => undefined);
+        stream.on("end", () => resolve());
+        stream.on("error", reject);
+      }),
+  );
+  const docker = {
+    getContainer: vi.fn(() => ({
+      stop: vi.fn(async () => undefined),
+      start: vi.fn(async () => undefined),
+      putArchive,
+    })),
+  };
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    claim.mockResolvedValue([]);
+    updateBackup.mockResolvedValue(undefined);
+    hasActiveDeployment.mockResolvedValue(false);
+    imageExists.mockResolvedValue(true);
+    pullImage.mockResolvedValue(undefined);
+    inspectVolume.mockResolvedValue({ labels: {} });
+    ensureVolume.mockResolvedValue(undefined);
+    removeVolume.mockResolvedValue(undefined);
+    stopAndRemove.mockResolvedValue(undefined);
+    connectServer.mockResolvedValue({ client: docker } as never);
+    createAndStart.mockResolvedValue({ id: "helper-1", hostPort: 0 });
+    listApplicationContainers.mockResolvedValue([{ id: "c1", state: "running", labels: {} }]);
+  });
+
+  it("refuses a backup when the application's data folders changed since it was taken", async () => {
+    selectJob.mockResolvedValue({ ...storedJob, dataPaths: ["/other"] });
+
+    await runApplicationRestore("b1");
+    expect(updateBackup).toHaveBeenCalledWith(
+      expect.anything(),
+      "b1",
+      expect.objectContaining({
+        restoreState: "failed",
+        restoreNote: expect.stringMatching(/folders changed/),
+      }),
+    );
+    expect(connectServer).not.toHaveBeenCalled();
+  });
+
+  it("refuses while a deployment is in flight", async () => {
+    selectJob.mockResolvedValue(storedJob);
+    hasActiveDeployment.mockResolvedValue(true);
+
+    await runApplicationRestore("b1");
+    expect(updateBackup).toHaveBeenCalledWith(
+      expect.anything(),
+      "b1",
+      expect.objectContaining({
+        restoreState: "failed",
+        restoreNote: expect.stringMatching(/deployment is in progress/),
+      }),
+    );
+    expect(connectServer).not.toHaveBeenCalled();
+  });
+
+  it("refuses a backup that did not finish", async () => {
+    selectJob.mockResolvedValue({ ...storedJob, status: "running" });
+
+    await runApplicationRestore("b1");
+    expect(updateBackup).toHaveBeenCalledWith(
+      expect.anything(),
+      "b1",
+      expect.objectContaining({
+        restoreState: "failed",
+        restoreNote: "Only a finished backup with a stored archive can be restored.",
+      }),
+    );
+  });
+
+  it("stops the container, restores the archive, verifies it and starts it again", async () => {
+    const dir = await mkdtemp(join(tmpdir(), "enerthya-backup-test-"));
+    const archivePath = join(dir, "restore.tar");
+    await writeFile(archivePath, "archive bytes");
+    try {
+      selectJob.mockResolvedValue({ ...storedJob, storagePath: archivePath });
+      execCapture.mockImplementation(
+        async (_client: unknown, _container: string, command: string[]) => {
+          if (command[0] === "sh" && command[1] === "/tmp/manifest.sh") {
+            return { code: 0, output: Buffer.from(`${FILE_LINE}\n`) };
+          }
+          return { code: 0, output: Buffer.alloc(0) };
+        },
+      );
+
+      await runApplicationRestore("b1");
+
+      expect(updateBackup).toHaveBeenCalledWith(expect.anything(), "b1", {
+        restoreState: "running",
+        restoreNote: "Restoring…",
+      });
+      expect(updateBackup).toHaveBeenCalledWith(
+        expect.anything(),
+        "b1",
+        expect.objectContaining({
+          restoreState: "succeeded",
+          restoreNote: "1 file (5 B) across 1 data folder",
+        }),
+      );
+      expect(stopAndRemove).toHaveBeenCalledWith(docker, "helper-1");
+      expect(putArchive).toHaveBeenCalled();
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
+});

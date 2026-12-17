@@ -1,9 +1,11 @@
 import { describeLimits } from "@enerthya/core/resources";
 import { roleAtLeast } from "@enerthya/core/roles";
-import { ArrowLeft, Boxes, Globe, KeyRound } from "lucide-react";
+import { ArrowLeft, Boxes, CalendarClock, Globe, HardDriveDownload, KeyRound } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
+import { ApplicationBackupActions } from "@/components/applications/ApplicationBackupActions";
+import { ApplicationRestoreAction } from "@/components/applications/ApplicationRestoreAction";
 import { ApplicationSettings } from "@/components/applications/ApplicationSettings";
 import { ContainerLogs } from "@/components/applications/ContainerLogs";
 import { ContainerStats } from "@/components/applications/ContainerStats";
@@ -14,8 +16,10 @@ import { EnvVarActions } from "@/components/applications/EnvVarActions";
 import { EnvVarForm } from "@/components/applications/EnvVarForm";
 import { RotateWebhookSecret } from "@/components/applications/RotateWebhookSecret";
 import { TerminalPanel } from "@/components/applications/TerminalPanel";
+import { ScheduleForm } from "@/components/databases/ScheduleForm";
 import { DeploymentServiceList } from "@/components/deployments/DeploymentServiceList";
 import { PageHeader } from "@/components/shell/PageHeader";
+import { listApplicationBackups } from "@/lib/application-backups";
 import {
   getApplication,
   getDeployHook,
@@ -41,11 +45,12 @@ export default async function ApplicationPage({ params }: { params: Promise<{ id
   const application = await getApplication(context.organization.id, id);
   if (!application) notFound();
 
-  const [envVars, hook, domainList, deployKey] = await Promise.all([
+  const [envVars, hook, domainList, deployKey, backups] = await Promise.all([
     listEnvVars(context.organization.id, id),
     getDeployHook(context.organization.id, id),
     listDomains(context.organization.id, id),
     getDeployKeyPublic(context.organization.id, id),
+    listApplicationBackups(context.organization.id, id, 5),
   ]);
   const canWrite = roleAtLeast(context.role, "admin");
   // A row with no server, or the local row, deploys here. Anything else runs
@@ -175,6 +180,107 @@ export default async function ApplicationPage({ params }: { params: Promise<{ id
           ) : null}
         </section>
       ) : null}
+
+      <section className="page__section">
+        <h2 className="section-head__title">Data backups</h2>
+        <p className="page__lede">
+          Each data folder is a Docker volume kept across deployments. A backup copies every folder
+          into one archive, restores it into throwaway volumes and compares each file before the row
+          counts as verified. A restore replaces the folders on this application: its containers
+          stop while the archive is extracted and start again afterwards. The archive is taken while
+          the application runs, so a file being written at that moment can land mid-write.
+        </p>
+        {!application.dataPaths || application.dataPaths.length === 0 ? (
+          <div className="empty">
+            <strong className="label">No data folders</strong>
+            <p>Add one under Settings to keep its files across deployments and back them up.</p>
+          </div>
+        ) : (
+          <>
+            {backups.length === 0 ? (
+              <div className="empty">
+                <HardDriveDownload size={28} strokeWidth={1.5} aria-hidden />
+                <strong className="label">No backups yet</strong>
+                <p>
+                  {canWrite
+                    ? "Queue the first one below."
+                    : "An admin can back up the data folders."}
+                </p>
+              </div>
+            ) : (
+              <ul className="projects" aria-label="Data backup records">
+                {backups.map((backup) => (
+                  <li className="project" key={backup.id}>
+                    <div className="project__id">
+                      <time className="project__name" dateTime={backup.createdAt.toISOString()}>
+                        {backup.createdAt.toISOString().replace("T", " ").slice(0, 16)} UTC
+                      </time>
+                      {backup.error ? (
+                        <span className="deployment__meta backup-history__note">
+                          {backup.error}
+                        </span>
+                      ) : null}
+                      {backup.restoreState ? (
+                        <span className="deployment__meta backup-history__note">
+                          {backup.restoreState === "succeeded"
+                            ? "Data restored"
+                            : `Restore ${backup.restoreState}`}
+                          {backup.restoreNote ? ` · ${backup.restoreNote}` : null}
+                        </span>
+                      ) : null}
+                    </div>
+                    {canWrite && backup.status === "succeeded" ? (
+                      <ApplicationRestoreAction backupId={backup.id} />
+                    ) : null}
+                    <span
+                      className={`env-chip backup-history__status${
+                        backup.status === "failed"
+                          ? " env-chip--failed"
+                          : backup.status === "succeeded" && backup.verifiedAt
+                            ? " env-chip--verified"
+                            : ""
+                      }`}
+                    >
+                      {backup.status === "succeeded" && backup.verifiedAt
+                        ? "verified"
+                        : backup.status}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+
+            <div className="project__actions">
+              {canWrite ? <ApplicationBackupActions applicationId={application.id} /> : null}
+              <Link
+                className="btn btn--quiet"
+                href={`/applications/${application.id}/backups`}
+                aria-label={`Data backup history for ${application.name}`}
+              >
+                All backups
+              </Link>
+            </div>
+
+            {canWrite ? (
+              <details className="add-project">
+                <summary className="btn btn--quiet">
+                  <CalendarClock size={16} strokeWidth={1.75} aria-hidden />
+                  Automatic backups
+                  {application.backupIntervalHours
+                    ? ` · every ${application.backupIntervalHours}h`
+                    : " · off"}
+                </summary>
+                <ScheduleForm
+                  endpoint={`/api/applications/${application.id}/backup-schedule`}
+                  intervalHours={application.backupIntervalHours}
+                  retentionDays={application.backupRetentionDays}
+                  lastBackupAt={application.lastBackupAt?.toISOString().slice(0, 16) ?? null}
+                />
+              </details>
+            ) : null}
+          </>
+        )}
+      </section>
 
       <section className="page__section">
         <h2 className="section-head__title">Auto-deploy</h2>

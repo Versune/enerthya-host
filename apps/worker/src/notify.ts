@@ -7,6 +7,7 @@ import {
   type DeliveryTarget,
   getDb,
   type NoticeScope,
+  selectApplicationBackupJob,
   selectBackupJob,
   selectDeliveryTargets,
 } from "@enerthya/db";
@@ -240,6 +241,35 @@ export async function notifyBackupFailure(backupId: string, error: string): Prom
 
 export function notifyBackupRecovery(databaseId: string): Promise<void> {
   return reportRecovery(databaseKey(databaseId));
+}
+
+const applicationBackupKey = (applicationId: string) => `backup:application:${applicationId}`;
+
+/** A failing data-folder backup repeats daily until one succeeds again. */
+export async function notifyApplicationBackupFailure(
+  backupId: string,
+  error: string,
+): Promise<void> {
+  const backup = await selectApplicationBackupJob(getDb(), backupId).catch(() => null);
+  if (!backup) return;
+  const { applicationId, applicationName } = backup;
+  await reportLasting(
+    applicationBackupKey(applicationId),
+    { applicationId },
+    {
+      event: "backup.failed",
+      title: "Backup failed",
+      subject: applicationName,
+      error,
+      footnote: REPEATS,
+      path: `/applications/${applicationId}/backups`,
+      data: { applicationName, applicationId, backupId },
+    },
+  );
+}
+
+export function notifyApplicationBackupRecovery(applicationId: string): Promise<void> {
+  return reportRecovery(applicationBackupKey(applicationId));
 }
 
 /** The copy of the panel holds every organization, so it is the install's to hear. */
