@@ -1,6 +1,6 @@
 {
-  "id": "5953c5e1-107b-43b4-97a3-0089afe1cd29",
-  "prevId": "7d37e6f9-6968-4c55-9f57-0a25e31647ab",
+  "id": "7d37e6f9-6968-4c55-9f57-0a25e31647ab",
+  "prevId": "16e819ca-3445-4f03-83f5-ae21418f5499",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -1547,12 +1547,6 @@
         },
         "storage_path": {
           "name": "storage_path",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "content_digest": {
-          "name": "content_digest",
           "type": "text",
           "primaryKey": false,
           "notNull": false

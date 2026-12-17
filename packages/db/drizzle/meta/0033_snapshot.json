@@ -1,6 +1,6 @@
 {
-  "id": "ec2e53f8-1465-4818-8f96-2fbadd82db78",
-  "prevId": "3e516473-a75e-49c4-81b1-55cc97d19118",
+  "id": "3e516473-a75e-49c4-81b1-55cc97d19118",
+  "prevId": "4e335710-884e-4356-99ad-e68dab057410",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -1293,13 +1293,6 @@
           "primaryKey": false,
           "notNull": true,
           "default": true
-        },
-        "log_retention_days": {
-          "name": "log_retention_days",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 7
         },
         "volumes": {
           "name": "volumes",

@@ -27,12 +27,21 @@ vi.mock("../src/log", () => ({
 
 const { sweepVerificationContainers } = await import("../src/backup");
 
-function fakeHost(containerIds: string[]) {
+function fakeHost(containerIds: string[], volumeNames: string[] = []) {
   const removed: Array<{ id: string; options: unknown }> = [];
+  const removedVolumes: string[] = [];
   const listContainers = vi.fn().mockResolvedValue(containerIds.map((id) => ({ Id: id })));
   const getContainer = vi.fn((id: string) => ({
     remove: vi.fn(async (options?: unknown) => {
       removed.push({ id, options });
+    }),
+  }));
+  const listVolumes = vi.fn().mockResolvedValue({
+    Volumes: volumeNames.map((Name) => ({ Name })),
+  });
+  const getVolume = vi.fn((name: string) => ({
+    remove: vi.fn(async () => {
+      removedVolumes.push(name);
     }),
   }));
 
@@ -40,10 +49,12 @@ function fakeHost(containerIds: string[]) {
     connection: {
       kind: "docker" as const,
       address: "fake",
-      client: { listContainers, getContainer },
+      client: { listContainers, getContainer, listVolumes, getVolume },
     },
     listContainers,
+    listVolumes,
     removed,
+    removedVolumes,
   };
 }
 

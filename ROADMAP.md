@@ -15,7 +15,7 @@ See the [latest published release](https://github.com/Versune/enerthya-host/rele
 | Installer CI | the workflow stages a release, installs it with Compose, deploys through the real worker, upgrades, and proves a failed upgrade rolls back |
 | Published container image | release workflow pushes the tested image to GHCR and attaches its immutable digest as `IMAGE`; v1.6.0 is publicly pullable without authentication |
 | Auth | better-auth email/password, organizations, sessions, 2FA-capable schema |
-| Dashboard | shell with sidebar, ⌘K palette, light by default with a dark scheme |
+| Dashboard | shell with grouped sidebar, ⌘K palette, dark by default with a light scheme |
 | First deploy | guided NGINX example on the Overview, worker preflight, live progress and an authenticated preview |
 | Servers | local-first registry, AES-256-GCM SSH keys, runtime probe, host-key pinning |
 | Remote deploys | one container on a remote Docker host over SSH, health-checked through the tunnel |
@@ -26,6 +26,7 @@ See the [latest published release](https://github.com/Versune/enerthya-host/rele
 | Templates | a curated catalog — NGINX, Uptime Kuma, Grafana, Gitea, Forgejo, Adminer, Mailpit, IT Tools and n8n — that creates an image application, stores its variables encrypted and queues the first deployment |
 | Storage providers | S3-compatible destinations saved per organization with encrypted keys; the worker uploads verified backups there and the oldest saved provider wins over the environment fallback |
 | Backups | `pg_dump`, a restore into a throwaway server before it counts, and upload to an S3-compatible bucket when configured |
+| Data backups | an application's data folders (Docker volumes) archived, restored into throwaway volumes and compared file by file before `verified`; scheduled per application with a retention window, and a verified archive can replace the folders on the running application |
 | Managed databases | one-click Postgres, MySQL 8.4, MariaDB 11, MongoDB 8.0/7.0 and Redis 7.4/7.2 with their own volume and a generated password, provisioned by the worker on this machine or on a ready remote server, where their backups are also restored and checked |
 | Verified backups | pg_dump, mysqldump/mariadb-dump, mongodump archive and Redis RDB snapshots, each restored into a throwaway instance of the same engine; Postgres/MySQL/MariaDB/MongoDB compare per-table/collection counts, Redis compares key count and a SHA-256 digest over types and DUMP values |
 | Metrics | CPU and memory per running container, read on demand, and once a minute into Postgres for seven days; a time nobody could measure is a gap in the line |

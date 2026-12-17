@@ -7,6 +7,11 @@ import {
   withApplicationLock,
 } from "@enerthya/db";
 import { Worker } from "bullmq";
+import {
+  deleteApplicationBackupFiles,
+  runApplicationBackup,
+  runApplicationRestore,
+} from "./application-backup";
 import { runImageScan } from "./image-scan";
 import { logger } from "./log";
 import { publishAllRoutes } from "./proxy-server";
@@ -54,6 +59,9 @@ export async function runApplicationRemoval(
             "volumes kept: another container uses them",
           );
         }
+        // The backup rows cascade with the application; their archives do not,
+        // so they are removed while the rows still name them.
+        await deleteApplicationBackupFiles(db, applicationId, organizationId);
         await removeApplication(db, organizationId, applicationId);
       }
     },
@@ -79,6 +87,14 @@ export function startApplicationWorker(redisUrl: string): Worker {
         await runImageScan(data.scanId);
         return;
       }
+      if (data.action === "backup") {
+        await runApplicationBackup(data.backupId);
+        return;
+      }
+      if (data.action === "restore") {
+        await runApplicationRestore(data.backupId);
+        return;
+      }
       await runApplicationRemoval(data.applicationId, data.organizationId, {
         deleteData: data.deleteData === true,
       });
@@ -95,6 +111,7 @@ export function startApplicationWorker(redisUrl: string): Worker {
         applicationId: job?.data?.applicationId,
         taskId: job?.data?.taskId,
         scanId: job?.data?.scanId,
+        backupId: job?.data?.backupId,
         action: job?.data?.action,
         err: error.message,
       },

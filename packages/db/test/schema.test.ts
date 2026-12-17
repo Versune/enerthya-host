@@ -7,6 +7,7 @@ const EXPECTED_TABLES = [
   "access_key",
   "account",
   "application",
+  "application_backup",
   "application_metric",
   "application_task",
   "backup",

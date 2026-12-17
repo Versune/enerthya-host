@@ -18,6 +18,12 @@ export type ApplicationSummary = {
   volumes: { source: string; target: string }[] | null;
   /** Folders in the container that survive a deployment; null means none. */
   dataPaths: string[] | null;
+  /** Hours between automatic data-folder backups; null means no schedule. */
+  backupIntervalHours: number | null;
+  /** Days a successful data-folder backup is kept; null means no retention window. */
+  backupRetentionDays: number | null;
+  /** When the scheduler last enqueued a data-folder backup; null means never. */
+  lastBackupAt: Date | null;
   memoryMb: number;
   /** Thousandths of a processor. */
   cpuMillis: number;
@@ -60,6 +66,9 @@ export async function selectApplications(
       healthcheckPath: applications.healthcheckPath,
       volumes: applications.volumes,
       dataPaths: applications.dataPaths,
+      backupIntervalHours: applications.backupIntervalHours,
+      backupRetentionDays: applications.backupRetentionDays,
+      lastBackupAt: applications.lastBackupAt,
       memoryMb: applications.memoryMb,
       cpuMillis: applications.cpuMillis,
       logRetentionDays: applications.logRetentionDays,
@@ -107,6 +116,9 @@ export async function selectApplication(
       healthcheckPath: applications.healthcheckPath,
       volumes: applications.volumes,
       dataPaths: applications.dataPaths,
+      backupIntervalHours: applications.backupIntervalHours,
+      backupRetentionDays: applications.backupRetentionDays,
+      lastBackupAt: applications.lastBackupAt,
       memoryMb: applications.memoryMb,
       cpuMillis: applications.cpuMillis,
       logRetentionDays: applications.logRetentionDays,

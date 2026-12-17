@@ -1,6 +1,6 @@
 {
-  "id": "4e335710-884e-4356-99ad-e68dab057410",
-  "prevId": "4462ad52-10f3-4ef5-ae44-72c6a7b7d4f1",
+  "id": "4462ad52-10f3-4ef5-ae44-72c6a7b7d4f1",
+  "prevId": "c7a16f7a-64df-458d-85c5-2c9439b13ce1",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -3241,7 +3241,6 @@
       "values": [
         "postgres",
         "mysql",
-        "mariadb",
         "redis",
         "mongodb"
       ]

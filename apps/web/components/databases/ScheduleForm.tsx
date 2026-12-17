@@ -5,14 +5,15 @@ import { useRouter } from "next/navigation";
 import { useId, useState } from "react";
 
 type Props = {
-  databaseId: string;
+  /** The route that stores the schedule; each resource family has its own. */
+  endpoint: string;
   intervalHours: number | null;
   retentionDays: number | null;
   lastBackupAt: string | null;
 };
 
 /** Two numbers and a save: how often to back up, and how long to keep it. */
-export function ScheduleForm({ databaseId, intervalHours, retentionDays, lastBackupAt }: Props) {
+export function ScheduleForm({ endpoint, intervalHours, retentionDays, lastBackupAt }: Props) {
   const router = useRouter();
   const ids = useId();
   const [interval, setIntervalValue] = useState(
@@ -42,7 +43,7 @@ export function ScheduleForm({ databaseId, intervalHours, retentionDays, lastBac
         setError(null);
         setSaved(false);
         try {
-          const response = await fetch(`/api/databases/${databaseId}/schedule`, {
+          const response = await fetch(endpoint, {
             method: "POST",
             headers: { "content-type": "application/json" },
             body: JSON.stringify({

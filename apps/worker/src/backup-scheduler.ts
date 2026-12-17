@@ -9,20 +9,29 @@
 import { randomUUID } from "node:crypto";
 import { rm } from "node:fs/promises";
 import { deleteObject, isBackupDue, retentionCutoff, selectExpiredBackups } from "@enerthya/core";
-import { enqueueBackupJob } from "@enerthya/core/queue";
+import { enqueueApplicationBackupJob, enqueueBackupJob } from "@enerthya/core/queue";
+import type { S3Config } from "@enerthya/core/s3";
 import {
+  deleteApplicationBackupRecord,
   deleteBackupRecord,
   getDb,
+  insertApplicationBackup,
   insertBackup,
+  markApplicationBackupEnqueued,
   markBackupEnqueued,
+  selectApplicationBackupsCreatedBefore,
   selectBackupsCreatedBefore,
+  selectNewestSuccessfulApplicationBackupId,
   selectNewestSuccessfulBackupId,
+  selectScheduledApplications,
   selectScheduledDatabases,
+  selectStaleApplicationBackups,
   selectStaleBackups,
+  updateApplicationBackup,
   updateBackup,
 } from "@enerthya/db";
 import { logger } from "./log";
-import { notifyBackupFailure } from "./notify";
+import { notifyApplicationBackupFailure, notifyBackupFailure } from "./notify";
 import { resolveS3Config } from "./storage-provider";
 
 const SWEEP_INTERVAL_MS = 5 * 60_000;
@@ -58,7 +67,28 @@ export async function recoverInterruptedBackups(
     await notifyBackupFailure(backup.id, error);
   }
 
-  return { requeued: scheduled.length, failed: running.length };
+  const scheduledApp = await selectStaleApplicationBackups(
+    db,
+    "scheduled",
+    new Date(now.getTime() - SCHEDULED_GRACE_MS),
+  );
+  for (const backup of scheduledApp) await enqueueApplicationBackupJob(redisUrl, backup.id);
+
+  const runningApp = await selectStaleApplicationBackups(
+    db,
+    "running",
+    new Date(now.getTime() - RUNNING_GRACE_MS),
+  );
+  for (const backup of runningApp) {
+    const error = "Interrupted before the backup finished.";
+    await updateApplicationBackup(db, backup.id, { status: "failed", finishedAt: now, error });
+    await notifyApplicationBackupFailure(backup.id, error);
+  }
+
+  return {
+    requeued: scheduled.length + scheduledApp.length,
+    failed: running.length + runningApp.length,
+  };
 }
 
 /**
@@ -86,7 +116,44 @@ export async function enqueueDueBackups(redisUrl: string, now = new Date()): Pro
     created.push(id);
   }
 
+  const applications = await selectScheduledApplications(db);
+  for (const row of applications) {
+    if (!row.dataPaths || row.dataPaths.length === 0) continue;
+    const due = isBackupDue(
+      { intervalHours: row.intervalHours, lastBackupAt: row.lastBackupAt },
+      now,
+    );
+    if (!due) continue;
+
+    const id = randomUUID();
+    await insertApplicationBackup(db, row.id, id);
+    await enqueueApplicationBackupJob(redisUrl, id);
+    // Recorded on enqueue for the same reason as a database backup.
+    await markApplicationBackupEnqueued(db, row.id, now);
+    created.push(id);
+  }
+
   return created;
+}
+
+/** Deletes one stored archive; refuses a path that does not match the configured storage. */
+async function removeStoredBackup(
+  backup: { destination: string; storagePath: string | null },
+  s3: S3Config | null,
+): Promise<void> {
+  if (!backup.storagePath) throw new Error("The backup has no recorded storage path.");
+  if (backup.destination === "local") {
+    if (backup.storagePath.startsWith("s3://")) {
+      throw new Error("The backup is marked local but has a remote storage path.");
+    }
+    await rm(backup.storagePath, { force: true });
+    return;
+  }
+  if (!s3) throw new Error("The remote backup bucket is not configured.");
+  const prefix = `s3://${s3.bucket}/`;
+  const key = backup.storagePath.startsWith(prefix) ? backup.storagePath.slice(prefix.length) : "";
+  if (!key) throw new Error("The backup path does not match the configured bucket.");
+  await deleteObject(s3, key);
 }
 
 /**
@@ -107,27 +174,35 @@ export async function applyRetention(now = new Date()): Promise<number> {
     const candidates = await selectBackupsCreatedBefore(db, row.id, cutoff);
     for (const backup of selectExpiredBackups(candidates, cutoff, newest)) {
       try {
-        if (!backup.storagePath) throw new Error("The backup has no recorded storage path.");
-        if (backup.destination === "local") {
-          if (backup.storagePath.startsWith("s3://")) {
-            throw new Error("The backup is marked local but has a remote storage path.");
-          }
-          await rm(backup.storagePath, { force: true });
-        } else {
-          if (!s3) throw new Error("The remote backup bucket is not configured.");
-          const prefix = `s3://${s3.bucket}/`;
-          const key = backup.storagePath.startsWith(prefix)
-            ? backup.storagePath.slice(prefix.length)
-            : "";
-          if (!key) throw new Error("The backup path does not match the configured bucket.");
-          await deleteObject(s3, key);
-        }
+        await removeStoredBackup(backup, s3);
         await deleteBackupRecord(db, backup.id);
         removed += 1;
       } catch (error) {
         // A file that cannot be deleted is not worth stopping the sweep for;
         // the row stays so the next run tries again.
         logger.warn({ backupId: backup.id, err: (error as Error).message }, "retention failed");
+      }
+    }
+  }
+
+  const applications = await selectScheduledApplications(db);
+  for (const row of applications) {
+    const s3 = await resolveS3Config(db, row.organizationId);
+    const cutoff = retentionCutoff(row.retentionDays, now);
+    if (!cutoff) continue;
+
+    const newest = await selectNewestSuccessfulApplicationBackupId(db, row.id);
+    const candidates = await selectApplicationBackupsCreatedBefore(db, row.id, cutoff);
+    for (const backup of selectExpiredBackups(candidates, cutoff, newest)) {
+      try {
+        await removeStoredBackup(backup, s3);
+        await deleteApplicationBackupRecord(db, backup.id);
+        removed += 1;
+      } catch (error) {
+        logger.warn(
+          { backupId: backup.id, err: (error as Error).message },
+          "application backup retention failed",
+        );
       }
     }
   }

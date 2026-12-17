@@ -1,6 +1,6 @@
 {
-  "id": "7d37e6f9-6968-4c55-9f57-0a25e31647ab",
-  "prevId": "16e819ca-3445-4f03-83f5-ae21418f5499",
+  "id": "16e819ca-3445-4f03-83f5-ae21418f5499",
+  "prevId": "4c2bf364-f814-4122-8f24-2422228cda7e",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -1303,13 +1303,6 @@
         },
         "previews_enabled": {
           "name": "previews_enabled",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": false
-        },
-        "scan_on_deploy": {
-          "name": "scan_on_deploy",
           "type": "boolean",
           "primaryKey": false,
           "notNull": true,

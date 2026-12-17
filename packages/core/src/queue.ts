@@ -26,6 +26,8 @@ export type ApplicationJob =
       /** Also destroy the application's volumes. Absent means keep them. */
       deleteData?: boolean;
       taskId?: never;
+      scanId?: never;
+      backupId?: never;
     }
   | {
       applicationId?: never;
@@ -33,6 +35,8 @@ export type ApplicationJob =
       action: "task";
       /** The scheduled task row to run. */
       taskId: string;
+      scanId?: never;
+      backupId?: never;
       deleteData?: never;
     }
   | {
@@ -42,6 +46,27 @@ export type ApplicationJob =
       /** The image scan row to run. */
       scanId: string;
       taskId?: never;
+      backupId?: never;
+      deleteData?: never;
+    }
+  | {
+      applicationId?: never;
+      organizationId?: never;
+      action: "backup";
+      /** The application backup row the job works on. */
+      backupId: string;
+      taskId?: never;
+      scanId?: never;
+      deleteData?: never;
+    }
+  | {
+      applicationId?: never;
+      organizationId?: never;
+      action: "restore";
+      /** The application backup row the job works on. */
+      backupId: string;
+      taskId?: never;
+      scanId?: never;
       deleteData?: never;
     };
 export type ProjectJob = {
@@ -306,6 +331,51 @@ export async function enqueueApplicationTaskJob(redisUrl: string, taskId: string
         removeOnFail: 100,
       },
     );
+  } finally {
+    await queue.close();
+  }
+}
+
+/**
+ * Queues a backup of an application's data folders. The id pairs the job with
+ * the backup row, so a re-delivery cannot start a second copy.
+ */
+export async function enqueueApplicationBackupJob(
+  redisUrl: string,
+  backupId: string,
+): Promise<void> {
+  await addApplicationJob(redisUrl, `backup-application-${backupId}`, {
+    backupId,
+    action: "backup",
+  });
+}
+
+/** Queues a restore of one application backup; the id carries the attempt time. */
+export async function enqueueApplicationRestoreJob(
+  redisUrl: string,
+  backupId: string,
+): Promise<void> {
+  await addApplicationJob(redisUrl, `restore-application-${backupId}-${Date.now()}`, {
+    backupId,
+    action: "restore",
+  });
+}
+
+async function addApplicationJob(
+  redisUrl: string,
+  jobId: string,
+  data: ApplicationJob,
+): Promise<void> {
+  const queue = new Queue<ApplicationJob>(APPLICATION_QUEUE, {
+    connection: redisConnection(redisUrl),
+  });
+  try {
+    await queue.add(data.action, data, {
+      jobId,
+      attempts: 1,
+      removeOnComplete: 50,
+      removeOnFail: 50,
+    });
   } finally {
     await queue.close();
   }

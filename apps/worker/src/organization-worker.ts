@@ -63,7 +63,7 @@ export async function runOrganizationTeardown(organizationId: string): Promise<v
   }
 
   const s3 = await resolveS3Config(db, organizationId);
-  for (const backup of manifest.backups) {
+  for (const backup of [...manifest.backups, ...(manifest.applicationBackups ?? [])]) {
     if (backup.storagePath?.startsWith("s3://")) {
       if (!s3) continue;
       const prefix = `s3://${s3.bucket}/`;
