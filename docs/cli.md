@@ -26,18 +26,22 @@ hand:
 enerthya-host login https://panel.example.com
 ```
 
+The address must open the panel at its root, with no path prefix. `connect` still accepts a path
+prefix; `login` does not.
+
 1. The CLI starts a temporary listener on `127.0.0.1` at a random port, prints a panel address for
    `/cli-login`, and waits.
 2. Open that address in a browser. If you are not signed in, the panel asks you to sign in first and
    returns to the approval page. An owner or admin of the active organization chooses how long the
    key works (7, 30, 90 or 365 days; default 30) and whether the CLI may deploy and roll back (off
    by default), then approves it. Members cannot approve.
-3. The panel creates an access key named `enerthya-host CLI` in the active organization and gives
-   the browser a one-time code valid for five minutes. The browser never receives the access key
-   itself.
-4. The CLI receives the code on the loopback listener, exchanges it for the key, checks it against
-   the panel and saves the connection to `~/.config/enerthya-host/config.json` (mode 0600; same as
-   `connect`). The CLI never prints the key. A code works once and expires.
+3. On approval, the panel creates a one-time code valid for five minutes and the browser returns
+   to the CLI's loopback listener with it. The browser never receives the access key itself.
+4. The CLI receives the code on the loopback listener and exchanges it at `/api/cli/token`.
+   That exchange creates the access key named `enerthya-host CLI` in the active organization; the
+   CLI checks the key against the panel and saves the connection to
+   `~/.config/enerthya-host/config.json` (mode 0600; same as `connect`). The CLI never prints the
+   key. A code works once and expires.
 
 The key has the lifetime chosen on the approval page and can be removed under **Access keys**.
 `connect <url> <key>` remains for existing keys and automation.

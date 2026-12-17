@@ -19,7 +19,7 @@ const unreadable = "The panel sent an answer this CLI does not understand.";
 const successPage = "Login complete. You can close this window and return to the terminal.";
 
 const tokenAnswerSchema = z.object({ key: z.string().min(1) });
-const errorAnswerSchema = z.object({ error: z.string().optional() });
+const errorAnswerSchema = z.object({ error: z.string().min(1).optional() });
 
 function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
@@ -143,6 +143,12 @@ async function exchangeCode(url: string, code: string, fetchImpl: Fetch): Promis
 
 export async function loginThroughPanel(rawUrl: string, io: LoginIo): Promise<LoginResult> {
   const url = normalizeUrl(rawUrl);
+  if (new URL(url).pathname !== "/") {
+    throw new CliError(
+      "The panel login needs the panel address without a path.",
+      "Use the address that opens the panel at its root.",
+    );
+  }
   const state = generateCliLoginState();
   const fetchImpl = io.fetch ?? fetch;
 

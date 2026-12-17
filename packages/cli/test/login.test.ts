@@ -237,6 +237,28 @@ describe("login through the panel", () => {
     await expect(readConnection(result.env)).rejects.toThrow("Not connected to a panel.");
   });
 
+  it("refuses a path-prefixed panel address without starting a listener", async () => {
+    const home = await mkdtemp(join(tmpdir(), "enerthya-cli-"));
+    const env: NodeJS.ProcessEnv = { HOME: home, XDG_CONFIG_HOME: join(home, "config") };
+    const out: string[] = [];
+    const err: string[] = [];
+    const seen: SeenRequest[] = [];
+    const code = await runCli(["login", "http://panel.test/panel"], {
+      out: (line) => out.push(line),
+      err: (line) => err.push(line),
+      env,
+      fetch: fakePanel({ seen }),
+    });
+
+    expect(code).toBe(1);
+    const stderr = err.join("\n");
+    expect(stderr).toContain("The panel login needs the panel address without a path.");
+    expect(stderr).toContain("hint: Use the address that opens the panel at its root.");
+    expect(out).toEqual([]);
+    expect(seen).toEqual([]);
+    await expect(readConnection(env)).rejects.toThrow("Not connected to a panel.");
+  });
+
   it("refuses a bad panel address without starting a listener", async () => {
     const home = await mkdtemp(join(tmpdir(), "enerthya-cli-"));
     const env: NodeJS.ProcessEnv = { HOME: home, XDG_CONFIG_HOME: join(home, "config") };
