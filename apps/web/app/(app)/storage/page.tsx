@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { PageHeader } from "@/components/shell/PageHeader";
 import { StorageProviderActions } from "@/components/storage/StorageProviderActions";
 import { StorageProviderForm } from "@/components/storage/StorageProviderForm";
+import { FormDialog } from "@/components/ui/Dialog";
 import { currentOrganization } from "@/lib/current-org";
 import { listStorageProviders } from "@/lib/storage-providers";
 
@@ -64,13 +65,21 @@ export default async function StoragePage() {
       )}
 
       {canWrite ? (
-        <details className="add-project">
-          <summary className="btn btn--quiet">
-            <Plus size={16} strokeWidth={1.75} aria-hidden />
-            Add a storage provider
-          </summary>
-          <StorageProviderForm />
-        </details>
+        <div className="add-project">
+          <FormDialog
+            wide
+            trigger={
+              <button className="btn btn--quiet" type="button">
+                <Plus size={16} strokeWidth={1.75} aria-hidden />
+                Add a storage provider
+              </button>
+            }
+            title="Add a storage provider"
+            description="An S3-compatible destination for backups. The keys are stored encrypted and never returned by the panel."
+          >
+            <StorageProviderForm />
+          </FormDialog>
+        </div>
       ) : null}
     </>
   );

@@ -3,12 +3,14 @@
 import { NOTIFICATION_EVENTS, type NotificationEvent } from "@enerthya/core/notification-events";
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useState } from "react";
+import { useFormDialogClose } from "@/components/ui/Dialog";
 import { firstIssue } from "@/lib/validation/auth";
 import { notificationSchema } from "@/lib/validation/notification";
 import { EventChoice } from "./EventChoice";
 
 export function ChannelForm() {
   const router = useRouter();
+  const closeDialog = useFormDialogClose();
   const ids = { name: useId(), type: useId(), url: useId(), to: useId() };
   const [name, setName] = useState("");
   const [type, setType] = useState<"discord" | "webhook" | "email">("discord");
@@ -49,6 +51,7 @@ export function ChannelForm() {
       setTo("");
       setEvents([...NOTIFICATION_EVENTS]);
       router.refresh();
+      closeDialog?.();
     } finally {
       setSaving(false);
     }

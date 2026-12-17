@@ -3,6 +3,7 @@
 import { ACCESS_KEY_DAYS } from "@enerthya/core/access-key-days";
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useState } from "react";
+import { useFormDialogClose } from "@/components/ui/Dialog";
 import { type AccessKeyInput, accessKeySchema } from "@/lib/validation/access-key";
 import { firstIssue } from "@/lib/validation/auth";
 import { CopyButton } from "./CopyButton";
@@ -19,6 +20,7 @@ const focusOnce = (heading: HTMLHeadingElement | null) => heading?.focus();
 
 export function AccessKeyForm({ address }: { address: string }) {
   const router = useRouter();
+  const closeDialog = useFormDialogClose();
   const ids = { name: useId(), days: useId(), deploy: useId() };
   const [name, setName] = useState("");
   const [days, setDays] = useState<number>(30);
@@ -95,7 +97,14 @@ export function AccessKeyForm({ address }: { address: string }) {
           <code>Authorization: Bearer</code> followed by the key.
         </p>
         <div className="form__actions">
-          <button className="btn" type="button" onClick={() => setCreated(null)}>
+          <button
+            className="btn"
+            type="button"
+            onClick={() => {
+              setCreated(null);
+              closeDialog?.();
+            }}
+          >
             I have copied it
           </button>
         </div>

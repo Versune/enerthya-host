@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { ProjectActions } from "@/components/projects/ProjectActions";
 import { ProjectForm } from "@/components/projects/ProjectForm";
 import { PageHeader } from "@/components/shell/PageHeader";
+import { FormDialog } from "@/components/ui/Dialog";
 import { listApplications } from "@/lib/applications";
 import { currentOrganization } from "@/lib/current-org";
 import { listManagedDatabases } from "@/lib/databases";
@@ -85,13 +86,20 @@ export default async function ProjectsPage() {
       )}
 
       {canWrite ? (
-        <details className="add-project">
-          <summary className="btn btn--quiet">
-            <FolderPlus size={16} strokeWidth={1.75} aria-hidden />
-            Create a project
-          </summary>
-          <ProjectForm />
-        </details>
+        <div className="add-project">
+          <FormDialog
+            trigger={
+              <button className="btn btn--quiet" type="button">
+                <FolderPlus size={16} strokeWidth={1.75} aria-hidden />
+                Create a project
+              </button>
+            }
+            title="Create a project"
+            description="It gets a slug, a production environment and a staging environment in one step."
+          >
+            <ProjectForm />
+          </FormDialog>
+        </div>
       ) : (
         <p className="ledger__foot">
           Your role is read-only here. An owner or admin can create projects.

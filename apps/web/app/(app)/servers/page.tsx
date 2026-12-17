@@ -8,6 +8,7 @@ import { ServerActions } from "@/components/servers/ServerActions";
 import { ServerForm } from "@/components/servers/ServerForm";
 import { ServerStats } from "@/components/servers/ServerStats";
 import { PageHeader } from "@/components/shell/PageHeader";
+import { FormDialog } from "@/components/ui/Dialog";
 import { currentOrganization } from "@/lib/current-org";
 import { ensureLocalServer, listServers, type ServerRow } from "@/lib/servers";
 
@@ -138,19 +139,31 @@ export default async function ServersPage() {
                 servesDomains={server.servesDomains}
               />
             ) : null}
-            {!server.isLocal && server.status === "ready" ? <ServerStats id={server.id} /> : null}
+            {!server.isLocal && server.status === "ready" ? (
+              <div className="server__stats">
+                <ServerStats id={server.id} name={server.name} />
+              </div>
+            ) : null}
           </li>
         ))}
       </ul>
 
       {canWrite ? (
-        <details className="add-server">
-          <summary className="btn btn--quiet">
-            <Plus size={16} strokeWidth={1.75} aria-hidden />
-            Add a server
-          </summary>
-          <ServerForm />
-        </details>
+        <div className="add-server">
+          <FormDialog
+            wide
+            trigger={
+              <button className="btn btn--quiet" type="button">
+                <Plus size={16} strokeWidth={1.75} aria-hidden />
+                Add a server
+              </button>
+            }
+            title="Add a server"
+            description="A remote host is reached over SSH with the private key; it is stored encrypted and the host key is pinned on the first successful test."
+          >
+            <ServerForm />
+          </FormDialog>
+        </div>
       ) : null}
     </>
   );

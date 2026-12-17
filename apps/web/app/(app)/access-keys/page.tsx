@@ -7,6 +7,7 @@ import { AccessKeyForm } from "@/components/access-keys/AccessKeyForm";
 import { CopyButton } from "@/components/access-keys/CopyButton";
 import { RemoveAccessKey } from "@/components/access-keys/RemoveAccessKey";
 import { PageHeader } from "@/components/shell/PageHeader";
+import { FormDialog } from "@/components/ui/Dialog";
 import { assistantAddress, isExposedAddress, listAccessKeys } from "@/lib/access-keys";
 import { currentOrganization } from "@/lib/current-org";
 
@@ -99,13 +100,20 @@ export default async function AccessKeysPage() {
       )}
 
       {canWrite ? (
-        <details className="add-project">
-          <summary className="btn btn--quiet">
-            <Plus size={16} strokeWidth={1.75} aria-hidden />
-            Create a key
-          </summary>
-          <AccessKeyForm address={address} />
-        </details>
+        <div className="add-project">
+          <FormDialog
+            trigger={
+              <button className="btn btn--quiet" type="button">
+                <Plus size={16} strokeWidth={1.75} aria-hidden />
+                Create a key
+              </button>
+            }
+            title="Create a key"
+            description="An MCP access key for an assistant. The key is shown once, stored as a hash, and always expires."
+          >
+            <AccessKeyForm address={address} />
+          </FormDialog>
+        </div>
       ) : null}
     </>
   );

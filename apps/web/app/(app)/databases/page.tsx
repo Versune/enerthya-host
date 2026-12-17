@@ -9,6 +9,7 @@ import { DatabaseForm } from "@/components/databases/DatabaseForm";
 import { ScheduleForm } from "@/components/databases/ScheduleForm";
 import { Reveal } from "@/components/motion/Reveal";
 import { PageHeader } from "@/components/shell/PageHeader";
+import { FormDialog } from "@/components/ui/Dialog";
 import { currentOrganization } from "@/lib/current-org";
 import { connectionStrings, listLatestBackups, listManagedDatabases } from "@/lib/databases";
 import { listProjects } from "@/lib/projects";
@@ -130,21 +131,28 @@ export default async function DatabasesPage() {
                     ) : null}
                   </div>
                   {canWrite ? (
-                    <details className="add-project project__schedule">
-                      <summary className="btn btn--quiet">
-                        <CalendarClock size={16} strokeWidth={1.75} aria-hidden />
-                        Backup schedule
-                        {database.backupIntervalHours
-                          ? ` · every ${database.backupIntervalHours}h`
-                          : " · off"}
-                      </summary>
-                      <ScheduleForm
-                        endpoint={`/api/databases/${database.id}/schedule`}
-                        intervalHours={database.backupIntervalHours}
-                        retentionDays={database.backupRetentionDays}
-                        lastBackupAt={database.lastBackupAt?.toISOString().slice(0, 16) ?? null}
-                      />
-                    </details>
+                    <div className="project__schedule">
+                      <FormDialog
+                        trigger={
+                          <button className="btn btn--quiet" type="button">
+                            <CalendarClock size={16} strokeWidth={1.75} aria-hidden />
+                            Backup schedule
+                            {database.backupIntervalHours
+                              ? ` · every ${database.backupIntervalHours}h`
+                              : " · off"}
+                          </button>
+                        }
+                        title={`Backup schedule · ${database.name}`}
+                        description="How often the worker backs up this database, and how many days each archive is kept."
+                      >
+                        <ScheduleForm
+                          endpoint={`/api/databases/${database.id}/schedule`}
+                          intervalHours={database.backupIntervalHours}
+                          retentionDays={database.backupRetentionDays}
+                          lastBackupAt={database.lastBackupAt?.toISOString().slice(0, 16) ?? null}
+                        />
+                      </FormDialog>
+                    </div>
                   ) : null}
                 </li>
               );
@@ -154,23 +162,31 @@ export default async function DatabasesPage() {
       )}
 
       {canWrite && environments.length > 0 ? (
-        <details className="add-project">
-          <summary className="btn btn--quiet">
-            <Plus size={16} strokeWidth={1.75} aria-hidden />
-            Create a database
-          </summary>
-          <DatabaseForm
-            environments={environments}
-            servers={servers
-              .filter((server) => server.isLocal || server.status === "ready")
-              .map((server) => ({
-                id: server.id,
-                name: server.name,
-                host: server.host,
-                isLocal: server.isLocal,
-              }))}
-          />
-        </details>
+        <div className="add-project">
+          <FormDialog
+            wide
+            trigger={
+              <button className="btn btn--quiet" type="button">
+                <Plus size={16} strokeWidth={1.75} aria-hidden />
+                Create a database
+              </button>
+            }
+            title="Create a database"
+            description="Managed Postgres, MySQL or MariaDB on a server this install controls. The password is generated and stored encrypted."
+          >
+            <DatabaseForm
+              environments={environments}
+              servers={servers
+                .filter((server) => server.isLocal || server.status === "ready")
+                .map((server) => ({
+                  id: server.id,
+                  name: server.name,
+                  host: server.host,
+                  isLocal: server.isLocal,
+                }))}
+            />
+          </FormDialog>
+        </div>
       ) : null}
     </>
   );

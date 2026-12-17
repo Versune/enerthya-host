@@ -2,11 +2,13 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useState } from "react";
+import { useFormDialogClose } from "@/components/ui/Dialog";
 import { firstIssue } from "@/lib/validation/auth";
 import { projectSchema } from "@/lib/validation/project";
 
 export function ProjectForm() {
   const router = useRouter();
+  const closeDialog = useFormDialogClose();
   const ids = { name: useId(), description: useId() };
 
   const [name, setName] = useState("");
@@ -42,6 +44,7 @@ export function ProjectForm() {
       setName("");
       setDescription("");
       router.refresh();
+      closeDialog?.();
     } finally {
       setSubmitting(false);
     }

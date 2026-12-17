@@ -2,11 +2,13 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useState } from "react";
+import { useFormDialogClose } from "@/components/ui/Dialog";
 import { firstIssue } from "@/lib/validation/auth";
 import { envVarSchema } from "@/lib/validation/env-var";
 
 export function EnvVarForm({ applicationId }: { applicationId: string }) {
   const router = useRouter();
+  const closeDialog = useFormDialogClose();
   const ids = { key: useId(), value: useId(), build: useId() };
   const [key, setKey] = useState("");
   const [value, setValue] = useState("");
@@ -42,6 +44,7 @@ export function EnvVarForm({ applicationId }: { applicationId: string }) {
       setValue("");
       setIsBuildTime(false);
       router.refresh();
+      closeDialog?.();
     } finally {
       setSaving(false);
     }

@@ -2,11 +2,13 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useState } from "react";
+import { useFormDialogClose } from "@/components/ui/Dialog";
 import { firstIssue } from "@/lib/validation/auth";
 import { serverSchema } from "@/lib/validation/server";
 
 export function ServerForm() {
   const router = useRouter();
+  const closeDialog = useFormDialogClose();
   const ids = {
     name: useId(),
     host: useId(),
@@ -54,6 +56,7 @@ export function ServerForm() {
       setUsername("root");
       setPrivateKey("");
       router.refresh();
+      closeDialog?.();
     } finally {
       setSubmitting(false);
     }

@@ -2,12 +2,14 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useState } from "react";
+import { useFormDialogClose } from "@/components/ui/Dialog";
 import { firstIssue } from "@/lib/validation/auth";
 import { taskSchema } from "@/lib/validation/task";
 
 /** A named command and its cron schedule; the worker runs it in the container. */
 export function ApplicationTaskForm({ applicationId }: { applicationId: string }) {
   const router = useRouter();
+  const closeDialog = useFormDialogClose();
   const ids = { name: useId(), schedule: useId(), command: useId() };
   const [name, setName] = useState("");
   const [schedule, setSchedule] = useState("");
@@ -45,6 +47,7 @@ export function ApplicationTaskForm({ applicationId }: { applicationId: string }
           setName("");
           setCommand("");
           router.refresh();
+          closeDialog?.();
         } finally {
           setSubmitting(false);
         }

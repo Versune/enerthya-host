@@ -3,6 +3,7 @@
 import { DATABASE_ENGINES, type ManagedEngine } from "@enerthya/core/database-engines";
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useState } from "react";
+import { useFormDialogClose } from "@/components/ui/Dialog";
 import { firstIssue } from "@/lib/validation/auth";
 import { managedDatabaseSchema } from "@/lib/validation/database";
 
@@ -17,6 +18,7 @@ export function DatabaseForm({
   servers?: ServerOption[];
 }) {
   const router = useRouter();
+  const closeDialog = useFormDialogClose();
   const ids = {
     name: useId(),
     environment: useId(),
@@ -68,6 +70,7 @@ export function DatabaseForm({
       }
       setName("");
       router.refresh();
+      closeDialog?.();
     } finally {
       setSaving(false);
     }

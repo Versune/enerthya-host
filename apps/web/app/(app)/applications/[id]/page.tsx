@@ -32,6 +32,7 @@ import { TerminalPanel } from "@/components/applications/TerminalPanel";
 import { ScheduleForm } from "@/components/databases/ScheduleForm";
 import { DeploymentServiceList } from "@/components/deployments/DeploymentServiceList";
 import { PageHeader } from "@/components/shell/PageHeader";
+import { FormDialog } from "@/components/ui/Dialog";
 import { listApplicationBackups } from "@/lib/application-backups";
 import {
   getApplication,
@@ -225,13 +226,20 @@ export default async function ApplicationPage({ params }: { params: Promise<{ id
           )}
 
           {canWrite ? (
-            <details className="add-project">
-              <summary className="btn btn--quiet">
-                <Globe size={16} strokeWidth={1.75} aria-hidden />
-                Add a domain
-              </summary>
-              <DomainForm applicationId={application.id} />
-            </details>
+            <div className="add-project">
+              <FormDialog
+                trigger={
+                  <button className="btn btn--quiet" type="button">
+                    <Globe size={16} strokeWidth={1.75} aria-hidden />
+                    Add a domain
+                  </button>
+                }
+                title="Add a domain"
+                description="Point the DNS record at this server first. The worker checks the record and the proxy issues the certificate."
+              >
+                <DomainForm applicationId={application.id} />
+              </FormDialog>
+            </div>
           ) : null}
         </section>
       ) : null}
@@ -317,21 +325,28 @@ export default async function ApplicationPage({ params }: { params: Promise<{ id
             </div>
 
             {canWrite ? (
-              <details className="add-project">
-                <summary className="btn btn--quiet">
-                  <CalendarClock size={16} strokeWidth={1.75} aria-hidden />
-                  Automatic backups
-                  {application.backupIntervalHours
-                    ? ` · every ${application.backupIntervalHours}h`
-                    : " · off"}
-                </summary>
-                <ScheduleForm
-                  endpoint={`/api/applications/${application.id}/backup-schedule`}
-                  intervalHours={application.backupIntervalHours}
-                  retentionDays={application.backupRetentionDays}
-                  lastBackupAt={application.lastBackupAt?.toISOString().slice(0, 16) ?? null}
-                />
-              </details>
+              <div className="add-project">
+                <FormDialog
+                  trigger={
+                    <button className="btn btn--quiet" type="button">
+                      <CalendarClock size={16} strokeWidth={1.75} aria-hidden />
+                      Automatic backups
+                      {application.backupIntervalHours
+                        ? ` · every ${application.backupIntervalHours}h`
+                        : " · off"}
+                    </button>
+                  }
+                  title="Automatic backups"
+                  description="How often the worker backs up the data folders, and how many days each archive is kept."
+                >
+                  <ScheduleForm
+                    endpoint={`/api/applications/${application.id}/backup-schedule`}
+                    intervalHours={application.backupIntervalHours}
+                    retentionDays={application.backupRetentionDays}
+                    lastBackupAt={application.lastBackupAt?.toISOString().slice(0, 16) ?? null}
+                  />
+                </FormDialog>
+              </div>
             ) : null}
           </>
         )}
@@ -412,10 +427,20 @@ export default async function ApplicationPage({ params }: { params: Promise<{ id
                     </span>
                   ) : null}
                   {task.lastOutput ? (
-                    <details className="add-project">
-                      <summary className="btn btn--quiet">Last output</summary>
-                      <pre className="task-output">{task.lastOutput}</pre>
-                    </details>
+                    <div className="add-project">
+                      <FormDialog
+                        wide
+                        trigger={
+                          <button className="btn btn--quiet" type="button">
+                            Last output
+                          </button>
+                        }
+                        title="Last output"
+                        description={`What ${task.name} printed on its last run.`}
+                      >
+                        <pre className="task-output">{task.lastOutput}</pre>
+                      </FormDialog>
+                    </div>
                   ) : null}
                 </div>
                 {canWrite ? (
@@ -442,13 +467,21 @@ export default async function ApplicationPage({ params }: { params: Promise<{ id
         )}
 
         {canWrite ? (
-          <details className="add-project">
-            <summary className="btn btn--quiet">
-              <Clock size={16} strokeWidth={1.75} aria-hidden />
-              Add a task
-            </summary>
-            <ApplicationTaskForm applicationId={application.id} />
-          </details>
+          <div className="add-project">
+            <FormDialog
+              wide
+              trigger={
+                <button className="btn btn--quiet" type="button">
+                  <Clock size={16} strokeWidth={1.75} aria-hidden />
+                  Add a task
+                </button>
+              }
+              title="Add a task"
+              description="A named command the worker runs inside the running container on a UTC cron schedule. Like the web terminal, it never runs on the host."
+            >
+              <ApplicationTaskForm applicationId={application.id} />
+            </FormDialog>
+          </div>
         ) : null}
       </section>
 
@@ -488,30 +521,40 @@ export default async function ApplicationPage({ params }: { params: Promise<{ id
                   {latestScan.unknown ? ` · Unknown ${latestScan.unknown}` : ""}
                 </p>
                 {latestScan.findings && latestScan.findings.length > 0 ? (
-                  <details className="add-project">
-                    <summary className="btn btn--quiet">First findings</summary>
-                    <ul className="projects">
-                      {latestScan.findings.slice(0, 20).map((finding) => (
-                        <li
-                          className="project"
-                          key={`${finding.id}:${finding.package}:${finding.installedVersion}:${finding.target}`}
-                        >
-                          <div className="project__id">
-                            <span className="project__name">
-                              {finding.id} · {finding.severity}
-                            </span>
-                            <span className="deployment__meta">
-                              <code>{finding.package}</code> {finding.installedVersion}
-                              {finding.fixedVersion
-                                ? ` → fixed in ${finding.fixedVersion}`
-                                : " · no fix yet"}
-                              {finding.title ? ` · ${finding.title}` : ""}
-                            </span>
-                          </div>
-                        </li>
-                      ))}
-                    </ul>
-                  </details>
+                  <div className="add-project">
+                    <FormDialog
+                      wide
+                      trigger={
+                        <button className="btn btn--quiet" type="button">
+                          First findings
+                        </button>
+                      }
+                      title="First findings"
+                      description="The findings the newest scan reported, as the scanner listed them."
+                    >
+                      <ul className="projects">
+                        {latestScan.findings.slice(0, 20).map((finding) => (
+                          <li
+                            className="project"
+                            key={`${finding.id}:${finding.package}:${finding.installedVersion}:${finding.target}`}
+                          >
+                            <div className="project__id">
+                              <span className="project__name">
+                                {finding.id} · {finding.severity}
+                              </span>
+                              <span className="deployment__meta">
+                                <code>{finding.package}</code> {finding.installedVersion}
+                                {finding.fixedVersion
+                                  ? ` → fixed in ${finding.fixedVersion}`
+                                  : " · no fix yet"}
+                                {finding.title ? ` · ${finding.title}` : ""}
+                              </span>
+                            </div>
+                          </li>
+                        ))}
+                      </ul>
+                    </FormDialog>
+                  </div>
                 ) : (
                   <p className="deployment__meta">No vulnerabilities were reported.</p>
                 )}
@@ -577,13 +620,20 @@ export default async function ApplicationPage({ params }: { params: Promise<{ id
         )}
 
         {canWrite ? (
-          <details className="add-project">
-            <summary className="btn btn--quiet">
-              <KeyRound size={16} strokeWidth={1.75} aria-hidden />
-              Add a variable
-            </summary>
-            <EnvVarForm applicationId={application.id} />
-          </details>
+          <div className="add-project">
+            <FormDialog
+              trigger={
+                <button className="btn btn--quiet" type="button">
+                  <KeyRound size={16} strokeWidth={1.75} aria-hidden />
+                  Add a variable
+                </button>
+              }
+              title="Add a variable"
+              description="Stored encrypted with AES-256-GCM and only decrypted by the worker when it builds and starts the container. The panel shows the name and never the value."
+            >
+              <EnvVarForm applicationId={application.id} />
+            </FormDialog>
+          </div>
         ) : null}
       </section>
 
