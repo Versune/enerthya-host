@@ -15,7 +15,7 @@ import {
   type ServerSummary,
   selectServers,
 } from "@enerthya/db";
-import { detectRuntimes, localRuntimeSocket } from "@/lib/runtime";
+import { probeLocalRuntime } from "@/lib/local-runtime";
 
 export type ServerRow = ServerSummary;
 
@@ -38,8 +38,10 @@ export async function ensureLocalServer(organizationId: string): Promise<void> {
   const db = getDb();
   if (await hasLocalServer(db, organizationId)) return;
 
-  const runtime = await detectRuntimes();
-  const recommended = runtime.runtimes.find((entry) => entry.name === runtime.recommended);
+  // The page load cannot wait long for a worker that may not be running even
+  // when it is installed; a worker that is up answers well inside this window.
+  const probe = await probeLocalRuntime({ workerTimeoutMs: 600 });
+  const ready = probe.runtime !== null;
   const now = new Date();
 
   await insertServerIfMissing(db, {
@@ -50,14 +52,14 @@ export async function ensureLocalServer(organizationId: string): Promise<void> {
     port: 22,
     username: os.userInfo().username,
     isLocal: true,
-    status: recommended?.usable ? "ready" : "pending",
-    runtime: runtime.recommended,
-    socketPath: await localRuntimeSocket(runtime.recommended),
-    dockerVersion: recommended?.version ?? null,
-    // Detection already asked the local daemon for its version, so the row
-    // starts with a real probe time rather than an empty one.
+    status: ready ? "ready" : "pending",
+    runtime: probe.runtime,
+    socketPath: probe.socketPath,
+    dockerVersion: probe.version,
+    // The probe already asked the runtime for its version, so the row starts
+    // with a real probe time rather than an empty one.
     lastProbeAt: now,
-    lastSeenAt: recommended?.usable ? now : null,
+    lastSeenAt: ready ? now : null,
   });
 }
 
@@ -169,15 +171,12 @@ export async function testServer(organizationId: string, id: string) {
   let error: string | null = null;
 
   if (row.isLocal) {
-    const report = await detectRuntimes();
-    const recommended = report.runtimes.find((entry) => entry.name === report.recommended);
-    runtime = report.recommended;
-    status = recommended?.usable ? "ready" : "unreachable";
-    dockerVersion = recommended?.version ?? null;
-    socketPath = await localRuntimeSocket(report.recommended);
-    error = recommended?.usable
-      ? null
-      : (recommended?.reason ?? "No container runtime is usable on this machine.");
+    const probe = await probeLocalRuntime();
+    runtime = probe.runtime;
+    status = probe.runtime ? "ready" : "unreachable";
+    dockerVersion = probe.version;
+    socketPath = probe.socketPath;
+    error = probe.error;
   } else if (!row.privateKeyEncrypted) {
     // The form requires a key now; a row created before that can only be
     // replaced, so say so instead of leaving an unreachable row with no reason.
