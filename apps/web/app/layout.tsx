@@ -21,19 +21,19 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  colorScheme: "light dark",
-  themeColor: "#f4f5fa",
+  colorScheme: "dark light",
+  themeColor: "#0c0b10",
 };
 
 /**
- * Applies a stored theme before first paint. Without it the default light
- * document flashes before switching for anyone who chose dark.
+ * Applies a stored theme before first paint. Dark is the panel's working
+ * scene; a stored light choice still wins before the first paint.
  */
 const THEME_SCRIPT = `try{var t=localStorage.getItem("theme");if(t==="light"||t==="dark"){document.documentElement.dataset.theme=t}}catch(e){}`;
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" data-theme="light" data-scroll-behavior="smooth" suppressHydrationWarning>
+    <html lang="en" data-theme="dark" data-scroll-behavior="smooth" suppressHydrationWarning>
       <head>
         {/* beforeInteractive runs the theme before paint and keeps React from
             warning about a raw script tag inside a component tree. */}

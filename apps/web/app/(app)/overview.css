@@ -11,32 +11,16 @@
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: var(--s-4);
-  padding: var(--s-5) var(--s-5);
-  border: 1px solid var(--rule);
-  border-radius: var(--r-2);
-  background: var(--paper);
-  box-shadow: var(--shadow-1);
+  gap: var(--s-3);
+  min-height: 2.75rem;
 }
 
-.overview__identity {
-  min-width: 0;
-}
-
-.overview__identity h1 {
+.overview__header h1 {
   margin: 0;
-  font-size: clamp(1.5rem, 1.2rem + 1vw, 1.875rem);
+  font-size: 1.25rem;
   font-weight: 600;
-  letter-spacing: -0.028em;
-  line-height: 1.12;
-  overflow-wrap: anywhere;
-}
-
-.overview__identity p {
-  margin: var(--s-1) 0 0;
-  color: var(--ink-60);
-  font-size: var(--text-sm);
-  overflow-wrap: anywhere;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
 }
 
 .overview__actions {
@@ -58,11 +42,10 @@
 
 .overview__panel {
   min-width: 0;
-  padding: var(--s-5);
+  padding: var(--s-4) var(--s-4) var(--s-2);
   border: 1px solid var(--rule);
-  border-radius: var(--r-2);
+  border-radius: 12px;
   background: var(--paper);
-  box-shadow: var(--shadow-1);
 }
 
 .overview__section-head {
@@ -186,11 +169,10 @@
   gap: var(--s-4);
   max-width: none;
   margin: 0;
-  padding: var(--s-5);
+  padding: var(--s-4);
   border: 1px solid var(--rule);
-  border-radius: var(--r-2);
+  border-radius: 12px;
   background: var(--paper);
-  box-shadow: var(--shadow-1);
 }
 
 .overview .example-deployment p {
@@ -209,8 +191,8 @@
 }
 
 @media (max-width: 520px) {
-  .overview__identity h1 {
-    font-size: var(--text-xl);
+  .overview__header h1 {
+    font-size: 1.125rem;
   }
 
   .overview__actions {

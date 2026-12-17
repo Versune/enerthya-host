@@ -2,14 +2,14 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { NAV_ITEMS } from "@/components/shell/Sidebar";
+import { NAV_GROUPS, OWNER_ITEM } from "@/components/shell/nav";
 
 /**
  * ⌘K / Ctrl+K navigation. A native dialog keeps focus handling and Escape
  * for free; the list is the same one the sidebar shows, so the two cannot
  * drift.
  */
-export function CommandPalette() {
+export function CommandPalette({ installOwner = false }: { installOwner?: boolean }) {
   const router = useRouter();
   const dialogRef = useRef<HTMLDialogElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -35,7 +35,10 @@ export function CommandPalette() {
     };
   }, []);
 
-  const matches = NAV_ITEMS.filter((item) =>
+  const items = NAV_GROUPS.flatMap((group) =>
+    group.label === "Account" && installOwner ? [...group.items, OWNER_ITEM] : group.items,
+  );
+  const matches = items.filter((item) =>
     item.label.toLowerCase().includes(query.trim().toLowerCase()),
   );
 

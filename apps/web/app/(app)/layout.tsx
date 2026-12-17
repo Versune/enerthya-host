@@ -17,22 +17,23 @@ export default async function DashboardLayout({ children }: { children: ReactNod
   const active =
     organizations.find((org) => org.id === session.session.activeOrganizationId) ??
     organizations[0];
+  const installOwner = await isInstallOwner(getDb(), session.user.id);
 
   return (
     <Providers>
       <SmoothScroll>
         <div className="shell">
-          <Sidebar installOwner={await isInstallOwner(getDb(), session.user.id)} />
+          <Sidebar
+            installOwner={installOwner}
+            user={{ name: session.user.name ?? session.user.email, email: session.user.email }}
+          />
           <div className="shell__main">
-            <Topbar
-              organization={active?.name ?? "No organization"}
-              user={{ name: session.user.name ?? session.user.email, email: session.user.email }}
-            />
+            <Topbar organization={active?.name ?? "No organization"} />
             <main className="page" id="main">
               {children}
             </main>
           </div>
-          <CommandPalette />
+          <CommandPalette installOwner={installOwner} />
         </div>
       </SmoothScroll>
     </Providers>
