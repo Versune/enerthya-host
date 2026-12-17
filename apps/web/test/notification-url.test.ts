@@ -39,6 +39,7 @@ describe("notificationSchema", () => {
       "deployment.failed",
       "application.failed",
       "memory.high",
+      "disk.high",
       "backup.failed",
       "domain.failed",
     ]);

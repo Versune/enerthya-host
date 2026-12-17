@@ -54,6 +54,7 @@ export {
   redisConnection,
 } from "./queue";
 export { redactCredentials } from "./redact";
+export { type RegistryAuth, registryServerAddress } from "./registry";
 export { type Role, roleAtLeast } from "./roles";
 export {
   buildImage,
@@ -92,6 +93,7 @@ export {
   waitForHealthy,
   whyContainerStopped,
 } from "./runtime";
+export { MAX_RUNTIME_LOG_CHARS, parseRuntimeLogs, type RuntimeLogLine } from "./runtime-log";
 export {
   deleteObject,
   putObject,

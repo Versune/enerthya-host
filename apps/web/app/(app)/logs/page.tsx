@@ -1,3 +1,4 @@
+import type { DeploymentLogMatch, RuntimeLogMatch } from "@enerthya/db";
 import { Button } from "@enerthya/ui/button";
 import { ArrowRight, ScrollText } from "lucide-react";
 import type { Metadata } from "next";
@@ -7,7 +8,7 @@ import { PageHeader } from "@/components/shell/PageHeader";
 import { StatusDot, statusLabel } from "@/components/shell/StatusDot";
 import { listApplications } from "@/lib/applications";
 import { currentOrganization } from "@/lib/current-org";
-import { searchLogs } from "@/lib/deployment-logs";
+import { searchContainerLogs, searchLogs } from "@/lib/deployment-logs";
 import { formatDeploymentTimestamp } from "@/lib/deployments";
 import "../deployments/deployments.css";
 
@@ -20,7 +21,7 @@ export const metadata: Metadata = {
 export default async function LogsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ q?: string; application?: string }>;
+  searchParams: Promise<{ q?: string; application?: string; source?: string }>;
 }) {
   const context = await currentOrganization();
   if (!context) redirect("/sign-in");
@@ -28,22 +29,35 @@ export default async function LogsPage({
   const search = await searchParams;
   const query = (search.q ?? "").trim().slice(0, 200);
   const applicationId = (search.application ?? "").trim();
+  const source = search.source === "runtime" ? "runtime" : "deployment";
   const [applications, matches] = await Promise.all([
     listApplications(context.organization.id),
-    searchLogs(context.organization.id, { query, applicationId }),
+    source === "runtime"
+      ? searchContainerLogs(context.organization.id, { query, applicationId })
+      : searchLogs(context.organization.id, { query, applicationId }),
   ]);
+  const runtimeMatches: RuntimeLogMatch[] =
+    source === "runtime" ? (matches as RuntimeLogMatch[]) : [];
+  const deploymentMatches: DeploymentLogMatch[] =
+    source === "deployment" ? (matches as DeploymentLogMatch[]) : [];
   const application = applications.find((entry) => entry.id === applicationId);
 
   return (
     <div className="deployment-history">
       <PageHeader
         label="Logs"
-        title={query ? `Matches for “${query}”` : "Deployment logs"}
+        title={
+          query
+            ? `Matches for “${query}”`
+            : source === "runtime"
+              ? "Container logs"
+              : "Deployment logs"
+        }
         icon={<ScrollText size={22} strokeWidth={1.75} aria-hidden />}
       >
-        Search the stored output of deployments across your applications. Live container output
-        stays on each deployment page, and an application&apos;s log retention setting decides how
-        long stored logs are kept.
+        Search stored deployment output or collected container output across your applications. Live
+        tailing stays on each deployment page, and an application&apos;s log retention setting
+        decides how long stored logs are kept.
       </PageHeader>
 
       <form action="/logs" method="get" className="deployment-history__filters">
@@ -58,6 +72,13 @@ export default async function LogsPage({
             placeholder="error, health check, npm install…"
             autoComplete="off"
           />
+        </div>
+        <div className="deployment-history__filter">
+          <label htmlFor="logs-source">Source</label>
+          <select id="logs-source" name="source" defaultValue={source}>
+            <option value="deployment">Deployment logs</option>
+            <option value="runtime">Container output</option>
+          </select>
         </div>
         <div className="deployment-history__filter">
           <label htmlFor="logs-application">Application</label>
@@ -85,12 +106,30 @@ export default async function LogsPage({
           <p>
             {query
               ? "Try a shorter term, another application, or open a deployment to see its full log."
-              : "Deployment output appears here once applications have deployed."}
+              : source === "runtime"
+                ? "The worker stores container output once an application is running."
+                : "Deployment output appears here once applications have deployed."}
           </p>
         </div>
       ) : (
         <ul className="projects" aria-label="Log matches">
-          {matches.map((match) => (
+          {runtimeMatches.map((match) => (
+            <li className="project" key={`runtime-${match.id}`}>
+              <div className="project__id">
+                <span className="project__name">{match.applicationName}</span>
+                <span className="deployment__meta">{formatDeploymentTimestamp(match.at)}</span>
+                <pre className="task-output">{match.snippet}</pre>
+              </div>
+              <div className="project__actions">
+                <Button asChild variant="ghost" size="sm">
+                  <Link href={`/applications/${match.applicationId}`}>
+                    Container output <ArrowRight aria-hidden="true" />
+                  </Link>
+                </Button>
+              </div>
+            </li>
+          ))}
+          {deploymentMatches.map((match) => (
             <li className="project" key={match.id}>
               <div className="project__id">
                 <span className="project__name">{match.applicationName}</span>

@@ -2,6 +2,7 @@ import { relations } from "drizzle-orm";
 import {
   type AnyPgColumn,
   bigint,
+  bigserial,
   boolean,
   index,
   integer,
@@ -132,6 +133,12 @@ export const applications = pgTable(
     gitBranch: text("git_branch").notNull().default("main"),
     gitProvider: text("git_provider"),
     dockerImage: text("docker_image"),
+    /** Registry host to send the credentials to; null derives it from the image. */
+    registryHost: text("registry_host"),
+    /** Username for pulling a private image; null means anonymous. */
+    registryUsername: text("registry_username"),
+    /** Registry token, AES-256-GCM; never selected into an API response. */
+    registryTokenEncrypted: text("registry_token_encrypted"),
 
     buildType: buildType("build_type").notNull().default("nixpacks"),
     dockerfilePath: text("dockerfile_path"),
@@ -531,6 +538,38 @@ export type ImageScanFinding = {
  * One vulnerability scan of the image a deployment produced. The findings are
  * stored with the scan so the panel can show what was true when it ran.
  */
+/**
+ * Container output the worker collects while an application serves. It is the
+ * application's runtime history, separate from the build/deploy steps.
+ */
+export const runtimeLogs = pgTable(
+  "runtime_log",
+  {
+    id: bigserial("id", { mode: "number" }).primaryKey(),
+    applicationId: text("application_id")
+      .notNull()
+      .references(() => applications.id, { onDelete: "cascade" }),
+    containerId: text("container_id").notNull(),
+    at: timestamp("at", { withTimezone: true }).notNull(),
+    message: text("message").notNull(),
+  },
+  (table) => [
+    index("runtime_log_application_at_idx").on(table.applicationId, table.at),
+    index("runtime_log_at_idx").on(table.at),
+  ],
+);
+
+/**
+ * The last Docker timestamp already stored for a container. Docker reports
+ * nanoseconds and the cursor keeps the text, so the next poll neither repeats
+ * the last batch nor skips a line in the same second.
+ */
+export const runtimeLogCursors = pgTable("runtime_log_cursor", {
+  containerId: text("container_id").primaryKey(),
+  lastTimestamp: text("last_timestamp").notNull(),
+  updatedAt,
+});
+
 export const imageScans = pgTable(
   "image_scan",
   {

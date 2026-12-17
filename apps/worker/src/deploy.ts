@@ -9,6 +9,7 @@ import { APPLICATION_LABEL, IMAGES_KEPT } from "@enerthya/core/image-retention";
 import { isPermittedMountSource } from "@enerthya/core/mounts";
 import { publishRoutes } from "@enerthya/core/proxy";
 import { redactCredentials } from "@enerthya/core/redact";
+import { type RegistryAuth, registryServerAddress } from "@enerthya/core/registry";
 import { describeLimits, limitsRefusal, nanoCpus } from "@enerthya/core/resources";
 import {
   buildImage,
@@ -1014,6 +1015,43 @@ async function loadEnvVars(applicationId: string): Promise<{
   return { runtime, build };
 }
 
+/** Registry host normalized the way Docker expects it in authconfig. */
+function normalizeRegistryHost(host: string): string {
+  const value = host.trim().replace(/\/$/, "");
+  if (/^(docker\.io|index\.docker\.io|registry-1\.docker\.io)$/i.test(value)) {
+    return "https://index.docker.io/v1/";
+  }
+  return value;
+}
+
+/** Credentials for this image's registry, or null when the app has none or another registry. */
+function registryAuthFor(target: DeploymentTarget, image: string): RegistryAuth | null {
+  if (!target.registryUsername || !target.registryTokenEncrypted) return null;
+  const imageAddress = registryServerAddress(image);
+  const address = target.registryHost
+    ? normalizeRegistryHost(target.registryHost)
+    : target.dockerImage
+      ? registryServerAddress(target.dockerImage)
+      : null;
+  if (!address || normalizeRegistryHost(address) !== normalizeRegistryHost(imageAddress))
+    return null;
+  return {
+    username: target.registryUsername,
+    password: decryptSecret(target.registryTokenEncrypted),
+    serveraddress: address,
+  };
+}
+
+async function pullWithRegistry(
+  client: RuntimeConnection["client"],
+  target: DeploymentTarget,
+  image: string,
+): Promise<void> {
+  const auth = registryAuthFor(target, image);
+  if (auth) await pullImage(client, image, auth);
+  else await pullImage(client, image);
+}
+
 async function prepareImage(
   runtime: RuntimeConnection,
   target: DeploymentTarget,
@@ -1028,7 +1066,7 @@ async function prepareImage(
   if (target.presetImage) {
     // A rollback to an image this host already built must not need a registry.
     if (!(await imageExists(runtime.client, target.presetImage))) {
-      await pullImage(runtime.client, target.presetImage);
+      await pullWithRegistry(runtime.client, target, target.presetImage);
     }
     return target.presetImage;
   }
@@ -1036,7 +1074,7 @@ async function prepareImage(
   if (target.sourceType === "image") {
     if (!target.dockerImage) throw new Error("The application has no image reference.");
     if (!(await imageExists(runtime.client, target.dockerImage))) {
-      await pullImage(runtime.client, target.dockerImage);
+      await pullWithRegistry(runtime.client, target, target.dockerImage);
     }
     return target.dockerImage;
   }
@@ -1192,7 +1230,7 @@ async function prepareComposeImages(
     if (target.presetImage && service.name === deployment.entry.name) {
       // A rollback to an image this host already built must not need a registry.
       if (!(await imageExists(runtime.client, target.presetImage))) {
-        await pullImage(runtime.client, target.presetImage);
+        await pullWithRegistry(runtime.client, target, target.presetImage);
       }
       deployment.images.set(service.name, target.presetImage);
       await log(`Rollback: running ${service.name} from ${target.presetImage}.`);
@@ -1227,7 +1265,7 @@ async function prepareComposeImages(
     // There is no "pull unless present" helper beyond this pair, so the compose
     // path uses the same imageExists + pullImage an image-backed app takes.
     if (!(await imageExists(runtime.client, service.image))) {
-      await pullImage(runtime.client, service.image);
+      await pullWithRegistry(runtime.client, target, service.image);
     }
     deployment.images.set(service.name, service.image);
   }

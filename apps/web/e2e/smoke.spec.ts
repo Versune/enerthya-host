@@ -293,7 +293,7 @@ test.describe
       const form = page.locator('form[data-hydrated="true"]');
       await form.getByLabel("Name").fill("ops-alerts");
       await form.getByLabel("Discord webhook URL").fill("https://example.com/hook");
-      await expect(form.getByRole("checkbox")).toHaveCount(5);
+      await expect(form.getByRole("checkbox")).toHaveCount(6);
       for (const event of await form.getByRole("checkbox").all()) await event.uncheck();
       await form.getByRole("button", { name: "Add channel" }).click();
       await expect(form.getByRole("alert")).toContainText("Choose at least one event.");

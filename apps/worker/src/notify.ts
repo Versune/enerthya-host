@@ -366,3 +366,28 @@ export function notifyMemoryHigh(
 export function notifyMemoryRecovery(target: string): Promise<void> {
   return reportRecovery(memoryKey(target));
 }
+
+const diskKey = (target: string) => `disk:${target}`;
+
+/** The disk that holds the containers of the install or of one remote server. */
+export function notifyDiskHigh(
+  target: { serverId?: string; name: string },
+  detail: string,
+): Promise<void> {
+  const scope: NoticeScope = target.serverId ? { serverId: target.serverId } : "install";
+  return reportLasting(diskKey(target.serverId ?? "host"), scope, {
+    event: "disk.high",
+    title: "Disk running out",
+    subject: target.name,
+    error: detail,
+    footnote: "Repeated once a day until there is room again.",
+    path: target.serverId ? "/servers" : "/",
+    data: target.serverId
+      ? { target: "server", serverId: target.serverId, serverName: target.name }
+      : { target: "host" },
+  });
+}
+
+export function notifyDiskRecovery(target: string): Promise<void> {
+  return reportRecovery(diskKey(target));
+}

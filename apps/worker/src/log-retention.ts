@@ -1,11 +1,16 @@
-import { getDb, pruneExpiredDeploymentLogs } from "@enerthya/db";
+import { getDb, pruneExpiredDeploymentLogs, pruneExpiredRuntimeLogs } from "@enerthya/db";
 import { logger } from "./log";
 
 const SWEEP_INTERVAL_MS = 60 * 60_000;
 
-/** Clears deployment logs past each application's retention window. */
-export function runLogRetention(now = new Date()): Promise<number> {
-  return pruneExpiredDeploymentLogs(getDb(), now);
+/** Clears deployment and container logs past each application's retention window. */
+export async function runLogRetention(now = new Date()): Promise<number> {
+  const db = getDb();
+  const [deployments, runtime] = await Promise.all([
+    pruneExpiredDeploymentLogs(db, now),
+    pruneExpiredRuntimeLogs(db, now),
+  ]);
+  return deployments + runtime;
 }
 
 export function startLogRetention(intervalMs = SWEEP_INTERVAL_MS): () => void {
@@ -15,7 +20,7 @@ export function startLogRetention(intervalMs = SWEEP_INTERVAL_MS): () => void {
     running = true;
     try {
       const cleared = await runLogRetention();
-      if (cleared > 0) logger.info({ cleared }, "deployment logs pruned");
+      if (cleared > 0) logger.info({ cleared }, "stored logs pruned");
     } catch (error) {
       logger.warn({ err: (error as Error).message }, "log retention sweep failed");
     } finally {

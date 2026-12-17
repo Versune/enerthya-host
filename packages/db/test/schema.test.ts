@@ -28,6 +28,8 @@ const EXPECTED_TABLES = [
   "organization_teardown",
   "panel_backup",
   "project",
+  "runtime_log",
+  "runtime_log_cursor",
   "sent_notice",
   "server",
   "server_metric",
@@ -45,6 +47,8 @@ function tables(): PgTable[] {
 
 /** Measurements: the minute is the identity, and what stops a second writer. */
 const KEYED_BY_TIME = ["application_metric", "host_metric", "server_metric"];
+/** A cursor is one row per container, so the container id is its identity. */
+const KEYED_BY_CONTAINER = ["runtime_log_cursor"];
 
 describe("schema", () => {
   it("defines every table the product needs, and no orphans", () => {
@@ -56,10 +60,15 @@ describe("schema", () => {
 
   it("gives every table an id primary key, except measurements", () => {
     for (const table of tables()) {
-      if (KEYED_BY_TIME.includes(getTableName(table))) continue;
+      const name = getTableName(table);
+      if (KEYED_BY_TIME.includes(name)) continue;
       const columns = getTableColumns(table);
-      expect(columns.id, getTableName(table)).toBeDefined();
-      expect(columns.id.primary, getTableName(table)).toBe(true);
+      if (KEYED_BY_CONTAINER.includes(name)) {
+        expect(columns.containerId.primary, name).toBe(true);
+        continue;
+      }
+      expect(columns.id, name).toBeDefined();
+      expect(columns.id.primary, name).toBe(true);
     }
   });
 
@@ -73,6 +82,7 @@ describe("schema", () => {
     expect(secretColumns).toEqual(
       expect.arrayContaining([
         "application.deploy_key_encrypted",
+        "application.registry_token_encrypted",
         "application.webhook_secret_encrypted",
         "database.credentials_encrypted",
         "environment_variable.value_encrypted",

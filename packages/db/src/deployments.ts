@@ -93,6 +93,9 @@ export type DeploymentTarget = {
   gitUrl: string | null;
   gitBranch: string;
   dockerImage: string | null;
+  registryHost: string | null;
+  registryUsername: string | null;
+  registryTokenEncrypted: string | null;
   buildType: (typeof applications.$inferSelect)["buildType"];
   port: number;
   healthcheckPath: string;
@@ -288,6 +291,9 @@ export async function selectDeploymentTarget(
       gitUrl: applications.gitUrl,
       gitBranch: applications.gitBranch,
       dockerImage: applications.dockerImage,
+      registryHost: applications.registryHost,
+      registryUsername: applications.registryUsername,
+      registryTokenEncrypted: applications.registryTokenEncrypted,
       buildType: applications.buildType,
       port: applications.port,
       healthcheckPath: applications.healthcheckPath,

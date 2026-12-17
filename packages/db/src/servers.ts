@@ -131,6 +131,7 @@ export type DeployServer = {
 export type RemoteServer = Pick<
   DeployServer,
   | "id"
+  | "name"
   | "host"
   | "port"
   | "username"
@@ -142,6 +143,7 @@ export type RemoteServer = Pick<
 
 const remoteServer = {
   id: servers.id,
+  name: servers.name,
   host: servers.host,
   port: servers.port,
   username: servers.username,
