@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.10.0](https://github.com/Versune/enerthya-host/compare/v1.9.0...v1.10.0) (2026-12-17)
+
+
+### Features
+
+* scheduled app tasks, MySQL/MariaDB, multi-provider webhooks and catalog growth ([#314](https://github.com/Versune/enerthya-host/issues/314)) ([ff7fb12](https://github.com/Versune/enerthya-host/commit/ff7fb12c0027c9f6da3aefe691c6cfd83118672b))
+* verified backups of application data folders ([#313](https://github.com/Versune/enerthya-host/issues/313)) ([8b07c62](https://github.com/Versune/enerthya-host/commit/8b07c62e5829fc83eb337f7b705b252af0ba61f8))
+
 ## [1.9.0](https://github.com/Versune/enerthya-host/compare/v1.8.0...v1.9.0) (2026-12-17)
 
 
