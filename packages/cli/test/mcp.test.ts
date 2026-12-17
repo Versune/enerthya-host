@@ -52,12 +52,14 @@ describe("McpClient.callTool", () => {
   });
 
   it("picks the message with the request id among events and across split lines", async () => {
-    const other = answer(99, [{ type: "text", text: "[]" }]);
-    const mine =
-      '{"jsonrpc":"2.0","id":1,"result":{"content":[{"type":"text","text":"[]"}],"isError":false}}';
+    const other = answer(99, [{ type: "text", text: JSON.stringify([{ id: "other" }]) }]);
+    const mine = [
+      '{"jsonrpc":"2.0","id":1,',
+      '"result":{"content":[{"type":"text","text":"[]"}],"isError":false}}',
+    ];
     const body =
       `event: message\ndata: ${JSON.stringify(other)}\n\n` +
-      `event: message\ndata: ${mine.slice(0, 30)}\ndata: ${mine.slice(30)}\n\n`;
+      `event: message\ndata: ${mine[0]}\ndata: ${mine[1]}\n\n`;
     const fetchImpl = vi.fn(
       async () => new Response(body, { headers: { "content-type": "text/event-stream" } }),
     ) as unknown as typeof fetch;
