@@ -204,8 +204,9 @@ procedure.
 - Also works: a service-template catalog — NGINX, Uptime Kuma, Grafana, Gitea, Forgejo, Adminer, Mailpit, IT Tools and n8n —
   where creating a template stores an image application, encrypts the variables it needs and
   queues the first deployment. The panel reads that catalog from
-  `https://cdn.enerthya.website/enerthya-host/templates` and keeps these nine when the CDN does not
-  answer.
+  `https://cdn.enerthya.website/enerthya-host/templates`; the CDN wins for ids it publishes, and
+  the templates shipped with the panel are merged in so they show even before the CDN carries
+  them (the nine shipped are the fallback when the CDN does not answer).
 - Also works: memory and CPU limits per application, 512 MB and one CPU unless you change them. A
   deployment that asks for more than the server has is refused before anything stops, and one that
   fails because the memory ran out says so.
