@@ -28,11 +28,13 @@ export type BackupJobRow = {
   status: (typeof backups.$inferSelect)["status"];
   destination: (typeof backups.$inferSelect)["destination"];
   storagePath: string | null;
+  contentDigest: string | null;
   tableCounts: { table: string; rows: number }[] | null;
   restoreState: string | null;
   restoredDatabase: string | null;
   /** Where the database runs; null is this machine. */
   serverId: string | null;
+  organizationId: string;
 };
 
 const backupSummary = {
@@ -95,6 +97,7 @@ export async function updateBackup(
     status?: BackupSummary["status"];
     destination?: BackupSummary["destination"];
     storagePath?: string;
+    contentDigest?: string;
     sizeBytes?: number;
     verifiedAt?: Date;
     tableCounts?: { table: string; rows: number }[];
@@ -164,13 +167,17 @@ export async function selectBackupJob(
       status: backups.status,
       destination: backups.destination,
       storagePath: backups.storagePath,
+      contentDigest: backups.contentDigest,
       tableCounts: backups.tableCounts,
       restoreState: backups.restoreState,
       restoredDatabase: backups.restoredDatabase,
       serverId: databases.serverId,
+      organizationId: projects.organizationId,
     })
     .from(backups)
     .innerJoin(databases, eq(backups.databaseId, databases.id))
+    .innerJoin(environments, eq(databases.environmentId, environments.id))
+    .innerJoin(projects, eq(environments.projectId, projects.id))
     .where(eq(backups.id, backupId))
     .limit(1);
   return row ?? null;
@@ -198,6 +205,7 @@ export type ScheduledDatabase = {
   intervalHours: number | null;
   retentionDays: number | null;
   lastBackupAt: Date | null;
+  organizationId: string;
 };
 
 /**
@@ -212,8 +220,11 @@ export async function selectScheduledDatabases(db: Database): Promise<ScheduledD
       intervalHours: databases.backupIntervalHours,
       retentionDays: databases.backupRetentionDays,
       lastBackupAt: databases.lastBackupAt,
+      organizationId: projects.organizationId,
     })
     .from(databases)
+    .innerJoin(environments, eq(databases.environmentId, environments.id))
+    .innerJoin(projects, eq(environments.projectId, projects.id))
     .where(and(eq(databases.status, "running"), isNotNull(databases.backupIntervalHours)));
 }
 

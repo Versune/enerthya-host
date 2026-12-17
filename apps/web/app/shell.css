@@ -1530,3 +1530,20 @@ html {
 .server__stats[open] > summary {
   margin-bottom: var(--s-3);
 }
+
+/* ---- scheduled task output ----------------------------------------------- */
+
+.task-output {
+  margin: var(--s-2) 0 0;
+  padding: var(--s-3);
+  overflow-x: auto;
+  border: 1px solid var(--rule);
+  border-radius: 10px;
+  background: var(--canvas);
+  color: var(--ink-80);
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  word-break: break-word;
+}

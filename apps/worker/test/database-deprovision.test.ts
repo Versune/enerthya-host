@@ -33,6 +33,7 @@ vi.mock("node:fs/promises", () => ({
 }));
 vi.mock("@enerthya/db", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@enerthya/db")>()),
+  selectStorageProviderForOrganization: async () => null,
   getDb: () => ({}),
   selectManagedDatabaseForWorker: async () => ({ id: "db_1", volumeName: "vol_1", serverId: null }),
   selectDatabaseBackupFiles: async () => [

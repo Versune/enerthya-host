@@ -30,6 +30,7 @@ vi.mock("@enerthya/db", () => ({
   updateApplicationBackup: (db: unknown, id: string, patch: unknown) => updateBackup(db, id, patch),
   applicationHasActiveDeployment: (db: unknown, id: string) => hasActiveDeployment(db, id),
   selectApplicationBackupFiles: vi.fn(async () => []),
+  selectStorageProviderForOrganization: vi.fn(async () => null),
 }));
 
 vi.mock("@enerthya/core/runtime", () => ({

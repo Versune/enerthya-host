@@ -196,6 +196,7 @@ export type ScheduledApplication = {
   intervalHours: number | null;
   retentionDays: number | null;
   lastBackupAt: Date | null;
+  organizationId: string;
 };
 
 /** Applications that want automatic data backups. */
@@ -208,8 +209,11 @@ export async function selectScheduledApplications(db: Database): Promise<Schedul
       intervalHours: applications.backupIntervalHours,
       retentionDays: applications.backupRetentionDays,
       lastBackupAt: applications.lastBackupAt,
+      organizationId: projects.organizationId,
     })
     .from(applications)
+    .innerJoin(environments, eq(applications.environmentId, environments.id))
+    .innerJoin(projects, eq(environments.projectId, projects.id))
     .where(and(isNotNull(applications.backupIntervalHours), isNotNull(applications.dataPaths)));
 }
 

@@ -22,18 +22,23 @@ See the [latest published release](https://github.com/Versune/enerthya-host/rele
 | Domains on a remote server | a Caddy the worker keeps on that server, given only its own routes; it follows the ports after a reboot. Proven against a separate Docker host; a public certificate on a second machine is not proven yet |
 | Projects | projects with production/staging environments; writes gated by owner/admin |
 | Applications | repository or image attached to an environment, with build type, port and healthcheck path; unique slug per environment |
-| Templates | a curated catalog — NGINX, Uptime Kuma, Grafana and n8n — that creates an image application, stores its variables encrypted and queues the first deployment |
+| Scheduled tasks | named commands run inside the application's running container on a five-field UTC cron schedule or on demand, with the last status and output recorded |
+| Templates | a curated catalog — NGINX, Uptime Kuma, Grafana, Gitea, Forgejo, Adminer, Mailpit, IT Tools and n8n — that creates an image application, stores its variables encrypted and queues the first deployment |
+| Storage providers | S3-compatible destinations saved per organization with encrypted keys; the worker uploads verified backups there and the oldest saved provider wins over the environment fallback |
 | Backups | `pg_dump`, a restore into a throwaway server before it counts, and upload to an S3-compatible bucket when configured |
 | Data backups | an application's data folders (Docker volumes) archived, restored into throwaway volumes and compared file by file before `verified`; scheduled per application with a retention window, and a verified archive can replace the folders on the running application |
-| Managed Postgres | one-click database with its own volume and a generated password, provisioned by the worker on this machine or on a ready remote server, where its backups are also restored and checked |
+| Managed databases | one-click Postgres, MySQL 8.4, MariaDB 11, MongoDB 8.0/7.0 and Redis 7.4/7.2 with their own volume and a generated password, provisioned by the worker on this machine or on a ready remote server, where their backups are also restored and checked |
+| Verified backups | pg_dump, mysqldump/mariadb-dump, mongodump archive and Redis RDB snapshots, each restored into a throwaway instance of the same engine; Postgres/MySQL/MariaDB/MongoDB compare per-table/collection counts, Redis compares key count and a SHA-256 digest over types and DUMP values |
 | Metrics | CPU and memory per running container, read on demand, and once a minute into Postgres for seven days; a time nobody could measure is a gap in the line |
 | Notifications | Discord, generic webhook or email on `deployment.failed`, `application.failed`, `memory.high`, `backup.failed` and `domain.failed`, chosen per channel and changeable later; the destination is encrypted at rest |
 | Assistant access | MCP over HTTP at `/api/mcp`: reading, and deploying or rolling back when the key was given that permission, with one expiring key per assistant that opens one organization; checked with Claude Code and both generations of the official client: [docs/mcp.md](docs/mcp.md) |
 | Container log | the running container's output, requested over a Postgres channel and tailed by the worker |
+| Log search and retention | search stored deployment output per organization on the Logs page; each application chooses a retention window (default 7 days, 0 keeps) and the worker clears older log text hourly |
 | Deploy log | Each deployment records every step, from the claim to the swap or the failure |
 | Domains | per application, published to a generated Caddy config; TLS is Caddy's job |
 | Private repos | per-application ed25519 deploy key, encrypted at rest, used for the clone |
-| Auto-deploy | GitHub webhook per application, HMAC-verified against the application's own secret, branch-filtered |
+| Preview deployments | pull/merge request webhooks create `<slug>-pr-<number>` applications on the PR branch under a configured base hostname, copy env vars, add a domain, queue a deployment on open/update and remove the preview and its data on close/merge |
+| Auto-deploy | push webhook per application for GitHub, GitLab, Gitea and Bitbucket, signature-verified against the application's own secret, branch-filtered |
 | Env vars | per application, encrypted at rest, runtime and optional build-time, injected by the worker |
 | Deployments | queue, pipeline and history: pull or clone → build the Dockerfile → start → health check → stop the previous container; the worker checkpoints interrupted steps; a failed run records why, and rollback re-runs the previous image that reached running |
 | Web terminal | a shell inside the running container, opened from the panel, run as a TTY exec in the worker and carried over Postgres channels |

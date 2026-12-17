@@ -1,0 +1,1 @@
+ALTER TABLE "application" ADD COLUMN "scan_on_deploy" boolean DEFAULT false NOT NULL;

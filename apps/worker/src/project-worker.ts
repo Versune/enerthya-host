@@ -1,12 +1,13 @@
 import { rm } from "node:fs/promises";
 import { PROJECT_QUEUE, type ProjectJob, redisConnection } from "@enerthya/core/queue";
 import { connectRuntime, removeVolume, stopAndRemove } from "@enerthya/core/runtime";
-import { deleteObject, s3ConfigFromEnv } from "@enerthya/core/s3";
+import { deleteObject } from "@enerthya/core/s3";
 import { getDb, removeProject, selectProjectTeardown, withAdvisoryLock } from "@enerthya/db";
 import { Worker } from "bullmq";
 import { logger } from "./log";
 import { publishAllRoutes } from "./proxy-server";
 import { removeApplicationEverywhere } from "./server-runtime";
+import { resolveS3Config } from "./storage-provider";
 
 const BACKUP_DIR = process.env.ENERTHYA_BACKUP_DIR ?? "/data/enerthya/backups";
 
@@ -43,7 +44,7 @@ export async function runProjectTeardown(projectId: string, organizationId: stri
         await removeVolume(runtime.client, database.volumeName);
       }
 
-      const s3 = s3ConfigFromEnv();
+      const s3 = await resolveS3Config(db, organizationId);
       for (const backup of manifest.backups) {
         if (backup.storagePath?.startsWith("s3://")) {
           if (!s3) continue;

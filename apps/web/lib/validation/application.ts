@@ -1,5 +1,6 @@
 import { dataPathRefusal, MAX_DATA_PATHS } from "@enerthya/core/data-paths";
 import { isAcceptableRepositoryUrl } from "@enerthya/core/git-url";
+import { isValidHostname } from "@enerthya/core/hostname";
 import { isPermittedMountSource } from "@enerthya/core/mounts";
 import {
   DEFAULT_CPUS,
@@ -214,10 +215,36 @@ export const applicationSettingsSchema = z
     dataPaths: applicationFields.shape.dataPaths.unwrap(),
     memoryMb: applicationFields.shape.memoryMb.unwrap(),
     cpus: applicationFields.shape.cpus.unwrap(),
+    logRetentionDays: z.coerce
+      .number("Enter the number of days.")
+      .int("Enter a whole number of days.")
+      .min(0, "Use 0 to keep logs, or a number of days.")
+      .max(90, "Keep logs for at most 90 days.")
+      .default(7),
+    previewsEnabled: z.boolean().default(false),
+    scanOnDeploy: z.boolean().default(false),
+    previewDomain: z
+      .string()
+      .trim()
+      .toLowerCase()
+      .max(253, "Use at most 253 characters.")
+      .optional()
+      .default("")
+      .refine(
+        (value) => value === "" || isValidHostname(value),
+        "Use a base hostname like previews.example.com, without a scheme or path.",
+      ),
   })
   .superRefine((value, context) => {
     requireSource(value, context);
     refuseRepeatedFolders(value, context);
+    if (value.previewsEnabled && !value.previewDomain) {
+      context.addIssue({
+        code: "custom",
+        path: ["previewDomain"],
+        message: "Enter the base domain previews use, like previews.example.com.",
+      });
+    }
   });
 
 export type ApplicationSettingsInput = z.infer<typeof applicationSettingsSchema>;

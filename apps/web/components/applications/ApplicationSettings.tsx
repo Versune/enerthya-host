@@ -24,6 +24,10 @@ type EditableApplication = {
   dataPaths: string[] | null;
   memoryMb: number;
   cpuMillis: number;
+  logRetentionDays: number;
+  previewsEnabled: boolean;
+  scanOnDeploy: boolean;
+  previewDomain: string | null;
 };
 
 /**
@@ -44,6 +48,10 @@ export function ApplicationSettings({ application }: { application: EditableAppl
     data: useId(),
     memory: useId(),
     cpus: useId(),
+    logRetention: useId(),
+    previews: useId(),
+    scanOnDeploy: useId(),
+    previewDomain: useId(),
   };
   const { kind } = application;
 
@@ -61,6 +69,10 @@ export function ApplicationSettings({ application }: { application: EditableAppl
   const [dataPaths, setDataPaths] = useState((application.dataPaths ?? []).join("\n"));
   const [memoryMb, setMemoryMb] = useState(String(application.memoryMb));
   const [cpus, setCpus] = useState(String(application.cpuMillis / 1000));
+  const [logRetentionDays, setLogRetentionDays] = useState(String(application.logRetentionDays));
+  const [previewsEnabled, setPreviewsEnabled] = useState(application.previewsEnabled);
+  const [scanOnDeploy, setScanOnDeploy] = useState(application.scanOnDeploy);
+  const [previewDomain, setPreviewDomain] = useState(application.previewDomain ?? "");
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -84,6 +96,10 @@ export function ApplicationSettings({ application }: { application: EditableAppl
       dataPaths: dataPathLines(dataPaths),
       memoryMb,
       cpus,
+      logRetentionDays,
+      previewsEnabled,
+      scanOnDeploy,
+      previewDomain,
       // One per line, "host path:container path".
       volumes: mounts
         .split("\n")
@@ -288,6 +304,80 @@ export function ApplicationSettings({ application }: { application: EditableAppl
             onCpus={setCpus}
             perService={kind === "compose"}
           />
+
+          <div className="field">
+            <label className="field__label" htmlFor={ids.logRetention}>
+              Log retention (days)
+            </label>
+            <input
+              className="field__input"
+              id={ids.logRetention}
+              type="number"
+              min={0}
+              max={90}
+              value={logRetentionDays}
+              onChange={(event) => setLogRetentionDays(event.target.value)}
+            />
+            <p className="field__hint">
+              Deployment logs older than this are cleared. Use 0 to keep them; the deployment record
+              and its steps stay either way.
+            </p>
+          </div>
+
+          <div className="field">
+            <label className="field__label" htmlFor={ids.previews}>
+              <input
+                id={ids.previews}
+                type="checkbox"
+                checked={previewsEnabled}
+                onChange={(event) => setPreviewsEnabled(event.target.checked)}
+              />{" "}
+              Preview deployments for pull requests
+            </label>
+            <p className="field__hint">
+              A pull request targeting the branch above gets its own application, domain and
+              deployment; closing or merging it removes them. The preview copies this
+              application&apos;s environment variables when it is created.
+            </p>
+          </div>
+
+          <div className="field">
+            <label className="field__label" htmlFor={ids.scanOnDeploy}>
+              <input
+                id={ids.scanOnDeploy}
+                type="checkbox"
+                checked={scanOnDeploy}
+                onChange={(event) => setScanOnDeploy(event.target.checked)}
+              />{" "}
+              Scan the image after every deployment
+            </label>
+            <p className="field__hint">
+              After a successful deployment the worker queues a Trivy scan of the new image and the
+              result appears under Image security.
+            </p>
+          </div>
+
+          {previewsEnabled ? (
+            <div className="field">
+              <label className="field__label" htmlFor={ids.previewDomain}>
+                Preview domain
+              </label>
+              <input
+                className="field__input"
+                id={ids.previewDomain}
+                value={previewDomain}
+                onChange={(event) => setPreviewDomain(event.target.value)}
+                placeholder="previews.example.com"
+                autoCapitalize="none"
+                spellCheck={false}
+              />
+              <p className="field__hint">
+                Preview hostnames are &lt;slug&gt;-pr-&lt;number&gt;.&lt;this domain&gt;. Point a
+                wildcard DNS record for this domain at the application&apos;s server; each preview
+                domain gets its own Caddy certificate.
+              </p>
+            </div>
+          ) : null}
 
           <div className="form__actions">
             <button className="btn" type="submit" disabled={submitting}>

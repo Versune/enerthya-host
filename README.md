@@ -43,12 +43,17 @@ version, platform, step and a relevant log excerpt with credentials removed.
 
 ## How verification works
 
-A backup row starts as `scheduled`. The worker runs `pg_dump`, uploads the dump when an
-S3-compatible bucket is configured, then restores it into an isolated Postgres instance. The
-backup becomes `verified` only when that restore succeeds and every public-schema table has the
-same row count it had when the dump was taken; otherwise it stays failed and records the first
-difference. The counts are taken in the same instant the dump is taken from, so a database in use
-is verified exactly too. Each database has its own schedule and
+A backup row starts as `scheduled`. The worker runs `pg_dump` for Postgres,
+`mysqldump`/`mariadb-dump --single-transaction` for MySQL and MariaDB, `mongodump --archive
+--gzip` for MongoDB and a Redis `--rdb` snapshot for Redis, uploads the dump when an
+S3-compatible bucket is configured, then restores it into an isolated instance of the same
+engine. The backup becomes `verified` only when that restore succeeds and every table has the
+same row count it had when the dump was taken; Redis compares the key count and a SHA-256 digest
+over every key, type and DUMP value, and MongoDB compares each collection's document count.
+Otherwise it stays failed and records the first difference. Postgres counts are taken in the
+same snapshot as the dump; MySQL, MariaDB and MongoDB count from the source before the dump and
+compare against the restored copy, so writes during the dump fail the check instead of passing a
+divergent copy. Each database has its own schedule and
 retention window, and the panel shows the recorded history rather than a synthesized verdict.
 
 An application's data folders follow the same rule: the worker archives every folder, restores the
@@ -171,9 +176,23 @@ procedure.
   variables are encrypted at rest with a build-time/runtime split.
 - Also works: real-time deploy logs and a web terminal carried over Postgres channels, the shell
   running as a TTY exec in the worker so the panel never holds the runtime socket.
-- Also works: managed Postgres databases created in one step and reachable by name from the
-  applications of the same environment, scheduled backups to S3-compatible storage, each one
-  verified by an actual restore, with an interval and a retention window per database.
+- Also works: preview deployments. With previews enabled and a base hostname saved on an
+  application (for example `previews.example.com`), a pull or merge request event from GitHub,
+  GitLab, Gitea or Bitbucket targeting the application's branch creates a preview application
+  `<slug>-pr-<number>` with its own container, copies the environment variables, adds
+  `<slug>-pr-<number>.<base>` as a domain and queues a deployment; later updates to the PR copy
+  the parent's current environment variables again and redeploy it on the pull request's branch,
+  and closing, merging, rejecting or fulfilling it removes the preview and its data. Removing the
+  parent stops every preview's containers and volumes first. Point a wildcard DNS record for the base hostname at the
+  application's server; Caddy obtains each preview hostname's certificate. Without wildcard DNS
+  the previews do not answer.
+- Also works: storage providers. An S3-compatible bucket saved per organization (keys encrypted at rest,
+  never returned) becomes the destination of verified database backups; the oldest saved provider is
+  active, and the install's ENERTHYA_S3_* environment is the fallback when none is saved.
+- Also works: managed Postgres, MySQL 8.4, MariaDB 11, MongoDB 8.0/7.0 and Redis 7.4/7.2
+  databases created in one step and reachable by name from the applications of the same
+  environment, scheduled backups to S3-compatible storage, each one verified by an actual
+  restore, with an interval and a retention window per database.
 - Also works: a daily copy of the panel's own database, verified by a restore like any other backup.
   `install.sh --restore` brings a lost panel back on a new server, given the copy and the
   `ENCRYPTION_KEY`. See [Back up and restore the panel](docs/install.md#back-up-and-restore-the-panel).
@@ -189,11 +208,12 @@ procedure.
 - Also works: while an application does not answer, a browser gets a page that says so and tries again
   by itself, in English or Portuguese. What the application itself answers, errors included, is never
   replaced. The panel has its own screens for an unknown address and for a lost database.
-- Also works: a service-template catalog — NGINX, Uptime Kuma, Grafana and n8n — where creating a
-  template stores an image application, encrypts the variables it needs and queues the first
-  deployment. The panel reads that catalog from
-  `https://cdn.enerthya.website/enerthya-host/templates` and keeps these four when the CDN does not
-  answer.
+- Also works: a service-template catalog — NGINX, Uptime Kuma, Grafana, Gitea, Forgejo, Adminer, Mailpit, IT Tools and n8n —
+  where creating a template stores an image application, encrypts the variables it needs and
+  queues the first deployment. The panel reads that catalog from
+  `https://cdn.enerthya.website/enerthya-host/templates`; the CDN wins for ids it publishes, and
+  the templates shipped with the panel are merged in so they show even before the CDN carries
+  them (the nine shipped are the fallback when the CDN does not answer).
 - Also works: memory and CPU limits per application, 512 MB and one CPU unless you change them. A
   deployment that asks for more than the server has is refused before anything stops, and one that
   fails because the memory ran out says so.
@@ -205,6 +225,23 @@ procedure.
   throwaway volumes and compares each file before it counts as verified; a verified backup can
   replace the folders on the running application, with a schedule and retention window per
   application.
+- Also works: image vulnerability scans. An admin can scan the image the latest deployment produced;
+  the worker exports it from the runtime and runs Trivy in a throwaway container without the Docker
+  socket, storing severity counts (critical/high/medium/low), how many findings have a fix, and the
+  first findings on the application page; an application can also tick "Scan the image after
+  every deployment" to queue one automatically after each successful deployment.
+- Also works: deployment log search and retention. The Logs page searches stored deployment output
+  across every application of the organization, and each application keeps its logs for a set
+  number of days (7 by default, 0 keeps them); the worker clears older log text hourly while the
+  deployment record and its steps stay.
+- Also works: auto-deploy from a push webhook for GitHub, GitLab, Gitea and Bitbucket
+  (`/api/webhooks/<provider>/<application id>`). Each provider's signature is verified against the
+  application's own secret (HMAC-SHA256 for GitHub, Gitea and Bitbucket, X-Gitlab-Token for
+  GitLab), and only a push to the configured branch queues a deployment.
+- Also works: scheduled tasks and scripts. A named command runs inside the application's running
+  container on a five-field UTC cron schedule, or when an admin presses Run now. Like the web
+  terminal it runs inside the container, never on the host, and the last status, exit code and
+  output are recorded on the task.
 - Also works: Compose workloads. A `docker-compose.yml` in the repository deploys with one entry
   service taking traffic and the rest on the application network. See
   [Compose workloads](docs/compose-workloads.md) for the supported subset.
@@ -218,8 +255,8 @@ procedure.
   [Domains on another server](docs/remote-domains.md). To remove an application whose server is gone
   for good, remove the server first.
   Remote server CPU, memory, disk and uptime can be read on demand; CPU and memory history is kept
-  for seven days. Managed Postgres can also run on a ready remote server, with backups restored and
-  checked there.
+  for seven days. Managed databases (Postgres, MySQL, MariaDB) can also run on a ready remote
+  server, with backups restored and checked there.
   The worker resumes interrupted steps from database checkpoints.
 
 See `ROADMAP.md` for what has shipped and what is not planned, `CLAUDE.md` for the architecture rules and the stage order,

@@ -18,6 +18,7 @@ export {
 } from "./compose";
 export { decryptSecret, encryptSecret } from "./crypto";
 export { type DeployKey, generateDeployKey, publicKeyFromPrivate } from "./deploy-key";
+export { GIT_PROVIDERS, gitProviderFromUrl, gitProviderLabel } from "./git-provider";
 export { isAcceptableRepositoryUrl } from "./git-url";
 export {
   type HostStats,
@@ -27,7 +28,19 @@ export {
   readHostStats,
 } from "./host-stats";
 export { isValidHostname, isValidPort } from "./hostname";
+export {
+  parseTrivyReport,
+  type ScanFinding,
+  type ScanReport,
+  type ScanSeverity,
+} from "./image-scan";
 export { type CaddyConfig, caddyConfig, type ProxyRoute, publishRoutes } from "./proxy";
+export {
+  isPullRequestEvent,
+  type ParsedPullRequest,
+  type PullRequestEvent,
+  parsePullRequestEvent,
+} from "./pull-request";
 export {
   DATABASE_QUEUE,
   type DatabaseJob,
@@ -106,4 +119,4 @@ export {
   type ServiceTemplate,
   type TemplateVariable,
 } from "./templates";
-export { verifyGithubSignature } from "./webhook";
+export { verifyGiteaSignature, verifyGithubSignature, verifyGitlabToken } from "./webhook";

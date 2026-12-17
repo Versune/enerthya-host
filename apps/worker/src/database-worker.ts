@@ -1,6 +1,13 @@
 import { rm } from "node:fs/promises";
 import { decryptSecret } from "@enerthya/core/crypto";
 import { type DatabaseCredentials, databaseContainerName } from "@enerthya/core/database-address";
+import {
+  DATABASE_ENGINES,
+  databaseCommand,
+  databaseEnv,
+  databaseImage,
+  isManagedEngine,
+} from "@enerthya/core/database-engines";
 import { DATABASE_QUEUE, type DatabaseJob, redisConnection } from "@enerthya/core/queue";
 import {
   createAndStart,
@@ -10,7 +17,7 @@ import {
   removeVolume,
   stopAndRemove,
 } from "@enerthya/core/runtime";
-import { deleteObject, s3ConfigFromEnv } from "@enerthya/core/s3";
+import { deleteObject } from "@enerthya/core/s3";
 import {
   deleteManagedDatabase,
   getDb,
@@ -22,7 +29,10 @@ import { Worker } from "bullmq";
 import { dropRestore, runBackup, runRestore } from "./backup";
 import { attachEnvironment } from "./environment-network";
 import { logger } from "./log";
+import { waitForMongo } from "./mongo";
+import { waitForRedis } from "./redis";
 import { connectServerById } from "./server-runtime";
+import { resolveS3Config } from "./storage-provider";
 
 const READY_TIMEOUT_MS = 90_000;
 
@@ -41,15 +51,42 @@ async function waitForPostgres(runtime: RuntimeConnection, containerId: string):
   throw new Error("Postgres did not accept connections within 90s.");
 }
 
+/** Polls `mysqladmin ping` until MySQL or MariaDB accepts connections. */
+async function waitForMysql(
+  runtime: RuntimeConnection,
+  containerId: string,
+  admin: string,
+  username: string,
+  password: string,
+): Promise<void> {
+  const deadline = Date.now() + READY_TIMEOUT_MS;
+  while (Date.now() < deadline) {
+    const code = await execInContainer(runtime.client, containerId, [
+      admin,
+      "ping",
+      "-h",
+      "127.0.0.1",
+      "-u",
+      username,
+      `--password=${password}`,
+      "--silent",
+    ]).catch(() => 1);
+    if (code === 0) return;
+    await new Promise((resolve) => setTimeout(resolve, 2_000));
+  }
+  throw new Error("MySQL did not accept connections within 90s.");
+}
+
 export async function provisionDatabase(databaseId: string): Promise<void> {
   const db = getDb();
   const row = await selectManagedDatabaseForWorker(db, databaseId);
   if (!row) return;
 
-  if (row.engine !== "postgres") {
+  if (!isManagedEngine(row.engine)) {
     await updateManagedDatabase(db, databaseId, { status: "failed" });
     throw new Error(`The ${row.engine} engine is not implemented yet.`);
   }
+  const spec = DATABASE_ENGINES[row.engine];
 
   // The database lives on the server it was created for; null is this machine.
   const runtime = await connectServerById(row.serverId);
@@ -61,8 +98,8 @@ export async function provisionDatabase(databaseId: string): Promise<void> {
 
     const started = await createAndStart(runtime.client, {
       name: databaseContainerName(databaseId),
-      image: `postgres:${row.version}-alpine`,
-      containerPort: 5432,
+      image: databaseImage(row.engine, row.version),
+      containerPort: spec.port,
       memoryMb: 1024,
       nanoCpus: 1_000_000_000,
       pidsLimit: 512,
@@ -70,15 +107,26 @@ export async function provisionDatabase(databaseId: string): Promise<void> {
         "enerthya.managed": "true",
         "enerthya.database": databaseId,
       },
-      env: [
-        `POSTGRES_USER=${credentials.username}`,
-        `POSTGRES_PASSWORD=${credentials.password}`,
-        `POSTGRES_DB=${credentials.database}`,
-      ],
-      volumes: [{ source: row.volumeName, target: "/var/lib/postgresql/data" }],
+      env: databaseEnv(row.engine, credentials),
+      command: databaseCommand(row.engine, credentials.password),
+      volumes: [{ source: row.volumeName, target: spec.dataDir }],
     });
 
-    await waitForPostgres(runtime, started.id);
+    if (row.engine === "postgres") {
+      await waitForPostgres(runtime, started.id);
+    } else if (row.engine === "mysql" || row.engine === "mariadb") {
+      await waitForMysql(
+        runtime,
+        started.id,
+        spec.admin,
+        credentials.username,
+        credentials.password,
+      );
+    } else if (row.engine === "mongodb") {
+      await waitForMongo(runtime, started.id, credentials.username, credentials.password);
+    } else {
+      await waitForRedis(runtime, started.id, credentials.password);
+    }
     // Applications already running in the environment can reach it right away.
     // A failure here is not a failed database: the periodic check tries again.
     await attachEnvironment(runtime.client, row.environmentId, [databaseId]).catch(
@@ -119,7 +167,7 @@ export async function deprovisionDatabase(
   // checked against the configured roots: a tampered row cannot delete outside
   // them.
   const backupDir = process.env.ENERTHYA_BACKUP_DIR ?? "/data/enerthya/backups";
-  const s3 = s3ConfigFromEnv();
+  const s3 = await resolveS3Config(db, organizationId);
   for (const backup of await selectDatabaseBackupFiles(db, databaseId)) {
     if (backup.storagePath?.startsWith("s3://")) {
       if (!s3) continue;

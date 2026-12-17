@@ -25,7 +25,7 @@ import {
   removeVolume,
   stopAndRemove,
 } from "@enerthya/core/runtime";
-import { deleteObject, getObject, putObject, s3ConfigFromEnv } from "@enerthya/core/s3";
+import { deleteObject, getObject, putObject } from "@enerthya/core/s3";
 import {
   type ApplicationBackupFolder,
   type ApplicationBackupJobRow,
@@ -40,6 +40,7 @@ import tar from "tar-fs";
 import { logger } from "./log";
 import { notifyApplicationBackupFailure, notifyApplicationBackupRecovery } from "./notify";
 import { connectServerById } from "./server-runtime";
+import { resolveS3Config } from "./storage-provider";
 
 const BACKUP_DIR = process.env.ENERTHYA_BACKUP_DIR ?? "/data/enerthya/backups";
 const HELPER_IMAGE = "alpine:3.20";
@@ -371,7 +372,7 @@ export async function runApplicationBackup(backupId: string): Promise<void> {
       archivePath = join(BACKUP_DIR, `${backupId}.tar`);
       await writeFile(archivePath, archive);
 
-      const s3 = s3ConfigFromEnv();
+      const s3 = await resolveS3Config(db, backup.organizationId);
       let storagePath = archivePath;
       let destination: "local" | "s3" = "local";
       if (s3) {
@@ -415,9 +416,10 @@ export async function runApplicationBackup(backupId: string): Promise<void> {
 async function readStoredArchive(
   storagePath: string,
   destination: ApplicationBackupJobRow["destination"],
+  organizationId: string,
 ): Promise<Buffer> {
   if (destination === "local") return readFile(storagePath);
-  const config = s3ConfigFromEnv();
+  const config = await resolveS3Config(getDb(), organizationId);
   if (!config) {
     throw new Error(
       "This backup lives in a bucket, and this host has no bucket credentials to read it back.",
@@ -481,7 +483,11 @@ export async function runApplicationRestore(backupId: string): Promise<void> {
     runtime = await connectServerById(backup.serverId);
     await ensureHelperImage(runtime);
 
-    const archive = await readStoredArchive(backup.storagePath, backup.destination);
+    const archive = await readStoredArchive(
+      backup.storagePath,
+      backup.destination,
+      backup.organizationId,
+    );
     const plan: FolderPlan[] = backup.folders.map((folder) => ({
       path: folder.path,
       volume: folder.volume,
@@ -560,8 +566,9 @@ export async function runApplicationRestore(backupId: string): Promise<void> {
 export async function deleteApplicationBackupFiles(
   db: Database,
   applicationId: string,
+  organizationId: string,
 ): Promise<void> {
-  const s3 = s3ConfigFromEnv();
+  const s3 = await resolveS3Config(db, organizationId);
   for (const backup of await selectApplicationBackupFiles(db, applicationId)) {
     if (backup.storagePath?.startsWith("s3://")) {
       if (!s3) continue;

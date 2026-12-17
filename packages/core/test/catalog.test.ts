@@ -46,4 +46,12 @@ describe("parseServiceCatalog", () => {
       }),
     ).toBeNull();
   });
+
+  it("accepts a catalog larger than the old thirty-two entry cap", () => {
+    const many = Array.from({ length: 40 }, (_, index) => ({
+      ...nginx,
+      id: `service-${index}`,
+    }));
+    expect(parseServiceCatalog({ version: 1, templates: many })).toHaveLength(40);
+  });
 });

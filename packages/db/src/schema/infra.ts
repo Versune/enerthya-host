@@ -143,6 +143,19 @@ export const applications = pgTable(
     healthcheckIntervalSeconds: integer("healthcheck_interval_seconds").notNull().default(10),
     replicas: integer("replicas").notNull().default(1),
     autoDeploy: boolean("auto_deploy").notNull().default(true),
+    /** Deployment logs older than this many days are cleared; 0 keeps them. */
+    logRetentionDays: integer("log_retention_days").notNull().default(7),
+    /** Pull requests against gitBranch get a throwaway application and domain. */
+    previewsEnabled: boolean("previews_enabled").notNull().default(false),
+    /** Queue a Trivy scan of the image every successful deployment produces. */
+    scanOnDeploy: boolean("scan_on_deploy").notNull().default(false),
+    /** The base hostname previews live under, e.g. previews.example.com. */
+    previewDomain: text("preview_domain"),
+    /** Set on an application the panel created for one pull request. */
+    previewParentId: text("preview_parent_id").references((): AnyPgColumn => applications.id, {
+      onDelete: "cascade",
+    }),
+    previewNumber: integer("preview_number"),
 
     /** Legacy plaintext column. New rows leave it null; reads backfill it into
      * webhookSecretEncrypted and a later release drops it. */
@@ -172,7 +185,9 @@ export const applications = pgTable(
   },
   (table) => [
     uniqueIndex("application_env_slug_idx").on(table.environmentId, table.slug),
+    uniqueIndex("application_preview_number_idx").on(table.previewParentId, table.previewNumber),
     index("application_server_id_idx").on(table.serverId),
+    index("application_preview_parent_idx").on(table.previewParentId),
   ],
 );
 
@@ -365,6 +380,8 @@ export const backups = pgTable(
     status: backupStatus("status").notNull().default("scheduled"),
     destination: backupDestination("destination").notNull().default("s3"),
     storagePath: text("storage_path"),
+    /** SHA-256 of the Redis key/value digest for engines that verify by content. */
+    contentDigest: text("content_digest"),
     sizeBytes: bigint("size_bytes", { mode: "number" }),
     /** Set only after the dump was restored into a throwaway server. */
     verifiedAt: timestamp("verified_at", { withTimezone: true }),
@@ -425,6 +442,36 @@ export const applicationBackups = pgTable(
 );
 
 /**
+ * A named command that runs inside the application's running container on a
+ * cron schedule. The command executes in the application's container, the same
+ * boundary as the web terminal, never on the host.
+ */
+export const applicationTasks = pgTable(
+  "application_task",
+  {
+    id: text("id").primaryKey(),
+    applicationId: text("application_id")
+      .notNull()
+      .references(() => applications.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    command: text("command").notNull(),
+    /** Five-field cron expression, evaluated in UTC. */
+    schedule: text("schedule").notNull(),
+    enabled: boolean("enabled").notNull().default(true),
+    /** When the scheduler last queued an occurrence. */
+    lastEnqueuedAt: timestamp("last_enqueued_at", { withTimezone: true }),
+    lastRunAt: timestamp("last_run_at", { withTimezone: true }),
+    /** running, succeeded or failed. */
+    lastStatus: text("last_status"),
+    lastOutput: text("last_output"),
+    lastError: text("last_error"),
+    createdAt,
+    updatedAt,
+  },
+  (table) => [index("application_task_application_idx").on(table.applicationId, table.createdAt)],
+);
+
+/**
  * Copies of this install's own database. It belongs to the install, not to an
  * organization: it holds every organization's rows.
  */
@@ -468,6 +515,69 @@ export const notificationChannels = pgTable(
     updatedAt,
   },
   (table) => [index("notification_channel_org_idx").on(table.organizationId)],
+);
+
+export type ImageScanFinding = {
+  id: string;
+  package: string;
+  installedVersion: string;
+  fixedVersion: string | null;
+  severity: string;
+  title: string | null;
+  target: string;
+};
+
+/**
+ * One vulnerability scan of the image a deployment produced. The findings are
+ * stored with the scan so the panel can show what was true when it ran.
+ */
+export const imageScans = pgTable(
+  "image_scan",
+  {
+    id: text("id").primaryKey(),
+    applicationId: text("application_id")
+      .notNull()
+      .references(() => applications.id, { onDelete: "cascade" }),
+    imageTag: text("image_tag").notNull(),
+    status: text("status").notNull().default("queued"),
+    critical: integer("critical").notNull().default(0),
+    high: integer("high").notNull().default(0),
+    medium: integer("medium").notNull().default(0),
+    low: integer("low").notNull().default(0),
+    unknown: integer("unknown").notNull().default(0),
+    total: integer("total").notNull().default(0),
+    fixable: integer("fixable").notNull().default(0),
+    findings: jsonb("findings").$type<ImageScanFinding[]>(),
+    error: text("error"),
+    startedAt: timestamp("started_at", { withTimezone: true }),
+    finishedAt: timestamp("finished_at", { withTimezone: true }),
+    createdAt,
+  },
+  (table) => [index("image_scan_application_idx").on(table.applicationId, table.createdAt)],
+);
+
+/**
+ * An S3-compatible bucket the worker uploads verified backups to. The keys are
+ * encrypted at rest and never returned by the API. When an organization has
+ * more than one, the oldest is the active destination.
+ */
+export const storageProviders = pgTable(
+  "storage_provider",
+  {
+    id: text("id").primaryKey(),
+    organizationId: text("organization_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    endpoint: text("endpoint").notNull(),
+    region: text("region").notNull().default("auto"),
+    bucket: text("bucket").notNull(),
+    accessKeyEncrypted: text("access_key_encrypted").notNull(),
+    secretKeyEncrypted: text("secret_key_encrypted").notNull(),
+    createdAt,
+    updatedAt,
+  },
+  (table) => [uniqueIndex("storage_provider_org_name_idx").on(table.organizationId, table.name)],
 );
 
 /**
@@ -590,7 +700,15 @@ export const applicationsRelations = relations(applications, ({ one, many }) => 
   deployments: many(deployments),
   domains: many(domains),
   variables: many(environmentVariables),
+  tasks: many(applicationTasks),
   backups: many(applicationBackups),
+}));
+
+export const applicationTasksRelations = relations(applicationTasks, ({ one }) => ({
+  application: one(applications, {
+    fields: [applicationTasks.applicationId],
+    references: [applications.id],
+  }),
 }));
 
 export const applicationBackupsRelations = relations(applicationBackups, ({ one }) => ({

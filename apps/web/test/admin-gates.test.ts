@@ -66,6 +66,75 @@ describe("a read-only member is refused", () => {
     expect(response.status).toBe(403);
   });
 
+  it("POST /api/applications/[id]/scan", async () => {
+    context.mockResolvedValue(member);
+    const { POST } = await import("@/app/api/applications/[id]/scan/route");
+    const response = await POST(
+      new Request("http://panel.test/api/applications/a1/scan", { method: "POST" }),
+      params("a1"),
+    );
+    expect(response.status).toBe(403);
+  });
+
+  it("POST /api/application-tasks/[id] and its run route", async () => {
+    context.mockResolvedValue(member);
+    const tasks = await import("@/app/api/applications/[id]/tasks/route");
+    const created = await tasks.POST(
+      new Request("http://panel.test/api/applications/a1/tasks", {
+        method: "POST",
+        body: JSON.stringify({ name: "Cleanup", schedule: "0 3 * * *", command: "ls" }),
+      }),
+      params("a1"),
+    );
+    expect(created.status).toBe(403);
+    const task = await import("@/app/api/application-tasks/[id]/route");
+    const patched = await task.PATCH(
+      new Request("http://panel.test/api/application-tasks/t1", {
+        method: "PATCH",
+        body: JSON.stringify({ enabled: false }),
+      }),
+      params("t1"),
+    );
+    expect(patched.status).toBe(403);
+    const removed = await task.DELETE(
+      new Request("http://panel.test/api/application-tasks/t1", { method: "DELETE" }),
+      params("t1"),
+    );
+    expect(removed.status).toBe(403);
+    const run = await import("@/app/api/application-tasks/[id]/run/route");
+    const started = await run.POST(
+      new Request("http://panel.test/api/application-tasks/t1/run", { method: "POST" }),
+      params("t1"),
+    );
+    expect(started.status).toBe(403);
+  });
+
+  it("GET/POST /api/storage-providers and DELETE /api/storage-providers/[id]", async () => {
+    context.mockResolvedValue(member);
+    const providers = await import("@/app/api/storage-providers/route");
+    const listed = await providers.GET();
+    expect(listed.status).toBe(403);
+    const created = await providers.POST(
+      new Request("http://panel.test/api/storage-providers", {
+        method: "POST",
+        body: JSON.stringify({
+          name: "R2",
+          endpoint: "https://account.r2.cloudflarestorage.com",
+          bucket: "backups-bucket",
+          accessKeyId: "key",
+          secretAccessKey: "secret-value",
+        }),
+      }),
+    );
+    expect(created.status).toBe(403);
+    const provider = await import("@/app/api/storage-providers/[id]/route");
+    const removed = await provider.DELETE(
+      new Request("http://panel.test/api/storage-providers/sp1", { method: "DELETE" }),
+      params("sp1"),
+    );
+    expect(removed.status).toBe(403);
+  });
+
   it("POST /api/applications/[id]/backups and its schedule", async () => {
     context.mockResolvedValue(member);
     const { POST } = await import("@/app/api/applications/[id]/backups/route");

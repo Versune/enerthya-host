@@ -25,7 +25,29 @@ export type ApplicationJob =
       action: "remove";
       /** Also destroy the application's volumes. Absent means keep them. */
       deleteData?: boolean;
+      taskId?: never;
+      scanId?: never;
       backupId?: never;
+    }
+  | {
+      applicationId?: never;
+      organizationId?: never;
+      action: "task";
+      /** The scheduled task row to run. */
+      taskId: string;
+      scanId?: never;
+      backupId?: never;
+      deleteData?: never;
+    }
+  | {
+      applicationId?: never;
+      organizationId?: never;
+      action: "scan";
+      /** The image scan row to run. */
+      scanId: string;
+      taskId?: never;
+      backupId?: never;
+      deleteData?: never;
     }
   | {
       applicationId?: never;
@@ -33,6 +55,8 @@ export type ApplicationJob =
       action: "backup";
       /** The application backup row the job works on. */
       backupId: string;
+      taskId?: never;
+      scanId?: never;
       deleteData?: never;
     }
   | {
@@ -41,6 +65,8 @@ export type ApplicationJob =
       action: "restore";
       /** The application backup row the job works on. */
       backupId: string;
+      taskId?: never;
+      scanId?: never;
       deleteData?: never;
     };
 export type ProjectJob = {
@@ -261,6 +287,48 @@ export async function enqueueProjectRemoval(
         // The id is fixed, so a failed job left behind would swallow the next
         // request to remove the same thing.
         removeOnFail: true,
+      },
+    );
+  } finally {
+    await queue.close();
+  }
+}
+
+/** Queues one image vulnerability scan; the id pairs the job with the scan row. */
+export async function enqueueImageScanJob(redisUrl: string, scanId: string): Promise<void> {
+  const queue = new Queue<ApplicationJob>(APPLICATION_QUEUE, {
+    connection: redisConnection(redisUrl),
+  });
+  try {
+    await queue.add(
+      "scan",
+      { scanId, action: "scan" },
+      {
+        jobId: `scan-${scanId}`,
+        attempts: 1,
+        removeOnComplete: 100,
+        removeOnFail: 100,
+      },
+    );
+  } finally {
+    await queue.close();
+  }
+}
+
+/** Queues one run of a scheduled task; the id carries the attempt time. */
+export async function enqueueApplicationTaskJob(redisUrl: string, taskId: string): Promise<void> {
+  const queue = new Queue<ApplicationJob>(APPLICATION_QUEUE, {
+    connection: redisConnection(redisUrl),
+  });
+  try {
+    await queue.add(
+      "task",
+      { taskId, action: "task" },
+      {
+        jobId: `task-${taskId}-${Date.now()}`,
+        attempts: 1,
+        removeOnComplete: 100,
+        removeOnFail: 100,
       },
     );
   } finally {

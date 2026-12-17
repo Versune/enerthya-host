@@ -1,0 +1,1 @@
+ALTER TYPE "public"."database_engine" ADD VALUE 'mariadb' BEFORE 'redis';

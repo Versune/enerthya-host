@@ -24,6 +24,7 @@ const remote = {
 };
 
 vi.mock("@enerthya/db", () => ({
+  selectStorageProviderForOrganization: async () => null,
   getDb: () => ({}),
   selectApplicationServers: async (_db: unknown, id: string) => servers(id),
   selectProjectTeardown: (...args: unknown[]) => selectTeardown(...args),

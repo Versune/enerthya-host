@@ -102,6 +102,75 @@ export const SERVICE_TEMPLATES: readonly ServiceTemplate[] = [
     ],
   },
   {
+    id: "gitea",
+    name: "Gitea",
+    summary: "Self-hosted Git forge",
+    description:
+      "A light Git server with issues and pull requests, listening on port 3000 and answering its health endpoint at /api/healthz.",
+    image: "gitea/gitea:1.22.6",
+    port: 3000,
+    healthcheckPath: "/api/healthz",
+    dataPaths: ["/data"],
+    docsUrl: "https://docs.gitea.com/installation/install-with-docker",
+    caveat:
+      "Repositories and configuration are kept in a volume across deployments. The panel does not back that volume up.",
+    variables: [],
+  },
+  {
+    id: "adminer",
+    name: "Adminer",
+    summary: "Database management in one PHP file",
+    description:
+      "A small web interface for PostgreSQL, MySQL, MariaDB and other databases, listening on port 8080.",
+    image: "adminer:4.8.1",
+    port: 8080,
+    healthcheckPath: "/",
+    dataPaths: [],
+    docsUrl: "https://hub.docker.com/_/adminer",
+    variables: [],
+  },
+  {
+    id: "forgejo",
+    name: "Forgejo",
+    summary: "Community Git forge",
+    description:
+      "A self-hosted Git forge with issues, pull requests and releases, listening on port 3000 and answering its health endpoint at /api/healthz.",
+    image: "codeberg.org/forgejo/forgejo:9",
+    port: 3000,
+    healthcheckPath: "/api/healthz",
+    dataPaths: ["/data"],
+    docsUrl: "https://forgejo.org/docs/latest/admin/installation-docker/",
+    caveat:
+      "Repositories and configuration are kept in a volume across deployments. The panel does not back that volume up.",
+    variables: [],
+  },
+  {
+    id: "mailpit",
+    name: "Mailpit",
+    summary: "Local mail catcher and SMTP server",
+    description:
+      "Accepts email over SMTP and serves a web inbox for reading it, listening on port 8025.",
+    image: "axllent/mailpit:v1.20.5",
+    port: 8025,
+    healthcheckPath: "/",
+    dataPaths: [],
+    docsUrl: "https://mailpit.axllent.org/docs/install/docker/",
+    variables: [],
+  },
+  {
+    id: "it-tools",
+    name: "IT Tools",
+    summary: "Developer utilities in the browser",
+    description:
+      "A collection of developer tools — encoders, converters, generators — served on port 80.",
+    image: "corentinth/it-tools:2024.10.22-7ca5933",
+    port: 80,
+    healthcheckPath: "/",
+    dataPaths: [],
+    docsUrl: "https://github.com/CorentinTh/it-tools",
+    variables: [],
+  },
+  {
     id: "n8n",
     name: "n8n",
     summary: "Workflow automation",
@@ -138,7 +207,7 @@ export function findServiceTemplate(id: string): ServiceTemplate | null {
 
 const TEMPLATE_ID = /^[a-z0-9][a-z0-9-]{0,40}$/;
 const VARIABLE_KEY = /^[A-Z][A-Z0-9_]{0,64}$/;
-const MAX_TEMPLATES = 32;
+const MAX_TEMPLATES = 200;
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);

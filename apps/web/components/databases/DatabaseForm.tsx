@@ -1,5 +1,6 @@
 "use client";
 
+import { DATABASE_ENGINES, type ManagedEngine } from "@enerthya/core/database-engines";
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useState } from "react";
 import { firstIssue } from "@/lib/validation/auth";
@@ -16,10 +17,18 @@ export function DatabaseForm({
   servers?: ServerOption[];
 }) {
   const router = useRouter();
-  const ids = { name: useId(), environment: useId(), version: useId(), server: useId() };
+  const ids = {
+    name: useId(),
+    environment: useId(),
+    engine: useId(),
+    version: useId(),
+    server: useId(),
+  };
   const [name, setName] = useState("");
   const [environmentId, setEnvironmentId] = useState(environments[0]?.id ?? "");
-  const [version, setVersion] = useState<"17" | "16">("17");
+  const [engine, setEngine] = useState<ManagedEngine>("postgres");
+  const [version, setVersion] = useState(DATABASE_ENGINES.postgres.versions[0] as string);
+  const versions = DATABASE_ENGINES[engine].versions;
   const [serverId, setServerId] = useState(
     () => servers.find((server) => server.isLocal)?.id ?? "",
   );
@@ -33,7 +42,13 @@ export function DatabaseForm({
     event.preventDefault();
     setError(null);
 
-    const parsed = managedDatabaseSchema.safeParse({ name, environmentId, version, serverId });
+    const parsed = managedDatabaseSchema.safeParse({
+      name,
+      environmentId,
+      engine,
+      version,
+      serverId,
+    });
     if (!parsed.success) {
       setError(firstIssue(parsed.error));
       return;
@@ -98,17 +113,41 @@ export function DatabaseForm({
           </select>
         </div>
         <div className="field">
+          <label className="field__label" htmlFor={ids.engine}>
+            Engine
+          </label>
+          <select
+            className="field__input"
+            id={ids.engine}
+            value={engine}
+            onChange={(event) => {
+              const next = event.target.value as ManagedEngine;
+              setEngine(next);
+              setVersion(DATABASE_ENGINES[next].versions[0] as string);
+            }}
+          >
+            {Object.entries(DATABASE_ENGINES).map(([value, spec]) => (
+              <option key={value} value={value}>
+                {spec.label}
+              </option>
+            ))}
+          </select>
+        </div>
+        <div className="field">
           <label className="field__label" htmlFor={ids.version}>
-            Postgres
+            Version
           </label>
           <select
             className="field__input"
             id={ids.version}
             value={version}
-            onChange={(event) => setVersion(event.target.value as "17" | "16")}
+            onChange={(event) => setVersion(event.target.value)}
           >
-            <option value="17">17</option>
-            <option value="16">16</option>
+            {versions.map((option) => (
+              <option key={option} value={option}>
+                {option}
+              </option>
+            ))}
           </select>
         </div>
       </div>
@@ -132,9 +171,9 @@ export function DatabaseForm({
           </select>
           {selectedServer && !selectedServer.isLocal ? (
             <p className="field__hint">
-              Postgres runs on {selectedServer.name}, and each backup is restored into a throwaway
-              server there before it counts. Applications reach it by name only when they run on
-              that same server.
+              {DATABASE_ENGINES[engine].label} runs on {selectedServer.name}, and each backup is
+              restored into a throwaway server there before it counts. Applications reach it by name
+              only when they run on that same server.
             </p>
           ) : null}
         </div>

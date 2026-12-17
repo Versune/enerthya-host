@@ -2,6 +2,12 @@ import { randomBytes, randomUUID } from "node:crypto";
 import { decryptSecret, encryptSecret } from "@enerthya/core/crypto";
 import { type DatabaseCredentials, databaseUrls } from "@enerthya/core/database-address";
 import {
+  DATABASE_ENGINES,
+  engineVersionRefusal,
+  isManagedEngine,
+  type ManagedEngine,
+} from "@enerthya/core/database-engines";
+import {
   enqueueBackupJob,
   enqueueDatabaseJob,
   enqueueDropRestoreJob,
@@ -48,7 +54,8 @@ export async function connectionStrings(
   const row = await selectManagedDatabaseCredentials(getDb(), organizationId, database.id);
   if (!row) return null;
   const credentials = JSON.parse(decryptSecret(row.credentialsEncrypted)) as DatabaseCredentials;
-  return databaseUrls(database.id, credentials, database.port);
+  const engine = isManagedEngine(database.engine) ? database.engine : "postgres";
+  return databaseUrls(database.id, credentials, database.port, engine);
 }
 
 /** Turns a database's automatic backups on (interval set) or off (null). */
@@ -69,9 +76,18 @@ export async function setDatabaseSchedule(
 
 export async function createManagedDatabase(
   organizationId: string,
-  input: { name: string; environmentId: string; version: "17" | "16"; serverId?: string | null },
+  input: {
+    name: string;
+    environmentId: string;
+    engine?: ManagedEngine;
+    version: string;
+    serverId?: string | null;
+  },
 ): Promise<string> {
   const db = getDb();
+  const engine = input.engine ?? "postgres";
+  const refusal = engineVersionRefusal(engine, input.version);
+  if (refusal) throw new Error(refusal);
   if (!(await environmentInOrganization(db, organizationId, input.environmentId))) {
     throw new Error("Environment not found");
   }
@@ -93,16 +109,16 @@ export async function createManagedDatabase(
 
   const id = randomUUID();
   const credentials = {
-    username: "postgres",
+    username: DATABASE_ENGINES[engine].username,
     password: randomBytes(24).toString("base64url"),
-    database: input.name.replace(/-/g, "_"),
+    database: engine === "redis" ? "0" : input.name.replace(/-/g, "_"),
   };
 
   await insertManagedDatabase(db, {
     id,
     environmentId: input.environmentId,
     name: input.name,
-    engine: "postgres",
+    engine,
     version: input.version,
     port: 0,
     volumeName: `enerthya-db-${id.slice(0, 8)}`,

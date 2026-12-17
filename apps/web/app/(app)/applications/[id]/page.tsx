@@ -1,12 +1,24 @@
+import { GIT_PROVIDERS, gitProviderLabel } from "@enerthya/core/git-provider";
 import { describeLimits } from "@enerthya/core/resources";
 import { roleAtLeast } from "@enerthya/core/roles";
-import { ArrowLeft, Boxes, CalendarClock, Globe, HardDriveDownload, KeyRound } from "lucide-react";
+import {
+  ArrowLeft,
+  Boxes,
+  CalendarClock,
+  Clock,
+  Globe,
+  HardDriveDownload,
+  KeyRound,
+} from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
+import { Fragment } from "react";
 import { ApplicationBackupActions } from "@/components/applications/ApplicationBackupActions";
 import { ApplicationRestoreAction } from "@/components/applications/ApplicationRestoreAction";
 import { ApplicationSettings } from "@/components/applications/ApplicationSettings";
+import { ApplicationTaskActions } from "@/components/applications/ApplicationTaskActions";
+import { ApplicationTaskForm } from "@/components/applications/ApplicationTaskForm";
 import { ContainerLogs } from "@/components/applications/ContainerLogs";
 import { ContainerStats } from "@/components/applications/ContainerStats";
 import { DomainActions } from "@/components/applications/DomainActions";
@@ -15,6 +27,7 @@ import { DomainStatus, RefreshWhileWaiting } from "@/components/applications/Dom
 import { EnvVarActions } from "@/components/applications/EnvVarActions";
 import { EnvVarForm } from "@/components/applications/EnvVarForm";
 import { RotateWebhookSecret } from "@/components/applications/RotateWebhookSecret";
+import { ScanNowButton } from "@/components/applications/ScanNowButton";
 import { TerminalPanel } from "@/components/applications/TerminalPanel";
 import { ScheduleForm } from "@/components/databases/ScheduleForm";
 import { DeploymentServiceList } from "@/components/deployments/DeploymentServiceList";
@@ -30,6 +43,9 @@ import { currentOrganization } from "@/lib/current-org";
 import { latestDeployment, listDeploymentServices } from "@/lib/deployments";
 import { listDomains } from "@/lib/domains";
 import { listEnvVars } from "@/lib/env-vars";
+import { listImageScans } from "@/lib/image-scans";
+import { listPreviews } from "@/lib/previews";
+import { listApplicationTasks } from "@/lib/tasks";
 
 export const dynamic = "force-dynamic";
 
@@ -45,13 +61,19 @@ export default async function ApplicationPage({ params }: { params: Promise<{ id
   const application = await getApplication(context.organization.id, id);
   if (!application) notFound();
 
-  const [envVars, hook, domainList, deployKey, backups] = await Promise.all([
-    listEnvVars(context.organization.id, id),
-    getDeployHook(context.organization.id, id),
-    listDomains(context.organization.id, id),
-    getDeployKeyPublic(context.organization.id, id),
-    listApplicationBackups(context.organization.id, id, 5),
-  ]);
+  const [envVars, hook, domainList, deployKey, tasks, scans, previews, backups] = await Promise.all(
+    [
+      listEnvVars(context.organization.id, id),
+      getDeployHook(context.organization.id, id),
+      listDomains(context.organization.id, id),
+      getDeployKeyPublic(context.organization.id, id),
+      listApplicationTasks(context.organization.id, id),
+      listImageScans(context.organization.id, id),
+      listPreviews(context.organization.id, id),
+      listApplicationBackups(context.organization.id, id, 5),
+    ],
+  );
+  const latestScan = scans[0] ?? null;
   const canWrite = roleAtLeast(context.role, "admin");
   // A row with no server, or the local row, deploys here. Anything else runs
   // on another machine and, in this release, is not served by a proxy.
@@ -115,6 +137,39 @@ export default async function ApplicationPage({ params }: { params: Promise<{ id
             service names its own error; the rest of the stack keeps its status.
           </p>
           <DeploymentServiceList services={services} />
+        </section>
+      ) : null}
+
+      {application.previewsEnabled || previews.length > 0 ? (
+        <section className="page__section">
+          <h2 className="section-head__title">Preview deployments</h2>
+          <p className="page__lede">
+            Each pull request targeting {application.gitBranch} gets its own application and
+            deployment. Hostnames are &lt;slug&gt;-pr-&lt;number&gt;.
+            {application.previewDomain ?? "preview domain"}. Closing or merging the pull request
+            removes the preview and its data.
+          </p>
+          {previews.length === 0 ? (
+            <div className="empty">
+              <strong className="label">No open previews</strong>
+              <p>Open a pull request against {application.gitBranch} to create one.</p>
+            </div>
+          ) : (
+            <ul className="projects" aria-label="Preview applications">
+              {previews.map((preview) => (
+                <li className="project" key={preview.id}>
+                  <div className="project__id">
+                    <Link className="project__name" href={`/applications/${preview.id}`}>
+                      {preview.name}
+                    </Link>
+                    <span className="deployment__meta">
+                      <code>{preview.slug}</code> · branch <code>{preview.gitBranch}</code>
+                    </span>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
         </section>
       ) : null}
 
@@ -292,10 +347,14 @@ export default async function ApplicationPage({ params }: { params: Promise<{ id
         </p>
         {application.sourceType === "git" ? (
           <dl className="hook page__card">
-            <dt className="label">Payload URL</dt>
-            <dd className="hook__value">
-              {`${process.env.BETTER_AUTH_URL ?? ""}/api/webhooks/github/${application.id}`}
-            </dd>
+            {GIT_PROVIDERS.map((provider) => (
+              <Fragment key={provider}>
+                <dt className="label">{gitProviderLabel(provider)} payload URL</dt>
+                <dd className="hook__value">
+                  {`${process.env.BETTER_AUTH_URL ?? ""}/api/webhooks/${provider}/${application.id}`}
+                </dd>
+              </Fragment>
+            ))}
             <dt className="label">Secret</dt>
             <dd className="hook__value">
               {webhookSecret ?? (canWrite ? "no secret" : "only owners and admins can see it")}
@@ -314,6 +373,171 @@ export default async function ApplicationPage({ params }: { params: Promise<{ id
           <p className="deployment__meta">
             This application deploys an image, so there is nothing to hook a push to.
           </p>
+        )}
+      </section>
+
+      <section className="page__section">
+        <h2 className="section-head__title">Tasks and cron</h2>
+        <p className="page__lede">
+          A task is a named command run inside the application&apos;s running container on a
+          five-field UTC cron schedule, or on demand. Like the web terminal, it runs inside the
+          container and never on the host.
+        </p>
+
+        {tasks.length === 0 ? (
+          <div className="empty">
+            <strong className="label">No tasks</strong>
+            <p>
+              {canWrite
+                ? "Add one below. The worker runs it on its schedule and records the last result."
+                : "An admin can add scheduled tasks here."}
+            </p>
+          </div>
+        ) : (
+          <ul className="projects" aria-label="Scheduled tasks">
+            {tasks.map((task) => (
+              <li className="project" key={task.id}>
+                <div className="project__id">
+                  <span className="project__name">{task.name}</span>
+                  <span className="deployment__meta">
+                    <Clock size={12} strokeWidth={1.75} aria-hidden /> <code>{task.schedule}</code>
+                    {" · "}
+                    <code>{task.command}</code>
+                    {task.enabled ? "" : " · disabled"}
+                  </span>
+                  {task.lastRunAt ? (
+                    <span className="deployment__meta">
+                      last run {task.lastRunAt.toISOString().replace("T", " ").slice(0, 16)} UTC
+                      {task.lastError ? ` · ${task.lastError}` : ""}
+                    </span>
+                  ) : null}
+                  {task.lastOutput ? (
+                    <details className="add-project">
+                      <summary className="btn btn--quiet">Last output</summary>
+                      <pre className="task-output">{task.lastOutput}</pre>
+                    </details>
+                  ) : null}
+                </div>
+                {canWrite ? (
+                  <ApplicationTaskActions
+                    taskId={task.id}
+                    name={task.name}
+                    enabled={task.enabled}
+                  />
+                ) : null}
+                <span
+                  className={`env-chip${
+                    task.lastStatus === "failed"
+                      ? " env-chip--failed"
+                      : task.lastStatus === "succeeded"
+                        ? " env-chip--verified"
+                        : ""
+                  }`}
+                >
+                  {task.lastStatus ?? "never ran"}
+                </span>
+              </li>
+            ))}
+          </ul>
+        )}
+
+        {canWrite ? (
+          <details className="add-project">
+            <summary className="btn btn--quiet">
+              <Clock size={16} strokeWidth={1.75} aria-hidden />
+              Add a task
+            </summary>
+            <ApplicationTaskForm applicationId={application.id} />
+          </details>
+        ) : null}
+      </section>
+
+      <section className="page__section">
+        <h2 className="section-head__title">Image security</h2>
+        <p className="page__lede">
+          Scans the image the last deployment produced with Trivy. The worker exports that image
+          from the runtime and runs the scanner in a throwaway container without the Docker socket;
+          the counts and the first findings are stored with the scan.
+        </p>
+        <RefreshWhileWaiting
+          waiting={latestScan?.status === "queued" || latestScan?.status === "running"}
+        />
+        {canWrite ? (
+          <div className="project__actions">
+            <ScanNowButton applicationId={application.id} />
+          </div>
+        ) : null}
+
+        {latestScan ? (
+          <div className="page__card">
+            <span className="deployment__meta">
+              <code>{latestScan.imageTag}</code> ·{" "}
+              {latestScan.status === "succeeded"
+                ? `${latestScan.total} findings · ${latestScan.fixable} with a fix`
+                : latestScan.status}{" "}
+              ·{" "}
+              {latestScan.finishedAt
+                ? `${latestScan.finishedAt.toISOString().replace("T", " ").slice(0, 16)} UTC`
+                : `${latestScan.createdAt.toISOString().replace("T", " ").slice(0, 16)} UTC`}
+            </span>
+            {latestScan.status === "succeeded" ? (
+              <>
+                <p className="deployment__meta">
+                  Critical {latestScan.critical} · High {latestScan.high} · Medium{" "}
+                  {latestScan.medium} · Low {latestScan.low}
+                  {latestScan.unknown ? ` · Unknown ${latestScan.unknown}` : ""}
+                </p>
+                {latestScan.findings && latestScan.findings.length > 0 ? (
+                  <details className="add-project">
+                    <summary className="btn btn--quiet">First findings</summary>
+                    <ul className="projects">
+                      {latestScan.findings.slice(0, 20).map((finding) => (
+                        <li
+                          className="project"
+                          key={`${finding.id}:${finding.package}:${finding.installedVersion}:${finding.target}`}
+                        >
+                          <div className="project__id">
+                            <span className="project__name">
+                              {finding.id} · {finding.severity}
+                            </span>
+                            <span className="deployment__meta">
+                              <code>{finding.package}</code> {finding.installedVersion}
+                              {finding.fixedVersion
+                                ? ` → fixed in ${finding.fixedVersion}`
+                                : " · no fix yet"}
+                              {finding.title ? ` · ${finding.title}` : ""}
+                            </span>
+                          </div>
+                        </li>
+                      ))}
+                    </ul>
+                  </details>
+                ) : (
+                  <p className="deployment__meta">No vulnerabilities were reported.</p>
+                )}
+              </>
+            ) : null}
+            {latestScan.error ? (
+              <p className="status" role="alert">
+                <strong>The scan failed.</strong>
+                {latestScan.error}
+              </p>
+            ) : null}
+            {scans.length > 1 ? (
+              <span className="deployment__meta">
+                {scans.length} scans recorded; the newest is shown.
+              </span>
+            ) : null}
+          </div>
+        ) : (
+          <div className="empty">
+            <strong className="label">No scan yet</strong>
+            <p>
+              {canWrite
+                ? "Deploy the application once, then scan the image it produced."
+                : "An admin can scan the deployed image here."}
+            </p>
+          </div>
         )}
       </section>
 

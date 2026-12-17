@@ -8,14 +8,9 @@
  */
 import { randomUUID } from "node:crypto";
 import { rm } from "node:fs/promises";
-import {
-  deleteObject,
-  isBackupDue,
-  retentionCutoff,
-  s3ConfigFromEnv,
-  selectExpiredBackups,
-} from "@enerthya/core";
+import { deleteObject, isBackupDue, retentionCutoff, selectExpiredBackups } from "@enerthya/core";
 import { enqueueApplicationBackupJob, enqueueBackupJob } from "@enerthya/core/queue";
+import type { S3Config } from "@enerthya/core/s3";
 import {
   deleteApplicationBackupRecord,
   deleteBackupRecord,
@@ -37,6 +32,7 @@ import {
 } from "@enerthya/db";
 import { logger } from "./log";
 import { notifyApplicationBackupFailure, notifyBackupFailure } from "./notify";
+import { resolveS3Config } from "./storage-provider";
 
 const SWEEP_INTERVAL_MS = 5 * 60_000;
 const SCHEDULED_GRACE_MS = 10 * 60_000;
@@ -143,7 +139,7 @@ export async function enqueueDueBackups(redisUrl: string, now = new Date()): Pro
 /** Deletes one stored archive; refuses a path that does not match the configured storage. */
 async function removeStoredBackup(
   backup: { destination: string; storagePath: string | null },
-  s3: ReturnType<typeof s3ConfigFromEnv>,
+  s3: S3Config | null,
 ): Promise<void> {
   if (!backup.storagePath) throw new Error("The backup has no recorded storage path.");
   if (backup.destination === "local") {
@@ -167,10 +163,10 @@ async function removeStoredBackup(
 export async function applyRetention(now = new Date()): Promise<number> {
   const db = getDb();
   const scheduled = await selectScheduledDatabases(db);
-  const s3 = s3ConfigFromEnv();
   let removed = 0;
 
   for (const row of scheduled) {
+    const s3 = await resolveS3Config(db, row.organizationId);
     const cutoff = retentionCutoff(row.retentionDays, now);
     if (!cutoff) continue;
 
@@ -191,6 +187,7 @@ export async function applyRetention(now = new Date()): Promise<number> {
 
   const applications = await selectScheduledApplications(db);
   for (const row of applications) {
+    const s3 = await resolveS3Config(db, row.organizationId);
     const cutoff = retentionCutoff(row.retentionDays, now);
     if (!cutoff) continue;
 

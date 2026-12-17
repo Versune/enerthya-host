@@ -40,7 +40,13 @@ export const deploymentStatus = pgEnum("deployment_status", [
 
 export const domainStatus = pgEnum("domain_status", ["pending", "active", "failed"]);
 
-export const databaseEngine = pgEnum("database_engine", ["postgres", "mysql", "redis", "mongodb"]);
+export const databaseEngine = pgEnum("database_engine", [
+  "postgres",
+  "mysql",
+  "mariadb",
+  "redis",
+  "mongodb",
+]);
 
 export const databaseStatus = pgEnum("database_status", [
   "provisioning",

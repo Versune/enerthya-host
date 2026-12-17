@@ -32,7 +32,7 @@ export function DeploymentLog({
   if (!log) {
     return (
       <p className="deployment-history__empty-log" role={live ? "status" : undefined}>
-        {live ? "Waiting for log output…" : "No log was recorded for this attempt."}
+        {live ? "Waiting for log output…" : "No log is available for this attempt."}
       </p>
     );
   }

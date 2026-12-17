@@ -33,7 +33,31 @@ describe("loadServiceTemplates", () => {
     vi.stubGlobal("fetch", fetchMock);
 
     const templates = await loadServiceTemplates();
-    expect(templates.map((template) => template.id)).toEqual(["demo"]);
+    expect(templates.map((template) => template.id)).toEqual([
+      "demo",
+      ...SERVICE_TEMPLATES.map((template) => template.id).filter((id) => !["demo"].includes(id)),
+    ]);
+  });
+
+  it("lets the CDN replace a shipped template with the same id", async () => {
+    const updated = {
+      version: 1,
+      templates: [
+        {
+          ...one.templates[0],
+          id: SERVICE_TEMPLATES[0]?.id ?? "nginx",
+          image: "nginx:1.29-alpine",
+        },
+      ],
+    };
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => new Response(JSON.stringify(updated), { status: 200 })),
+    );
+    const templates = await loadServiceTemplates();
+    const first = templates.find((template) => template.id === updated.templates[0]?.id);
+    expect(first?.image).toBe("nginx:1.29-alpine");
+    expect(templates).toHaveLength(SERVICE_TEMPLATES.length);
   });
 
   it("keeps the shipped catalog when the CDN does not answer", async () => {

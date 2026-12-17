@@ -25,6 +25,8 @@ vi.mock("@enerthya/db", () => ({
   getDb: () => ({}),
   selectApplicationServers: async (_db: unknown, id: string) => servers(id),
   selectApplication: (...args: unknown[]) => select(...args),
+  selectPreviewChildIds: async () => [],
+  selectStorageProviderForOrganization: async () => null,
   removeApplication: (...args: unknown[]) => remove(...args),
   withApplicationLock: async (_db: unknown, _id: string, run: () => Promise<unknown>) => ({
     locked: true,
@@ -56,9 +58,10 @@ vi.mock("../src/proxy-server", () => ({
   },
 }));
 
-const deleteBackupFiles = vi.fn(async (_db: unknown, _id: string) => undefined);
+const deleteBackupFiles = vi.fn(async (_db: unknown, _id: string, _org: string) => undefined);
 vi.mock("../src/application-backup", () => ({
-  deleteApplicationBackupFiles: (db: unknown, id: string) => deleteBackupFiles(db, id),
+  deleteApplicationBackupFiles: (db: unknown, id: string, orgId: string) =>
+    deleteBackupFiles(db, id, orgId),
   runApplicationBackup: vi.fn(),
   runApplicationRestore: vi.fn(),
 }));
@@ -91,7 +94,7 @@ describe("runApplicationRemoval", () => {
     await runApplicationRemoval("app_1", "org_1");
     expect(stop).toHaveBeenCalledTimes(2);
     expect(events).toEqual(["stop", "stop", "delete", "publish"]);
-    expect(deleteBackupFiles).toHaveBeenCalledWith(expect.anything(), "app_1");
+    expect(deleteBackupFiles).toHaveBeenCalledWith(expect.anything(), "app_1", "org_1");
   });
 
   it("destroys the data only when asked, after the containers and before the row", async () => {

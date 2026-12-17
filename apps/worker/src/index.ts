@@ -39,6 +39,7 @@ import { startEnvironmentNetworks } from "./environment-network";
 import { startExampleServer } from "./example-server";
 import { startHostStatsServer } from "./host-stats-server";
 import { logger } from "./log";
+import { startLogRetention } from "./log-retention";
 import { startLogServer } from "./log-server";
 import { startMetricRecorder } from "./metric-recorder";
 import { reconcileOrganizationTeardowns, startOrganizationWorker } from "./organization-worker";
@@ -50,6 +51,7 @@ import { startProjectWorker } from "./project-worker";
 import { startProxyServer } from "./proxy-server";
 import { startRemoteProxies } from "./remote-proxies";
 import { startStatsServer } from "./stats-server";
+import { startTaskScheduler } from "./tasks";
 import { startTerminalServer } from "./terminal-server";
 
 export const WORKER_NAME = "enerthya-worker";
@@ -203,6 +205,7 @@ if (redisUrl) {
 
   const databaseUrl = process.env.DATABASE_URL;
   if (databaseUrl) {
+    startLogRetention();
     startLogServer(databaseUrl);
     startStatsServer(databaseUrl);
     startOutputServer(databaseUrl);
@@ -212,6 +215,7 @@ if (redisUrl) {
     startOrphanSweep();
     startEnvironmentNetworks();
     startBackupScheduler(redisUrl);
+    startTaskScheduler(redisUrl);
     startPanelBackups(databaseUrl);
     logger.info({ intervalMs: 300_000 }, "backup scheduler running");
     startEmailServer(databaseUrl);
