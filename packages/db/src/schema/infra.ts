@@ -145,6 +145,15 @@ export const applications = pgTable(
     autoDeploy: boolean("auto_deploy").notNull().default(true),
     /** Deployment logs older than this many days are cleared; 0 keeps them. */
     logRetentionDays: integer("log_retention_days").notNull().default(7),
+    /** Pull requests against gitBranch get a throwaway application and domain. */
+    previewsEnabled: boolean("previews_enabled").notNull().default(false),
+    /** The base hostname previews live under, e.g. previews.example.com. */
+    previewDomain: text("preview_domain"),
+    /** Set on an application the panel created for one pull request. */
+    previewParentId: text("preview_parent_id").references((): AnyPgColumn => applications.id, {
+      onDelete: "cascade",
+    }),
+    previewNumber: integer("preview_number"),
 
     /** Legacy plaintext column. New rows leave it null; reads backfill it into
      * webhookSecretEncrypted and a later release drops it. */
@@ -168,7 +177,9 @@ export const applications = pgTable(
   },
   (table) => [
     uniqueIndex("application_env_slug_idx").on(table.environmentId, table.slug),
+    uniqueIndex("application_preview_number_idx").on(table.previewParentId, table.previewNumber),
     index("application_server_id_idx").on(table.serverId),
+    index("application_preview_parent_idx").on(table.previewParentId),
   ],
 );
 

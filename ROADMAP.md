@@ -36,6 +36,7 @@ See the [latest published release](https://github.com/Versune/enerthya-host/rele
 | Deploy log | Each deployment records every step, from the claim to the swap or the failure |
 | Domains | per application, published to a generated Caddy config; TLS is Caddy's job |
 | Private repos | per-application ed25519 deploy key, encrypted at rest, used for the clone |
+| Preview deployments | pull/merge request webhooks create `<slug>-pr-<number>` applications on the PR branch under a configured base hostname, copy env vars, add a domain, queue a deployment on open/update and remove the preview and its data on close/merge |
 | Auto-deploy | push webhook per application for GitHub, GitLab, Gitea and Bitbucket, signature-verified against the application's own secret, branch-filtered |
 | Env vars | per application, encrypted at rest, runtime and optional build-time, injected by the worker |
 | Deployments | queue, pipeline and history: pull or clone → build the Dockerfile → start → health check → stop the previous container; the worker checkpoints interrupted steps; a failed run records why, and rollback re-runs the previous image that reached running |

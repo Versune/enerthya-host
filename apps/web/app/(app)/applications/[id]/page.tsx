@@ -32,6 +32,7 @@ import { latestDeployment, listDeploymentServices } from "@/lib/deployments";
 import { listDomains } from "@/lib/domains";
 import { listEnvVars } from "@/lib/env-vars";
 import { listImageScans } from "@/lib/image-scans";
+import { listPreviews } from "@/lib/previews";
 import { listApplicationTasks } from "@/lib/tasks";
 
 export const dynamic = "force-dynamic";
@@ -48,13 +49,14 @@ export default async function ApplicationPage({ params }: { params: Promise<{ id
   const application = await getApplication(context.organization.id, id);
   if (!application) notFound();
 
-  const [envVars, hook, domainList, deployKey, tasks, scans] = await Promise.all([
+  const [envVars, hook, domainList, deployKey, tasks, scans, previews] = await Promise.all([
     listEnvVars(context.organization.id, id),
     getDeployHook(context.organization.id, id),
     listDomains(context.organization.id, id),
     getDeployKeyPublic(context.organization.id, id),
     listApplicationTasks(context.organization.id, id),
     listImageScans(context.organization.id, id),
+    listPreviews(context.organization.id, id),
   ]);
   const latestScan = scans[0] ?? null;
   const canWrite = roleAtLeast(context.role, "admin");
@@ -120,6 +122,39 @@ export default async function ApplicationPage({ params }: { params: Promise<{ id
             service names its own error; the rest of the stack keeps its status.
           </p>
           <DeploymentServiceList services={services} />
+        </section>
+      ) : null}
+
+      {application.previewsEnabled || previews.length > 0 ? (
+        <section className="page__section">
+          <h2 className="section-head__title">Preview deployments</h2>
+          <p className="page__lede">
+            Each pull request targeting {application.gitBranch} gets its own application and
+            deployment. Hostnames are &lt;slug&gt;-pr-&lt;number&gt;.
+            {application.previewDomain ?? "preview domain"}. Closing or merging the pull request
+            removes the preview and its data.
+          </p>
+          {previews.length === 0 ? (
+            <div className="empty">
+              <strong className="label">No open previews</strong>
+              <p>Open a pull request against {application.gitBranch} to create one.</p>
+            </div>
+          ) : (
+            <ul className="projects" aria-label="Preview applications">
+              {previews.map((preview) => (
+                <li className="project" key={preview.id}>
+                  <div className="project__id">
+                    <Link className="project__name" href={`/applications/${preview.id}`}>
+                      {preview.name}
+                    </Link>
+                    <span className="deployment__meta">
+                      <code>{preview.slug}</code> · branch <code>{preview.gitBranch}</code>
+                    </span>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
         </section>
       ) : null}
 

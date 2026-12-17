@@ -23,6 +23,10 @@ export type ApplicationSummary = {
   cpuMillis: number;
   /** Deployment logs older than this many days are cleared; 0 keeps them. */
   logRetentionDays: number;
+  previewsEnabled: boolean;
+  previewDomain: string | null;
+  previewParentId: string | null;
+  previewNumber: number | null;
   environmentId: string;
   environmentName: string;
   environmentSlug: string;
@@ -58,6 +62,10 @@ export async function selectApplications(
       memoryMb: applications.memoryMb,
       cpuMillis: applications.cpuMillis,
       logRetentionDays: applications.logRetentionDays,
+      previewsEnabled: applications.previewsEnabled,
+      previewDomain: applications.previewDomain,
+      previewParentId: applications.previewParentId,
+      previewNumber: applications.previewNumber,
       environmentId: applications.environmentId,
       environmentName: environments.name,
       environmentSlug: environments.slug,
@@ -100,6 +108,10 @@ export async function selectApplication(
       memoryMb: applications.memoryMb,
       cpuMillis: applications.cpuMillis,
       logRetentionDays: applications.logRetentionDays,
+      previewsEnabled: applications.previewsEnabled,
+      previewDomain: applications.previewDomain,
+      previewParentId: applications.previewParentId,
+      previewNumber: applications.previewNumber,
       environmentId: applications.environmentId,
       environmentName: environments.name,
       environmentSlug: environments.slug,
@@ -197,6 +209,8 @@ export type ApplicationSettings = Pick<
   | "memoryMb"
   | "cpuMillis"
   | "logRetentionDays"
+  | "previewsEnabled"
+  | "previewDomain"
   | "deployKeyEncrypted"
 >;
 

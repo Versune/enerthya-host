@@ -14,6 +14,7 @@ export * from "./members";
 export * from "./metrics";
 export * from "./notifications";
 export * from "./panel-backups";
+export * from "./previews";
 export * from "./projects";
 export * from "./published-ports";
 export * from "./registration";

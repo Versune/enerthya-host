@@ -166,6 +166,15 @@ procedure.
   variables are encrypted at rest with a build-time/runtime split.
 - Also works: real-time deploy logs and a web terminal carried over Postgres channels, the shell
   running as a TTY exec in the worker so the panel never holds the runtime socket.
+- Also works: preview deployments. With previews enabled and a base hostname saved on an
+  application (for example `previews.example.com`), a pull or merge request event from GitHub,
+  GitLab, Gitea or Bitbucket targeting the application's branch creates a preview application
+  `<slug>-pr-<number>` with its own container, copies the environment variables, adds
+  `<slug>-pr-<number>.<base>` as a domain and queues a deployment; later updates to the PR
+  redeploy it on the pull request's branch, and closing, merging, rejecting or fulfilling it
+  removes the preview and its data. Point a wildcard DNS record for the base hostname at the
+  application's server; Caddy obtains each preview hostname's certificate. Without wildcard DNS
+  the previews do not answer.
 - Also works: storage providers. An S3-compatible bucket saved per organization (keys encrypted at rest,
   never returned) becomes the destination of verified database backups; the oldest saved provider is
   active, and the install's ENERTHYA_S3_* environment is the fallback when none is saved.

@@ -1,4 +1,7 @@
 import type { GitProvider } from "@enerthya/core/git-provider";
+import { isPullRequestEvent } from "@enerthya/core/pull-request";
+import { handlePullRequest } from "./previews";
+import { authHeader, eventHeader } from "./webhook-auth";
 import { handlePush } from "./webhooks";
 
 /** GitHub and Bitbucket push payloads are far smaller than this; anything larger is not ours. */
@@ -35,23 +38,11 @@ async function readBodyCapped(request: Request, limit: number): Promise<string |
   return body + decoder.decode();
 }
 
-function authHeader(provider: GitProvider, request: Request): string | null {
-  switch (provider) {
-    case "github":
-      return request.headers.get("x-hub-signature-256");
-    case "gitlab":
-      return request.headers.get("x-gitlab-token");
-    case "gitea":
-      return request.headers.get("x-gitea-signature");
-    case "bitbucket":
-      return request.headers.get("x-hub-signature");
-  }
-}
-
 /**
  * The shared webhook endpoint: there is no session here. The provider's
  * signature over the raw body, computed with the application's own secret, is
- * the credential.
+ * the credential. Pull/merge request events manage preview deployments; push
+ * events run the auto-deploy path.
  */
 export async function handleWebhookRequest(
   request: Request,
@@ -62,11 +53,35 @@ export async function handleWebhookRequest(
   if (rawBody === null) {
     return Response.json({ error: "Payload too large" }, { status: 413 });
   }
+  const header = authHeader(provider, request);
+  const event = eventHeader(provider, request);
   try {
-    const outcome = await handlePush(applicationId, rawBody, {
-      provider,
-      header: authHeader(provider, request),
-    });
+    if (isPullRequestEvent(provider, event)) {
+      const outcome = await handlePullRequest(applicationId, rawBody, {
+        provider,
+        event,
+        header,
+      });
+      if (outcome === "unknown") {
+        return Response.json({ error: "Unknown application" }, { status: 404 });
+      }
+      if (outcome === "forbidden") {
+        return Response.json({ error: "Invalid signature" }, { status: 401 });
+      }
+      if (outcome.status === "ignored") {
+        return Response.json({ ignored: outcome.reason }, { status: 202 });
+      }
+      return Response.json(
+        {
+          preview: outcome.status,
+          applicationId: outcome.applicationId,
+          pullRequest: outcome.previewNumber,
+        },
+        { status: 202 },
+      );
+    }
+
+    const outcome = await handlePush(applicationId, rawBody, { provider, header });
     if (outcome === "unknown")
       return Response.json({ error: "Unknown application" }, { status: 404 });
     if (outcome === "forbidden") {

@@ -1,13 +1,9 @@
 import { randomUUID } from "node:crypto";
 import type { GitProvider } from "@enerthya/core/git-provider";
 import { enqueueDeployment } from "@enerthya/core/queue";
-import {
-  verifyGiteaSignature,
-  verifyGithubSignature,
-  verifyGitlabToken,
-} from "@enerthya/core/webhook";
 import { getDb, insertDeployment, selectDeployHook, transitionDeployment } from "@enerthya/db";
 import { webhookSecretFor } from "@/lib/applications";
+import { verifyWebhook } from "@/lib/webhook-auth";
 
 export type PushOutcome =
   | { status: "queued"; deploymentId: string }
@@ -46,23 +42,29 @@ function parsePush(provider: GitProvider, rawBody: string): ParsedPush {
   };
 }
 
-function verify(
-  provider: GitProvider,
-  secret: string,
-  rawBody: string,
-  header: string | null,
-): boolean {
-  switch (provider) {
-    case "github":
-      return verifyGithubSignature(secret, rawBody, header);
-    case "gitlab":
-      return verifyGitlabToken(secret, header);
-    case "gitea":
-      return verifyGiteaSignature(secret, rawBody, header);
-    case "bitbucket":
-      // Bitbucket Cloud signs the raw body with HMAC-SHA256 as `sha256=<hex>`.
-      return verifyGithubSignature(secret, rawBody, header);
+/**
+ * Queues a deployment for an application, recording why a missing queue
+ * stopped it so the row does not stay queued forever.
+ */
+export async function queueWebhookDeployment(
+  db: ReturnType<typeof getDb>,
+  applicationId: string,
+): Promise<string> {
+  const id = randomUUID();
+  await insertDeployment(db, { id, applicationId });
+  const redisUrl = process.env.REDIS_URL;
+  try {
+    if (!redisUrl) throw new Error("REDIS_URL is not set in the panel's environment.");
+    await enqueueDeployment(redisUrl, id);
+  } catch (error) {
+    const reason = error instanceof Error ? error.message : "The queue is unreachable.";
+    await transitionDeployment(db, id, ["queued"], "failed", {
+      error: `The deployment could not be queued: ${reason}`,
+      finishedAt: new Date(),
+    });
+    throw new Error(reason);
   }
+  return id;
 }
 
 /**
@@ -80,9 +82,10 @@ export async function handlePush(
   if (!hook) return "unknown";
   const secret = await webhookSecretFor(hook);
   if (!secret) return "forbidden";
-  if (!verify(auth.provider, secret, rawBody, auth.header)) return "forbidden";
-  if (!hook.autoDeploy)
+  if (!verifyWebhook(auth.provider, secret, rawBody, auth.header)) return "forbidden";
+  if (!hook.autoDeploy) {
     return { status: "ignored", reason: "Auto-deploy is disabled for this application." };
+  }
 
   const push = parsePush(auth.provider, rawBody);
   if ("ignored" in push) return { status: "ignored", reason: push.ignored };
@@ -95,21 +98,6 @@ export async function handlePush(
     };
   }
 
-  const id = randomUUID();
-  await insertDeployment(db, { id, applicationId });
-
-  const redisUrl = process.env.REDIS_URL;
-  try {
-    if (!redisUrl) throw new Error("REDIS_URL is not set in the panel's environment.");
-    await enqueueDeployment(redisUrl, id);
-  } catch (error) {
-    const reason = error instanceof Error ? error.message : "The queue is unreachable.";
-    await transitionDeployment(db, id, ["queued"], "failed", {
-      error: `The deployment could not be queued: ${reason}`,
-      finishedAt: new Date(),
-    });
-    throw new Error(reason);
-  }
-
-  return { status: "queued", deploymentId: id };
+  const deploymentId = await queueWebhookDeployment(db, applicationId);
+  return { status: "queued", deploymentId };
 }

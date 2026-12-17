@@ -191,6 +191,8 @@ export async function updateApplication(
     memoryMb: input.memoryMb,
     cpuMillis: Math.round(input.cpus * 1000),
     logRetentionDays: input.logRetentionDays,
+    previewsEnabled: input.previewsEnabled,
+    previewDomain: input.previewDomain || null,
     ...(needsKey ? { deployKeyEncrypted: encryptSecret(generateDeployKey().privateKey) } : {}),
   });
   if (outcome === "busy") {
