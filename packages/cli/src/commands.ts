@@ -418,7 +418,7 @@ async function queue(
 }
 
 export async function execute(
-  parsed: Exclude<Parsed, { name: "help" } | { name: "connect" }>,
+  parsed: Exclude<Parsed, { name: "help" } | { name: "connect" } | { name: "login" }>,
   client: McpClient,
 ): Promise<string> {
   switch (parsed.name) {

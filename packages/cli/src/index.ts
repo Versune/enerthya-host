@@ -3,12 +3,14 @@ import { parseCommand } from "./args";
 import { execute, fail } from "./commands";
 import { normalizeUrl, readConnection, writeConnection } from "./config";
 import { CliError } from "./errors";
+import { loginThroughPanel } from "./login";
 import { type Fetch, McpClient } from "./mcp";
 
 export const HELP = `enerthya-host — companion CLI for an Enerthya Host panel
 
 Usage:
   enerthya-host connect <url> <key>            Save the panel address and an access key
+  enerthya-host login <url>                    Sign in through the panel and save an access key
   enerthya-host apps [--json]                  List applications
   enerthya-host app <name|id> [--json]         One application: settings, domains, variables
   enerthya-host deployments [--app <name|id>] [--status <state>] [--limit N] [--json]
@@ -49,6 +51,11 @@ export async function runCli(argv: string[], io: Io): Promise<number> {
       if (!list.success) throw new CliError(unreadable);
       await writeConnection({ url, key }, io.env ?? process.env);
       io.out(`Connected to ${url}. ${list.data.length} applications visible.`);
+      return 0;
+    }
+    if (parsed.name === "login") {
+      const result = await loginThroughPanel(parsed.url, io);
+      io.out(`Connected to ${result.url}. ${result.count} applications visible.`);
       return 0;
     }
     const connection = await readConnection(io.env ?? process.env);

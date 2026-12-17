@@ -6,6 +6,7 @@ import { CliError } from "./errors";
 export type Parsed =
   | { name: "help" }
   | { name: "connect"; url: string; key: string }
+  | { name: "login"; url: string }
   | { name: "apps"; json: boolean }
   | { name: "app"; target: string; json: boolean }
   | { name: "deployments"; app?: string; status?: string; limit?: number; json: boolean }
@@ -39,6 +40,12 @@ const specs: Record<string, Spec> = {
     positionals: 2,
     missing: "connect needs two arguments: <url> <key>.",
     extra: "connect needs two arguments: <url> <key>.",
+  },
+  login: {
+    options: {},
+    positionals: 1,
+    missing: "login needs the panel address: <url>.",
+    extra: "login takes one panel address: <url>.",
   },
   apps: { options: { json: jsonOption }, positionals: 0, extra: "apps takes no arguments." },
   app: {
@@ -172,6 +179,8 @@ export function parseCommand(argv: string[]): Parsed {
   switch (command) {
     case "connect":
       return { name: "connect", url: positionals[0].trim(), key: positionals[1].trim() };
+    case "login":
+      return { name: "login", url: positionals[0].trim() };
     case "apps":
       return { name: "apps", json };
     case "app":
