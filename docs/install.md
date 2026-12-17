@@ -37,11 +37,11 @@ Flags:
 | `--url https://panel.example.com` | origin used by better-auth; set it when not using localhost |
 | `--restore FILE` | fill a new install from a panel backup; needs the backup's `ENCRYPTION_KEY` |
 
-The panel, deploy worker and proxy are installed together. During an interactive install the script
-asks whether to install the `enerthya-host` CLI in `/usr/local/bin`; answer `n` (or set
-`ENERTHYA_CLI=no`) to skip it. The CLI needs Node.js 24+ on the host to run. Interactive installs
-also download the pinned Charmbracelet `gum` helper into `/data/enerthya/tools` (SHA-256 verified)
-for the styled prompt, banner and emoji; piped or offline runs fall back to plain text.
+The panel, deploy worker, proxy and the `enerthya-host` CLI are installed together. The CLI is
+copied to `/usr/local/bin/enerthya-host` from the same release; it needs Node.js 24+ on the host to
+run. Set `ENERTHYA_CLI=no` when invoking the installer to skip it. Interactive installs also
+download the pinned Charmbracelet `gum` helper into `/data/enerthya/tools` (SHA-256 verified) for the
+styled banner and emoji; piped or offline runs fall back to plain text.
 
 Layout:
 

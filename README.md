@@ -139,8 +139,8 @@ Nothing is published by hand, and `./install.sh --version vX.Y.Z` pins an older 
 The installer downloads and verifies the published release, pulls the panel image CI built and
 tested from that release by its digest (or builds it from the release when the release names no
 image or the host cannot pull it), starts the complete Compose stack (panel, Postgres, Redis, worker
-and Caddy) and applies the database migrations. During an interactive install it also asks whether
-to add the `enerthya-host` CLI in `/usr/local/bin`.
+and Caddy), applies the database migrations and installs the `enerthya-host` CLI in
+`/usr/local/bin` (set `ENERTHYA_CLI=no` to skip it).
 
 `--check` reports host prerequisites. `--version vX.Y.Z` pins a release. `--bind` and `--port`
 control the panel listener, which defaults to `127.0.0.1:8420`. State lives in `/data/enerthya`.

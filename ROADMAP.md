@@ -11,7 +11,7 @@ See the [latest published release](https://github.com/Versune/enerthya-host/rele
 | Area | What works |
 |---|---|
 | Foundation | pnpm monorepo, Drizzle schema (28 tables), Biome, Vitest, Playwright, release automation |
-| Install | container-first installer: Docker, Postgres, Redis, panel, deploy worker, proxy, migrations and healthcheck; optional `enerthya-host` CLI installed from the same release |
+| Install | container-first installer: Docker, Postgres, Redis, panel, deploy worker, proxy, migrations, healthcheck and the `enerthya-host` CLI from the same release |
 | Installer CI | the workflow stages a release, installs it with Compose, deploys through the real worker, upgrades, and proves a failed upgrade rolls back |
 | Published container image | release workflow pushes the tested image to GHCR and attaches its immutable digest as `IMAGE`; v1.6.0 is publicly pullable without authentication |
 | Auth | better-auth email/password, organizations, sessions, 2FA-capable schema |
