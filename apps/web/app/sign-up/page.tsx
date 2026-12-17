@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { AuthScreen } from "@/components/AuthScreen";
 import { SignUpForm } from "@/components/SignUpForm";
 import { getAuth } from "@/lib/auth";
+import { safeNextPath } from "@/lib/next-path";
 import { signUpOpenFor } from "@/lib/registration";
 
 export const dynamic = "force-dynamic";
@@ -13,9 +14,15 @@ export const metadata: Metadata = {
   title: "Create an account — Enerthya Host",
 };
 
-export default async function SignUpPage() {
+export default async function SignUpPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ next?: string | string[] }>;
+}) {
+  const params = await searchParams;
+  const next = safeNextPath(params.next);
   const session = await getAuth().api.getSession({ headers: await headers() });
-  if (session) redirect("/");
+  if (session) redirect(next);
 
   if (!(await signUpOpenFor())) {
     return (
@@ -39,7 +46,9 @@ export default async function SignUpPage() {
       >
         <p className="status">
           <strong>Already have an account?</strong>
-          <Link href="/sign-in">Sign in</Link>
+          <Link href={next !== "/" ? `/sign-in?next=${encodeURIComponent(next)}` : "/sign-in"}>
+            Sign in
+          </Link>
         </p>
       </AuthScreen>
     );
@@ -69,7 +78,7 @@ export default async function SignUpPage() {
         },
       ]}
     >
-      <SignUpForm />
+      <SignUpForm next={next} />
     </AuthScreen>
   );
 }

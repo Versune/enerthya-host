@@ -23,7 +23,7 @@ async function createOrganization(name: string) {
   return retry.data ?? null;
 }
 
-export function SignUpForm() {
+export function SignUpForm({ next }: { next?: string }) {
   const ids = { name: useId(), email: useId(), password: useId(), organization: useId() };
 
   const [name, setName] = useState("");
@@ -75,7 +75,7 @@ export function SignUpForm() {
 
       // A hard navigation guarantees the server sees the new session cookie;
       // a client-side replace can be served from the pre-signup cache.
-      window.location.assign("/");
+      window.location.assign(next ?? "/");
     } finally {
       setSubmitting(false);
     }
@@ -171,7 +171,10 @@ export function SignUpForm() {
           <UserPlus size={16} strokeWidth={1.75} aria-hidden />
           {submitting ? "Creating…" : "Create account"}
         </button>
-        <a className="link" href="/sign-in">
+        <a
+          className="link"
+          href={next && next !== "/" ? `/sign-in?next=${encodeURIComponent(next)}` : "/sign-in"}
+        >
           Already have an account
         </a>
       </div>
