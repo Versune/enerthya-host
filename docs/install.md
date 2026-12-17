@@ -222,7 +222,9 @@ test but sends credentials over plain HTTP.
   release checksum, applies migrations and checks Postgres and Redis from the new panel on a
   spare loopback port. The installer restores the previous environment and Compose files if
   starting the new version or checking its readiness fails. It checks the previous panel after
-  restarting it. Rollback keeps the database schema at the latest applied migration.
+  restarting it. Rollback keeps the database schema at the latest applied migration. The panel
+  checks `cdn.enerthya.website/versions.json` for a newer release and shows the install owner a
+  notice with the upgrade command when one exists; an offline panel ignores the check.
 - After an upgrade that worked, the release before it stays and older ones are removed: their image and
   their folder in `source/`.
 - Uninstall: `docker compose --env-file /data/enerthya/.env -f /data/enerthya/compose.yml down`
