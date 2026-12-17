@@ -58,9 +58,9 @@ export default async function DatabasesPage() {
         title={databases.length === 1 ? "1 database." : `${databases.length} databases.`}
         icon={<Database size={22} strokeWidth={1.75} aria-hidden />}
       >
-        A Postgres, MySQL or MariaDB server created on this host, with its own volume and a
-        generated password. The connection string is shown to admins once the container reports
-        ready.
+        A Postgres, MySQL, MariaDB, MongoDB or Redis server created on this host, with its own
+        volume and a generated password. The connection string is shown to admins once the container
+        reports ready.
       </PageHeader>
 
       {databases.length === 0 ? (

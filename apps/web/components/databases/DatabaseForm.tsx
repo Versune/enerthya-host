@@ -126,9 +126,11 @@ export function DatabaseForm({
               setVersion(DATABASE_ENGINES[next].versions[0] as string);
             }}
           >
-            <option value="postgres">Postgres</option>
-            <option value="mysql">MySQL</option>
-            <option value="mariadb">MariaDB</option>
+            {Object.entries(DATABASE_ENGINES).map(([value, spec]) => (
+              <option key={value} value={value}>
+                {spec.label}
+              </option>
+            ))}
           </select>
         </div>
         <div className="field">

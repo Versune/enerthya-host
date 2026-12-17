@@ -43,14 +43,17 @@ version, platform, step and a relevant log excerpt with credentials removed.
 
 ## How verification works
 
-A backup row starts as `scheduled`. The worker runs `pg_dump` for Postgres, or
-`mysqldump`/`mariadb-dump --single-transaction` for MySQL and MariaDB, uploads the dump when an
-S3-compatible bucket is configured, then restores it into an isolated instance of the same engine.
-The backup becomes `verified` only when that restore succeeds and every table has the same row
-count it had when the dump was taken; otherwise it stays failed and records the first difference.
-Postgres counts are taken in the same snapshot as the dump; MySQL and MariaDB count every table
-from the source before the dump and compare against the restored copy, so writes during the dump
-fail the check instead of passing a divergent copy. Each database has its own schedule and
+A backup row starts as `scheduled`. The worker runs `pg_dump` for Postgres,
+`mysqldump`/`mariadb-dump --single-transaction` for MySQL and MariaDB, `mongodump --archive
+--gzip` for MongoDB and a Redis `--rdb` snapshot for Redis, uploads the dump when an
+S3-compatible bucket is configured, then restores it into an isolated instance of the same
+engine. The backup becomes `verified` only when that restore succeeds and every table has the
+same row count it had when the dump was taken; Redis compares the key count and a SHA-256 digest
+over every key, type and DUMP value, and MongoDB compares each collection's document count.
+Otherwise it stays failed and records the first difference. Postgres counts are taken in the
+same snapshot as the dump; MySQL, MariaDB and MongoDB count from the source before the dump and
+compare against the restored copy, so writes during the dump fail the check instead of passing a
+divergent copy. Each database has its own schedule and
 retention window, and the panel shows the recorded history rather than a synthesized verdict.
 
 The same rule applies to deploys: a container is moved into service only after its health check
@@ -179,10 +182,10 @@ procedure.
 - Also works: storage providers. An S3-compatible bucket saved per organization (keys encrypted at rest,
   never returned) becomes the destination of verified database backups; the oldest saved provider is
   active, and the install's ENERTHYA_S3_* environment is the fallback when none is saved.
-- Also works: managed Postgres, MySQL 8.4 and MariaDB 11 databases created in one step and
-  reachable by name from the applications of the same environment, scheduled backups to
-  S3-compatible storage, each one verified by an actual restore, with an interval and a retention
-  window per database.
+- Also works: managed Postgres, MySQL 8.4, MariaDB 11, MongoDB 8.0/7.0 and Redis 7.4/7.2
+  databases created in one step and reachable by name from the applications of the same
+  environment, scheduled backups to S3-compatible storage, each one verified by an actual
+  restore, with an interval and a retention window per database.
 - Also works: a daily copy of the panel's own database, verified by a restore like any other backup.
   `install.sh --restore` brings a lost panel back on a new server, given the copy and the
   `ENCRYPTION_KEY`. See [Back up and restore the panel](docs/install.md#back-up-and-restore-the-panel).

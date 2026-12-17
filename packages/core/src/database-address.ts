@@ -7,6 +7,19 @@ export function databaseContainerName(id: string): string {
 
 export type DatabaseCredentials = { username: string; password: string; database: string };
 
+function connectionUrl(
+  spec: (typeof DATABASE_ENGINES)[ManagedEngine],
+  login: string,
+  host: string,
+  port: number,
+  database: string,
+): string {
+  if (spec.scheme === "mongodb") {
+    return `${spec.scheme}://${login}@${host}:${port}/${database}?authSource=admin`;
+  }
+  return `${spec.scheme}://${login}@${host}:${port}/${database}`;
+}
+
 /**
  * The two ways to reach a managed database. An application runs in its own
  * container, where 127.0.0.1 is the container itself, so it needs the name and
@@ -22,7 +35,13 @@ export function databaseUrls(
   const spec = DATABASE_ENGINES[engine];
   const login = `${encodeURIComponent(credentials.username)}:${encodeURIComponent(credentials.password)}`;
   return {
-    fromApplications: `${spec.scheme}://${login}@${databaseContainerName(id)}:${spec.port}/${credentials.database}`,
-    fromHost: `${spec.scheme}://${login}@127.0.0.1:${hostPort}/${credentials.database}`,
+    fromApplications: connectionUrl(
+      spec,
+      login,
+      databaseContainerName(id),
+      spec.port,
+      credentials.database,
+    ),
+    fromHost: connectionUrl(spec, login, "127.0.0.1", hostPort, credentials.database),
   };
 }

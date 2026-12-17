@@ -10,7 +10,7 @@ export const managedDatabaseSchema = z
       .max(40, "Use at most 40 characters.")
       .regex(/^[a-z][a-z0-9-]*$/, "Use lowercase letters, digits and dashes."),
     environmentId: z.string().min(1, "Choose an environment."),
-    engine: z.enum(["postgres", "mysql", "mariadb"]).default("postgres"),
+    engine: z.enum(["postgres", "mysql", "mariadb", "mongodb", "redis"]).default("postgres"),
     version: z.string().trim().min(1, "Choose a version.").default("17"),
     /** The server the database runs on. Empty or absent means this machine. */
     serverId: z

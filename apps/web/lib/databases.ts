@@ -111,7 +111,7 @@ export async function createManagedDatabase(
   const credentials = {
     username: DATABASE_ENGINES[engine].username,
     password: randomBytes(24).toString("base64url"),
-    database: input.name.replace(/-/g, "_"),
+    database: engine === "redis" ? "0" : input.name.replace(/-/g, "_"),
   };
 
   await insertManagedDatabase(db, {

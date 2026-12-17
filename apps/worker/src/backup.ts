@@ -1,4 +1,4 @@
-import { createHash } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
 import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import {
@@ -14,6 +14,7 @@ import {
   execCapture,
   execInContainer,
   type RuntimeConnection,
+  stopAndRemove,
 } from "@enerthya/core/runtime";
 import { getObject, putObject } from "@enerthya/core/s3";
 import {
@@ -27,8 +28,20 @@ import {
 } from "@enerthya/db";
 import tar from "tar-fs";
 import { withDatabaseSnapshot } from "./database-snapshot";
-import { tableRowCounts, verifyDump, verifyMysqlDump } from "./dump-verification";
+import {
+  tableRowCounts,
+  verifyDump,
+  verifyMongoDump,
+  verifyMysqlDump,
+  verifyRedisDump,
+} from "./dump-verification";
 import { logger } from "./log";
+import {
+  mongoCollectionCounts,
+  mongoDropDatabase,
+  mongoDumpArchive,
+  mongoRestoreArchive,
+} from "./mongo";
 import {
   mysqlCreateDatabase,
   mysqlDropDatabase,
@@ -37,6 +50,7 @@ import {
   mysqlTableRowCounts,
 } from "./mysql";
 import { notifyBackupFailure, notifyBackupRecovery } from "./notify";
+import { redisGenerateRdb, redisKeyDigest, redisStartThrowaway } from "./redis";
 import { connectHost, connectServerById } from "./server-runtime";
 import { resolveS3Config } from "./storage-provider";
 
@@ -104,6 +118,7 @@ export async function runBackup(backupId: string): Promise<void> {
     const engine = backup.engine;
     let dumpOutput: Buffer;
     let sourceRows: TableRows[];
+    let contentDigest: string | undefined;
     if (engine === "postgres") {
       const snapshot = await withDatabaseSnapshot(
         client,
@@ -127,6 +142,26 @@ export async function runBackup(backupId: string): Promise<void> {
       }
       dumpOutput = snapshot.dump.output;
       sourceRows = snapshot.sourceRows;
+    } else if (engine === "mongodb") {
+      sourceRows = await mongoCollectionCounts(
+        runtime,
+        source.Id,
+        credentials.database,
+        credentials.username,
+        credentials.password,
+      );
+      dumpOutput = await mongoDumpArchive(
+        runtime,
+        source.Id,
+        credentials.database,
+        credentials.username,
+        credentials.password,
+      );
+    } else if (engine === "redis") {
+      const snapshot = await redisKeyDigest(runtime, source.Id, credentials.password);
+      sourceRows = [{ table: "keys", rows: snapshot.keys }];
+      contentDigest = snapshot.digest;
+      dumpOutput = await redisGenerateRdb(runtime, source.Id, credentials.password, backupId);
     } else {
       const spec = DATABASE_ENGINES[engine];
       sourceRows = await mysqlTableRowCounts(
@@ -172,6 +207,23 @@ export async function runBackup(backupId: string): Promise<void> {
         image: `postgres:${backup.version}-alpine`,
         expected: sourceRows,
       });
+    } else if (engine === "mongodb") {
+      await verifyMongoDump(runtime, {
+        id: backupId,
+        directory: BACKUP_DIR,
+        fileName: `${backupId}.dump`,
+        image: databaseImage(engine, backup.version),
+        database: credentials.database,
+        expected: sourceRows,
+      });
+    } else if (engine === "redis") {
+      await verifyRedisDump(runtime, {
+        id: backupId,
+        directory: BACKUP_DIR,
+        fileName: `${backupId}.dump`,
+        image: databaseImage(engine, backup.version),
+        expected: { keys: sourceRows[0]?.rows ?? 0, digest: contentDigest ?? "" },
+      });
     } else {
       await verifyMysqlDump(runtime, {
         id: backupId,
@@ -205,6 +257,7 @@ export async function runBackup(backupId: string): Promise<void> {
       sizeBytes: dumpOutput.length,
       verifiedAt: new Date(),
       tableCounts: sourceRows,
+      ...(contentDigest ? { contentDigest } : {}),
       finishedAt: new Date(),
       error: `sha256 ${checksum}; ${describeVerifiedRestore(sourceRows)}`,
     });
@@ -282,7 +335,48 @@ export async function runRestore(backupId: string): Promise<void> {
     }
     const engine = backup.engine;
     let restoredRows: TableRows[];
-    if (engine === "postgres") {
+    if (engine === "redis") {
+      const restorePassword = randomBytes(18).toString("hex");
+      const restoreLabel = backupId;
+      const restoreContainer = await redisStartThrowaway(runtime, {
+        containerName: `enerthya-restore-${backupId.slice(0, 8)}`,
+        image: databaseImage("redis", backup.version),
+        labelKey: "enerthya.restore",
+        labelValue: restoreLabel,
+        directory: BACKUP_DIR,
+        fileName,
+        password: restorePassword,
+      });
+      const restored = await redisKeyDigest(runtime, restoreContainer, restorePassword);
+      if (backup.contentDigest && restored.digest !== backup.contentDigest) {
+        throw new Error(
+          `Restore comparison failed: the restored keys do not match the dump digest (${restored.digest.slice(0, 12)} vs ${backup.contentDigest.slice(0, 12)}).`,
+        );
+      }
+      restoredRows = [{ table: "keys", rows: restored.keys }];
+    } else if (engine === "mongodb") {
+      await mongoDropDatabase(
+        runtime,
+        source.Id,
+        target,
+        credentials.username,
+        credentials.password,
+      );
+      await mongoRestoreArchive(runtime, source.Id, {
+        archivePath: remote,
+        fromDb: credentials.database,
+        toDb: target,
+        username: credentials.username,
+        password: credentials.password,
+      });
+      restoredRows = await mongoCollectionCounts(
+        runtime,
+        source.Id,
+        target,
+        credentials.username,
+        credentials.password,
+      );
+    } else if (engine === "postgres") {
       await execInContainer(runtime.client, source.Id, [
         "dropdb",
         "-U",
@@ -407,6 +501,23 @@ export async function dropRestore(backupId: string): Promise<void> {
   const runtime = await connectServerById(backup.serverId);
 
   const credentials = JSON.parse(decryptSecret(backup.credentialsEncrypted)) as Credentials;
+  if (!isManagedEngine(backup.engine)) {
+    throw new Error(`Restores are not implemented for the ${backup.engine} engine yet.`);
+  }
+  if (backup.engine === "redis") {
+    const containers = await runtime.client.listContainers({
+      all: true,
+      filters: { label: [`enerthya.restore=${backupId}`] },
+    });
+    for (const container of containers) {
+      await stopAndRemove(runtime.client, container.Id);
+    }
+    await updateBackup(db, backupId, {
+      restoreState: "dropped",
+      restoreNote: `Dropped ${target}.`,
+    });
+    return;
+  }
   const [source] = await runtime.client.listContainers({
     filters: { label: [`enerthya.database=${backup.databaseId}`] },
   });
@@ -418,9 +529,6 @@ export async function dropRestore(backupId: string): Promise<void> {
     return;
   }
 
-  if (!isManagedEngine(backup.engine)) {
-    throw new Error(`Restores are not implemented for the ${backup.engine} engine yet.`);
-  }
   if (backup.engine === "postgres") {
     const code = await execInContainer(runtime.client, source.Id, [
       "dropdb",
@@ -430,6 +538,8 @@ export async function dropRestore(backupId: string): Promise<void> {
       target,
     ]);
     if (code !== 0) throw new Error("The database server refused to drop the restore database.");
+  } else if (backup.engine === "mongodb") {
+    await mongoDropDatabase(runtime, source.Id, target, credentials.username, credentials.password);
   } else {
     await mysqlDropDatabase(
       runtime,

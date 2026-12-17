@@ -28,6 +28,7 @@ export type BackupJobRow = {
   status: (typeof backups.$inferSelect)["status"];
   destination: (typeof backups.$inferSelect)["destination"];
   storagePath: string | null;
+  contentDigest: string | null;
   tableCounts: { table: string; rows: number }[] | null;
   restoreState: string | null;
   restoredDatabase: string | null;
@@ -96,6 +97,7 @@ export async function updateBackup(
     status?: BackupSummary["status"];
     destination?: BackupSummary["destination"];
     storagePath?: string;
+    contentDigest?: string;
     sizeBytes?: number;
     verifiedAt?: Date;
     tableCounts?: { table: string; rows: number }[];
@@ -165,6 +167,7 @@ export async function selectBackupJob(
       status: backups.status,
       destination: backups.destination,
       storagePath: backups.storagePath,
+      contentDigest: backups.contentDigest,
       tableCounts: backups.tableCounts,
       restoreState: backups.restoreState,
       restoredDatabase: backups.restoredDatabase,

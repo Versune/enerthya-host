@@ -374,6 +374,8 @@ export const backups = pgTable(
     status: backupStatus("status").notNull().default("scheduled"),
     destination: backupDestination("destination").notNull().default("s3"),
     storagePath: text("storage_path"),
+    /** SHA-256 of the Redis key/value digest for engines that verify by content. */
+    contentDigest: text("content_digest"),
     sizeBytes: bigint("size_bytes", { mode: "number" }),
     /** Set only after the dump was restored into a throwaway server. */
     verifiedAt: timestamp("verified_at", { withTimezone: true }),

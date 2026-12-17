@@ -10,7 +10,9 @@ import {
 } from "@enerthya/core/runtime";
 import tar from "tar-fs";
 import { parseTableRows, TABLE_ROWS_QUERY } from "./database-snapshot";
+import { mongoCollectionCounts, mongoRestoreArchive, waitForMongo } from "./mongo";
 import { mysqlRestoreFile, mysqlTableRowCounts, waitForMysql } from "./mysql";
+import { redisKeyDigest, redisStartThrowaway } from "./redis";
 
 const READY_TIMEOUT_MS = 90_000;
 
@@ -169,5 +171,88 @@ export async function verifyMysqlDump(
     if (mismatch) throw new Error(`Restore verification failed: ${mismatch}`);
   } finally {
     await stopAndRemove(client, server.id).catch(() => undefined);
+  }
+}
+
+/**
+ * Restores a MongoDB archive into a throwaway server and compares every
+ * collection's document count with the source.
+ */
+export async function verifyMongoDump(
+  runtime: RuntimeConnection,
+  dump: {
+    id: string;
+    directory: string;
+    fileName: string;
+    image: string;
+    database: string;
+    expected: TableRows[];
+  },
+): Promise<void> {
+  const { client } = runtime;
+  const password = randomBytes(24).toString("hex");
+  const server = await createAndStart(client, {
+    name: `enerthya-verify-${dump.id.slice(0, 8)}`,
+    image: dump.image,
+    containerPort: 27017,
+    publishPort: false,
+    restartPolicy: "no",
+    memoryMb: 1024,
+    nanoCpus: 1_000_000_000,
+    pidsLimit: 512,
+    labels: { "enerthya.managed": "true", "enerthya.verification": dump.id },
+    env: [`MONGO_INITDB_ROOT_USERNAME=root`, `MONGO_INITDB_ROOT_PASSWORD=${password}`],
+  });
+  try {
+    await waitForMongo(runtime, server.id, "root", password);
+    const archive = tar.pack(dump.directory, { entries: [dump.fileName] });
+    await client.getContainer(server.id).putArchive(archive, { path: "/tmp" });
+    await mongoRestoreArchive(runtime, server.id, {
+      archivePath: `/tmp/${dump.fileName}`,
+      fromDb: dump.database,
+      username: "root",
+      password,
+    });
+    const rows = await mongoCollectionCounts(runtime, server.id, dump.database, "root", password);
+    const mismatch = compareTableRows(dump.expected, rows);
+    if (mismatch) throw new Error(`Restore verification failed: ${mismatch}`);
+  } finally {
+    await stopAndRemove(client, server.id).catch(() => undefined);
+  }
+}
+
+/**
+ * Boots a throwaway Redis from the RDB and compares both the key count and the
+ * key/value digest with the source snapshot.
+ */
+export async function verifyRedisDump(
+  runtime: RuntimeConnection,
+  dump: {
+    id: string;
+    directory: string;
+    fileName: string;
+    image: string;
+    expected: { keys: number; digest: string };
+  },
+): Promise<void> {
+  const password = randomBytes(24).toString("hex");
+  const containerId = await redisStartThrowaway(runtime, {
+    containerName: `enerthya-verify-${dump.id.slice(0, 8)}`,
+    image: dump.image,
+    labelKey: "enerthya.verification",
+    labelValue: dump.id,
+    directory: dump.directory,
+    fileName: dump.fileName,
+    password,
+  });
+  try {
+    const restored = await redisKeyDigest(runtime, containerId, password);
+    if (restored.keys !== dump.expected.keys || restored.digest !== dump.expected.digest) {
+      throw new Error(
+        `Restore verification failed: the RDB had ${restored.keys} keys and digest ${restored.digest.slice(0, 12)}, expected ${dump.expected.keys} keys and ${dump.expected.digest.slice(0, 12)}.`,
+      );
+    }
+  } finally {
+    await stopAndRemove(runtime.client, containerId).catch(() => undefined);
   }
 }

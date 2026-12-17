@@ -3,6 +3,7 @@ import { decryptSecret } from "@enerthya/core/crypto";
 import { type DatabaseCredentials, databaseContainerName } from "@enerthya/core/database-address";
 import {
   DATABASE_ENGINES,
+  databaseCommand,
   databaseEnv,
   databaseImage,
   isManagedEngine,
@@ -28,6 +29,8 @@ import { Worker } from "bullmq";
 import { dropRestore, runBackup, runRestore } from "./backup";
 import { attachEnvironment } from "./environment-network";
 import { logger } from "./log";
+import { waitForMongo } from "./mongo";
+import { waitForRedis } from "./redis";
 import { connectServerById } from "./server-runtime";
 import { resolveS3Config } from "./storage-provider";
 
@@ -105,12 +108,13 @@ export async function provisionDatabase(databaseId: string): Promise<void> {
         "enerthya.database": databaseId,
       },
       env: databaseEnv(row.engine, credentials),
+      command: databaseCommand(row.engine, credentials.password),
       volumes: [{ source: row.volumeName, target: spec.dataDir }],
     });
 
     if (row.engine === "postgres") {
       await waitForPostgres(runtime, started.id);
-    } else {
+    } else if (row.engine === "mysql" || row.engine === "mariadb") {
       await waitForMysql(
         runtime,
         started.id,
@@ -118,6 +122,10 @@ export async function provisionDatabase(databaseId: string): Promise<void> {
         credentials.username,
         credentials.password,
       );
+    } else if (row.engine === "mongodb") {
+      await waitForMongo(runtime, started.id, credentials.username, credentials.password);
+    } else {
+      await waitForRedis(runtime, started.id, credentials.password);
     }
     // Applications already running in the environment can reach it right away.
     // A failure here is not a failed database: the periodic check tries again.
