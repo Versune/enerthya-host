@@ -56,6 +56,7 @@ services:
       ENERTHYA_SMTP_USER: ${ENERTHYA_SMTP_USER:-}
       ENERTHYA_SMTP_PASSWORD: ${ENERTHYA_SMTP_PASSWORD:-}
       ENERTHYA_SMTP_FROM: ${ENERTHYA_SMTP_FROM:-}
+      ENERTHYA_VERSION: ${ENERTHYA_VERSION:-}
       ENERTHYA_PANEL_BACKUP_DIR: /data/enerthya/panel-backups
     volumes:
       # Read-only: the worker writes the copies, the panel lets the owner of the

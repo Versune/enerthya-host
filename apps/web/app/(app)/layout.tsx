@@ -5,6 +5,7 @@ import { CommandPalette } from "@/components/shell/CommandPalette";
 import { Sidebar } from "@/components/shell/Sidebar";
 import { SmoothScroll } from "@/components/shell/SmoothScroll";
 import { Topbar } from "@/components/shell/Topbar";
+import { UpdateBanner } from "@/components/shell/UpdateBanner";
 import { getAuth } from "@/lib/auth";
 import { requireSession } from "@/lib/require-session";
 import { Providers } from "../providers";
@@ -30,6 +31,7 @@ export default async function DashboardLayout({ children }: { children: ReactNod
           <div className="shell__main">
             <Topbar organization={active?.name ?? "No organization"} />
             <main className="page" id="main">
+              {installOwner ? <UpdateBanner /> : null}
               {children}
             </main>
           </div>
