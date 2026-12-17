@@ -36,7 +36,8 @@ async function signIn(page: Page) {
   await page.getByLabel("Email").fill(EMAIL);
   await page.getByLabel("Password", { exact: true }).fill(PASSWORD);
   await page.getByRole("button", { name: "Sign in" }).click();
-  await expect(page.getByRole("heading", { name: ORGANIZATION })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Overview" })).toBeVisible();
+  await expect(page.getByRole("navigation", { name: "Breadcrumb" })).toContainText(ORGANIZATION);
   // The dashboard shell hydrates after the server-rendered heading. Wait for
   // the account menu to be interactive before a test clicks it.
   await expect(page.getByRole("button", { name: "Account menu" })).toHaveAttribute(
@@ -88,10 +89,13 @@ test.describe
 
       // The first visit to the dashboard compiles it. A retry cannot help here:
       // the account exists by then and registration is closed.
-      await expect(page.getByRole("heading", { name: ORGANIZATION })).toBeVisible({
+      await expect(page.getByRole("heading", { name: "Overview" })).toBeVisible({
         timeout: 30_000,
       });
-      await expect(page.getByText(`Signed in as ${NAME}`)).toBeVisible();
+      await expect(page.getByRole("navigation", { name: "Breadcrumb" })).toContainText(
+        ORGANIZATION,
+      );
+      await expect(page.getByRole("button", { name: "Account menu" })).toContainText(NAME);
     });
 
     test("signing out ends the session", async ({ page }) => {
@@ -197,7 +201,12 @@ test.describe
         await guest.getByRole("button", { name: "Create account and join" }).click();
         // "Join <organization>." also contains the name, so wait for the page.
         await expect(guest).toHaveURL(`${baseURL}/`, { timeout: 30_000 });
-        await expect(guest.getByText("Signed in as Invited Member")).toBeVisible();
+        await expect(guest.getByRole("navigation", { name: "Breadcrumb" })).toContainText(
+          ORGANIZATION,
+        );
+        await expect(guest.getByRole("button", { name: "Account menu" })).toContainText(
+          "Invited Member",
+        );
 
         // A member without write access never sees invitation links.
         await guest.goto("/members");
@@ -634,9 +643,7 @@ test.describe
     test("the command palette navigates with the keyboard", async ({ page }) => {
       await signIn(page);
 
-      const trigger = page.locator(
-        'button[aria-label="Open command palette"][data-hydrated="true"]',
-      );
+      const trigger = page.locator('button[aria-label="Search the panel"][data-hydrated="true"]');
       await expect(trigger).toBeVisible();
       await trigger.click();
       const palette = page.getByRole("dialog", { name: "Command palette" });

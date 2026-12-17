@@ -489,22 +489,32 @@
   }
 
   .sidebar__nav {
-    flex-direction: row;
-    gap: var(--s-5);
-    overflow-x: auto;
+    flex-direction: column;
+    gap: var(--s-2);
+    overflow: visible;
   }
 
-  .sidebar__group {
-    flex: none;
+  .sidebar__nav .label {
+    display: none;
   }
 
   .sidebar__group ul {
-    flex-direction: row;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--s-1);
     margin: 0;
   }
 
   .nav-item {
+    gap: 0.3rem;
+    min-height: 2.5rem;
+    padding-inline: 0.3rem;
+    font-size: 0.78125rem;
     white-space: nowrap;
+  }
+
+  .nav-item__glyph {
+    display: none;
   }
 }
 
