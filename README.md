@@ -185,10 +185,10 @@ procedure.
 - Also works: while an application does not answer, a browser gets a page that says so and tries again
   by itself, in English or Portuguese. What the application itself answers, errors included, is never
   replaced. The panel has its own screens for an unknown address and for a lost database.
-- Also works: a service-template catalog — NGINX, Uptime Kuma, Grafana and n8n — where creating a
-  template stores an image application, encrypts the variables it needs and queues the first
-  deployment. The panel reads that catalog from
-  `https://cdn.enerthya.website/enerthya-host/templates` and keeps these four when the CDN does not
+- Also works: a service-template catalog — NGINX, Uptime Kuma, Grafana, Gitea, Adminer and n8n —
+  where creating a template stores an image application, encrypts the variables it needs and
+  queues the first deployment. The panel reads that catalog from
+  `https://cdn.enerthya.website/enerthya-host/templates` and keeps these six when the CDN does not
   answer.
 - Also works: memory and CPU limits per application, 512 MB and one CPU unless you change them. A
   deployment that asks for more than the server has is refused before anything stops, and one that

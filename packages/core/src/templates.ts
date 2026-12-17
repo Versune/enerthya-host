@@ -102,6 +102,34 @@ export const SERVICE_TEMPLATES: readonly ServiceTemplate[] = [
     ],
   },
   {
+    id: "gitea",
+    name: "Gitea",
+    summary: "Self-hosted Git forge",
+    description:
+      "A light Git server with issues and pull requests, listening on port 3000 and answering its health endpoint at /api/healthz.",
+    image: "gitea/gitea:1.22.6",
+    port: 3000,
+    healthcheckPath: "/api/healthz",
+    dataPaths: ["/data"],
+    docsUrl: "https://docs.gitea.com/installation/install-with-docker",
+    caveat:
+      "Repositories and configuration are kept in a volume across deployments. The panel does not back that volume up.",
+    variables: [],
+  },
+  {
+    id: "adminer",
+    name: "Adminer",
+    summary: "Database management in one PHP file",
+    description:
+      "A small web interface for PostgreSQL, MySQL, MariaDB and other databases, listening on port 8080.",
+    image: "adminer:4.8.1",
+    port: 8080,
+    healthcheckPath: "/",
+    dataPaths: [],
+    docsUrl: "https://hub.docker.com/_/adminer",
+    variables: [],
+  },
+  {
     id: "n8n",
     name: "n8n",
     summary: "Workflow automation",
@@ -138,7 +166,7 @@ export function findServiceTemplate(id: string): ServiceTemplate | null {
 
 const TEMPLATE_ID = /^[a-z0-9][a-z0-9-]{0,40}$/;
 const VARIABLE_KEY = /^[A-Z][A-Z0-9_]{0,64}$/;
-const MAX_TEMPLATES = 32;
+const MAX_TEMPLATES = 200;
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
