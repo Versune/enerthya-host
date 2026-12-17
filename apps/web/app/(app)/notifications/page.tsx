@@ -7,6 +7,7 @@ import { ChannelActions } from "@/components/notifications/ChannelActions";
 import { ChannelEvents } from "@/components/notifications/ChannelEvents";
 import { ChannelForm } from "@/components/notifications/ChannelForm";
 import { PageHeader } from "@/components/shell/PageHeader";
+import { FormDialog } from "@/components/ui/Dialog";
 import { currentOrganization } from "@/lib/current-org";
 import { listChannels } from "@/lib/notifications";
 
@@ -72,13 +73,20 @@ export default async function NotificationsPage() {
       )}
 
       {canWrite ? (
-        <details className="add-project">
-          <summary className="btn btn--quiet">
-            <Plus size={16} strokeWidth={1.75} aria-hidden />
-            Add a channel
-          </summary>
-          <ChannelForm />
-        </details>
+        <div className="add-project">
+          <FormDialog
+            trigger={
+              <button className="btn btn--quiet" type="button">
+                <Plus size={16} strokeWidth={1.75} aria-hidden />
+                Add a channel
+              </button>
+            }
+            title="Add a channel"
+            description="Where the worker sends the events this channel is subscribed to: Discord, a webhook or email."
+          >
+            <ChannelForm />
+          </FormDialog>
+        </div>
       ) : null}
     </>
   );

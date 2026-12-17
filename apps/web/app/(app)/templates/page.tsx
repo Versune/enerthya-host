@@ -6,6 +6,7 @@ import { MotionCard } from "@/components/motion/MotionCard";
 import { Reveal } from "@/components/motion/Reveal";
 import { PageHeader } from "@/components/shell/PageHeader";
 import { TemplateForm } from "@/components/templates/TemplateForm";
+import { FormDialog } from "@/components/ui/Dialog";
 import { currentOrganization } from "@/lib/current-org";
 import { listProjects } from "@/lib/projects";
 import { loadServiceTemplates } from "@/lib/template-catalog";
@@ -78,13 +79,21 @@ export default async function TemplatesPage() {
                 </a>
 
                 {canWrite && environments.length > 0 ? (
-                  <details className="add-project">
-                    <summary className="btn btn--quiet">
-                      <Plus size={16} strokeWidth={1.75} aria-hidden />
-                      Create and deploy
-                    </summary>
-                    <TemplateForm template={template} environments={environments} />
-                  </details>
+                  <div className="add-project">
+                    <FormDialog
+                      wide
+                      trigger={
+                        <button className="btn btn--quiet" type="button">
+                          <Plus size={16} strokeWidth={1.75} aria-hidden />
+                          Create and deploy
+                        </button>
+                      }
+                      title="Create and deploy"
+                      description="Creates an application from this template, stores its variables encrypted and queues the first deployment."
+                    >
+                      <TemplateForm template={template} environments={environments} />
+                    </FormDialog>
+                  </div>
                 ) : null}
               </MotionCard>
             </li>

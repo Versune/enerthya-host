@@ -2,11 +2,13 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useState } from "react";
+import { useFormDialogClose } from "@/components/ui/Dialog";
 import { firstIssue } from "@/lib/validation/auth";
 import { domainSchema } from "@/lib/validation/domain";
 
 export function DomainForm({ applicationId }: { applicationId: string }) {
   const router = useRouter();
+  const closeDialog = useFormDialogClose();
   const id = useId();
   const [hostname, setHostname] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -38,6 +40,7 @@ export function DomainForm({ applicationId }: { applicationId: string }) {
       }
       setHostname("");
       router.refresh();
+      closeDialog?.();
     } finally {
       setSaving(false);
     }

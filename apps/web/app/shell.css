@@ -769,30 +769,14 @@
   font-size: var(--text-sm);
 }
 
-/* ---- disclosures ---------------------------------------------------------- */
+/* ---- create actions --------------------------------------------------------
+   The wrapper keeps the old disclosure's footprint (52rem column, 20px above)
+   so the trigger button sits where the summary used to. */
 
 .add-server,
 .add-project {
   max-width: 52rem;
   margin-top: var(--s-5);
-}
-
-.add-server summary,
-.add-project summary {
-  display: inline-flex;
-  width: auto;
-  list-style: none;
-  cursor: pointer;
-}
-
-.add-server summary::-webkit-details-marker,
-.add-project summary::-webkit-details-marker {
-  display: none;
-}
-
-.add-server[open] summary,
-.add-project[open] summary {
-  margin-bottom: var(--s-5);
 }
 
 .server-form,
@@ -1508,6 +1492,153 @@ html {
   }
 }
 
+/* ---- dialogs --------------------------------------------------------------
+   One action on a screen of its own: centered paper over a dimmed canvas.
+   Opaque surfaces only — the scrim is a flat colour, never glass. */
+
+.dialog__overlay {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-dialog);
+  background: var(--scrim);
+  animation: dialog-fade 160ms var(--ease);
+}
+
+.dialog__overlay[data-state="closed"] {
+  animation: dialog-fade 160ms var(--ease) reverse forwards;
+}
+
+.dialog__content {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  z-index: calc(var(--z-dialog) + 1);
+  display: flex;
+  flex-direction: column;
+  width: min(32rem, calc(100vw - 2.5rem));
+  max-height: min(40rem, calc(100vh - 5rem));
+  background: var(--paper);
+  border: 1px solid var(--rule);
+  border-radius: var(--r-2);
+  box-shadow: var(--shadow-3);
+  transform: translate(-50%, -50%);
+  animation: dialog-in 200ms var(--ease);
+}
+
+.dialog__content[data-state="closed"] {
+  animation: dialog-in 140ms var(--ease) reverse forwards;
+}
+
+.dialog__content--wide {
+  width: min(42rem, calc(100vw - 2.5rem));
+}
+
+.dialog__header {
+  flex: none;
+  padding: var(--s-5) var(--s-6) var(--s-3);
+  padding-right: calc(var(--s-10) + var(--s-3));
+  border-bottom: 1px solid var(--rule);
+}
+
+.dialog__title {
+  margin: 0;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  line-height: 1.35;
+  color: var(--ink);
+}
+
+.dialog__description {
+  margin: var(--s-2) 0 0;
+  max-width: 62ch;
+  font-size: 0.875rem;
+  line-height: 1.55;
+  color: var(--ink-60);
+}
+
+.dialog__close {
+  position: absolute;
+  top: var(--s-3);
+  right: var(--s-3);
+  display: grid;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  border: none;
+  border-radius: var(--r-1);
+  background: transparent;
+  color: var(--ink-60);
+  cursor: pointer;
+  transition:
+    background 140ms var(--ease),
+    color 140ms var(--ease);
+}
+
+.dialog__close:hover {
+  background: var(--paper-2);
+  color: var(--ink);
+}
+
+.dialog__close:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.dialog__body {
+  flex: 1;
+  min-height: 0;
+  padding: var(--s-4) var(--s-6) var(--s-6);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+/* Same fallback as the overview's host panel: the tiles sit inside the
+   dialog's own surface, so they drop the card look and become paper-2. */
+.dialog__body .stat-card {
+  padding: var(--s-3);
+  background: var(--paper-2);
+  box-shadow: none;
+  border-radius: var(--r-1);
+}
+
+.dialog__body .stat-card__value {
+  font-size: var(--text-md);
+  overflow-wrap: anywhere;
+}
+
+/* The dialog is the surface: a form inside it drops its own card. */
+.dialog__body .server-form,
+.dialog__body .project-form {
+  max-width: none;
+  margin-top: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+@keyframes dialog-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes dialog-in {
+  from {
+    opacity: 0;
+    transform: translate(-50%, calc(-50% + 4px));
+  }
+  to {
+    opacity: 1;
+    transform: translate(-50%, -50%);
+  }
+}
+
 /* ---- reduced motion --------------------------------------------------------
    One guard for every authored transition and animation in the shell. */
 
@@ -1525,10 +1656,6 @@ html {
 /* Read on demand: a full-width row under the server it belongs to. */
 .server__stats {
   grid-column: 1 / -1;
-}
-
-.server__stats[open] > summary {
-  margin-bottom: var(--s-3);
 }
 
 /* ---- scheduled task output ----------------------------------------------- */

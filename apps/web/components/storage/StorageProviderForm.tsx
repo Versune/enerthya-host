@@ -2,12 +2,14 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useState } from "react";
+import { useFormDialogClose } from "@/components/ui/Dialog";
 import { firstIssue } from "@/lib/validation/auth";
 import { storageProviderSchema } from "@/lib/validation/storage-provider";
 
 /** Saves an S3-compatible destination. The keys go encrypted and never come back. */
 export function StorageProviderForm() {
   const router = useRouter();
+  const closeDialog = useFormDialogClose();
   const ids = {
     name: useId(),
     endpoint: useId(),
@@ -66,6 +68,7 @@ export function StorageProviderForm() {
           setAccessKeyId("");
           setSecretAccessKey("");
           router.refresh();
+          closeDialog?.();
         } finally {
           setSaving(false);
         }

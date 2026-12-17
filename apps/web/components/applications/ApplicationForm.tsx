@@ -3,6 +3,7 @@
 import { DEFAULT_CPUS, DEFAULT_MEMORY_MB } from "@enerthya/core/resources";
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useState } from "react";
+import { useFormDialogClose } from "@/components/ui/Dialog";
 import { applicationSchema, type BuildType } from "@/lib/validation/application";
 import { firstIssue } from "@/lib/validation/auth";
 import { BuildField } from "./BuildField";
@@ -26,6 +27,7 @@ export function ApplicationForm({
   servers: ServerOption[];
 }) {
   const router = useRouter();
+  const closeDialog = useFormDialogClose();
   const ids = {
     name: useId(),
     environment: useId(),
@@ -128,6 +130,7 @@ export function ApplicationForm({
       setRegistryUsername("");
       setRegistryToken("");
       router.refresh();
+      closeDialog?.();
     } finally {
       setSubmitting(false);
     }

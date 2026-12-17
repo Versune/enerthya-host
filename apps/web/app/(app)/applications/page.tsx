@@ -7,6 +7,7 @@ import { ApplicationActions } from "@/components/applications/ApplicationActions
 import { ApplicationForm } from "@/components/applications/ApplicationForm";
 import { Reveal } from "@/components/motion/Reveal";
 import { PageHeader } from "@/components/shell/PageHeader";
+import { FormDialog } from "@/components/ui/Dialog";
 import { listApplications } from "@/lib/applications";
 import { currentOrganization } from "@/lib/current-org";
 import { listRollbackCandidates } from "@/lib/deployments";
@@ -109,23 +110,31 @@ export default async function ApplicationsPage() {
       )}
 
       {canWrite && environments.length > 0 ? (
-        <details className="add-project">
-          <summary className="btn btn--quiet">
-            <Plus size={16} strokeWidth={1.75} aria-hidden />
-            Create an application
-          </summary>
-          <ApplicationForm
-            environments={environments}
-            servers={servers
-              .filter((server) => server.isLocal || server.status === "ready")
-              .map((server) => ({
-                id: server.id,
-                name: server.name,
-                host: server.host,
-                isLocal: server.isLocal,
-              }))}
-          />
-        </details>
+        <div className="add-project">
+          <FormDialog
+            wide
+            trigger={
+              <button className="btn btn--quiet" type="button">
+                <Plus size={16} strokeWidth={1.75} aria-hidden />
+                Create an application
+              </button>
+            }
+            title="Create an application"
+            description="It deploys from a Git repository or a Docker image, builds, and the worker swaps it in once its health check passes."
+          >
+            <ApplicationForm
+              environments={environments}
+              servers={servers
+                .filter((server) => server.isLocal || server.status === "ready")
+                .map((server) => ({
+                  id: server.id,
+                  name: server.name,
+                  host: server.host,
+                  isLocal: server.isLocal,
+                }))}
+            />
+          </FormDialog>
+        </div>
       ) : null}
       {!canWrite ? (
         <p className="ledger__foot">Your role is read-only here. An owner or admin can create.</p>

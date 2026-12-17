@@ -3,6 +3,7 @@
 import { addHours, formatDistanceToNow } from "date-fns";
 import { useRouter } from "next/navigation";
 import { useId, useState } from "react";
+import { useFormDialogClose } from "@/components/ui/Dialog";
 
 type Props = {
   /** The route that stores the schedule; each resource family has its own. */
@@ -15,6 +16,7 @@ type Props = {
 /** Two numbers and a save: how often to back up, and how long to keep it. */
 export function ScheduleForm({ endpoint, intervalHours, retentionDays, lastBackupAt }: Props) {
   const router = useRouter();
+  const closeDialog = useFormDialogClose();
   const ids = useId();
   const [interval, setIntervalValue] = useState(
     intervalHours === null ? "" : String(intervalHours),
@@ -58,6 +60,7 @@ export function ScheduleForm({ endpoint, intervalHours, retentionDays, lastBacku
           }
           setSaved(true);
           router.refresh();
+          closeDialog?.();
         } finally {
           setPending(false);
         }
