@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.12.1](https://github.com/Versune/enerthya-host/compare/v1.12.0...v1.12.1) (2026-12-17)
+
+
+### Bug Fixes
+
+* lock the local server and read its runtime from the worker ([#320](https://github.com/Versune/enerthya-host/issues/320)) ([9e75194](https://github.com/Versune/enerthya-host/commit/9e751946a0d4b3988c5c5e35707929bcd3202c1f))
+
 ## [1.12.0](https://github.com/Versune/enerthya-host/compare/v1.11.0...v1.12.0) (2026-12-17)
 
 
