@@ -50,6 +50,7 @@ import { startProjectWorker } from "./project-worker";
 import { startProxyServer } from "./proxy-server";
 import { startRemoteProxies } from "./remote-proxies";
 import { startStatsServer } from "./stats-server";
+import { startTaskScheduler } from "./tasks";
 import { startTerminalServer } from "./terminal-server";
 
 export const WORKER_NAME = "enerthya-worker";
@@ -212,6 +213,7 @@ if (redisUrl) {
     startOrphanSweep();
     startEnvironmentNetworks();
     startBackupScheduler(redisUrl);
+    startTaskScheduler(redisUrl);
     startPanelBackups(databaseUrl);
     logger.info({ intervalMs: 300_000 }, "backup scheduler running");
     startEmailServer(databaseUrl);

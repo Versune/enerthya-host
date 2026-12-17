@@ -18,4 +18,5 @@ export * from "./published-ports";
 export * from "./registration";
 export * from "./schema";
 export * from "./servers";
+export * from "./tasks";
 export * from "./teardowns";

@@ -195,6 +195,10 @@ procedure.
 - Also works: data folders. A folder of an application is kept in a Docker volume across deployments;
   Uptime Kuma, Grafana and n8n from the catalog use one. Removing the application keeps the volume
   unless you ask for the data to go. The panel does not back these volumes up.
+- Also works: scheduled tasks and scripts. A named command runs inside the application's running
+  container on a five-field UTC cron schedule, or when an admin presses Run now. Like the web
+  terminal it runs inside the container, never on the host, and the last status, exit code and
+  output are recorded on the task.
 - Also works: Compose workloads. A `docker-compose.yml` in the repository deploys with one entry
   service taking traffic and the rest on the application network. See
   [Compose workloads](docs/compose-workloads.md) for the supported subset.

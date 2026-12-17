@@ -4,6 +4,7 @@ import { Worker } from "bullmq";
 import { logger } from "./log";
 import { publishAllRoutes } from "./proxy-server";
 import { removeApplicationEverywhere } from "./server-runtime";
+import { runApplicationTask } from "./tasks";
 
 /**
  * Stops every container of an application on every host it ran on, then
@@ -57,6 +58,10 @@ export function startApplicationWorker(redisUrl: string): Worker {
     APPLICATION_QUEUE,
     async (job) => {
       const data = job.data as ApplicationJob;
+      if (data.action === "task") {
+        await runApplicationTask(data.taskId);
+        return;
+      }
       await runApplicationRemoval(data.applicationId, data.organizationId, {
         deleteData: data.deleteData === true,
       });
@@ -69,8 +74,13 @@ export function startApplicationWorker(redisUrl: string): Worker {
   // The row stays, so the removal can be asked for again; this says why.
   worker.on("failed", (job, error) =>
     logger.error(
-      { applicationId: job?.data?.applicationId, err: error.message },
-      "application removal failed",
+      {
+        applicationId: job?.data?.applicationId,
+        taskId: job?.data?.taskId,
+        action: job?.data?.action,
+        err: error.message,
+      },
+      "application job failed",
     ),
   );
   return worker;

@@ -381,6 +381,36 @@ export const backups = pgTable(
 );
 
 /**
+ * A named command that runs inside the application's running container on a
+ * cron schedule. The command executes in the application's container, the same
+ * boundary as the web terminal, never on the host.
+ */
+export const applicationTasks = pgTable(
+  "application_task",
+  {
+    id: text("id").primaryKey(),
+    applicationId: text("application_id")
+      .notNull()
+      .references(() => applications.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    command: text("command").notNull(),
+    /** Five-field cron expression, evaluated in UTC. */
+    schedule: text("schedule").notNull(),
+    enabled: boolean("enabled").notNull().default(true),
+    /** When the scheduler last queued an occurrence. */
+    lastEnqueuedAt: timestamp("last_enqueued_at", { withTimezone: true }),
+    lastRunAt: timestamp("last_run_at", { withTimezone: true }),
+    /** running, succeeded or failed. */
+    lastStatus: text("last_status"),
+    lastOutput: text("last_output"),
+    lastError: text("last_error"),
+    createdAt,
+    updatedAt,
+  },
+  (table) => [index("application_task_application_idx").on(table.applicationId, table.createdAt)],
+);
+
+/**
  * Copies of this install's own database. It belongs to the install, not to an
  * organization: it holds every organization's rows.
  */
@@ -546,6 +576,14 @@ export const applicationsRelations = relations(applications, ({ one, many }) => 
   deployments: many(deployments),
   domains: many(domains),
   variables: many(environmentVariables),
+  tasks: many(applicationTasks),
+}));
+
+export const applicationTasksRelations = relations(applicationTasks, ({ one }) => ({
+  application: one(applications, {
+    fields: [applicationTasks.applicationId],
+    references: [applications.id],
+  }),
 }));
 
 export const deploymentsRelations = relations(deployments, ({ one, many }) => ({

@@ -22,6 +22,7 @@ See the [latest published release](https://github.com/Versune/enerthya-host/rele
 | Domains on a remote server | a Caddy the worker keeps on that server, given only its own routes; it follows the ports after a reboot. Proven against a separate Docker host; a public certificate on a second machine is not proven yet |
 | Projects | projects with production/staging environments; writes gated by owner/admin |
 | Applications | repository or image attached to an environment, with build type, port and healthcheck path; unique slug per environment |
+| Scheduled tasks | named commands run inside the application's running container on a five-field UTC cron schedule or on demand, with the last status and output recorded |
 | Templates | a curated catalog — NGINX, Uptime Kuma, Grafana and n8n — that creates an image application, stores its variables encrypted and queues the first deployment |
 | Backups | `pg_dump`, a restore into a throwaway server before it counts, and upload to an S3-compatible bucket when configured |
 | Managed Postgres | one-click database with its own volume and a generated password, provisioned by the worker on this machine or on a ready remote server, where its backups are also restored and checked |

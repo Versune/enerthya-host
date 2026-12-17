@@ -18,13 +18,23 @@ export type DatabaseJob =
   | { backupId: string; action: "backup"; databaseId?: never; organizationId?: never }
   | { backupId: string; action: "restore"; databaseId?: never; organizationId?: never }
   | { backupId: string; action: "drop-restore"; databaseId?: never; organizationId?: never };
-export type ApplicationJob = {
-  applicationId: string;
-  organizationId: string;
-  action: "remove";
-  /** Also destroy the application's volumes. Absent means keep them. */
-  deleteData?: boolean;
-};
+export type ApplicationJob =
+  | {
+      applicationId: string;
+      organizationId: string;
+      action: "remove";
+      /** Also destroy the application's volumes. Absent means keep them. */
+      deleteData?: boolean;
+      taskId?: never;
+    }
+  | {
+      applicationId?: never;
+      organizationId?: never;
+      action: "task";
+      /** The scheduled task row to run. */
+      taskId: string;
+      deleteData?: never;
+    };
 export type ProjectJob = {
   projectId: string;
   organizationId: string;
@@ -243,6 +253,27 @@ export async function enqueueProjectRemoval(
         // The id is fixed, so a failed job left behind would swallow the next
         // request to remove the same thing.
         removeOnFail: true,
+      },
+    );
+  } finally {
+    await queue.close();
+  }
+}
+
+/** Queues one run of a scheduled task; the id carries the attempt time. */
+export async function enqueueApplicationTaskJob(redisUrl: string, taskId: string): Promise<void> {
+  const queue = new Queue<ApplicationJob>(APPLICATION_QUEUE, {
+    connection: redisConnection(redisUrl),
+  });
+  try {
+    await queue.add(
+      "task",
+      { taskId, action: "task" },
+      {
+        jobId: `task-${taskId}-${Date.now()}`,
+        attempts: 1,
+        removeOnComplete: 100,
+        removeOnFail: 100,
       },
     );
   } finally {

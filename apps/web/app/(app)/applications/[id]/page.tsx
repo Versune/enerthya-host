@@ -1,10 +1,12 @@
 import { describeLimits } from "@enerthya/core/resources";
 import { roleAtLeast } from "@enerthya/core/roles";
-import { ArrowLeft, Boxes, Globe, KeyRound } from "lucide-react";
+import { ArrowLeft, Boxes, Clock, Globe, KeyRound } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { ApplicationSettings } from "@/components/applications/ApplicationSettings";
+import { ApplicationTaskActions } from "@/components/applications/ApplicationTaskActions";
+import { ApplicationTaskForm } from "@/components/applications/ApplicationTaskForm";
 import { ContainerLogs } from "@/components/applications/ContainerLogs";
 import { ContainerStats } from "@/components/applications/ContainerStats";
 import { DomainActions } from "@/components/applications/DomainActions";
@@ -26,6 +28,7 @@ import { currentOrganization } from "@/lib/current-org";
 import { latestDeployment, listDeploymentServices } from "@/lib/deployments";
 import { listDomains } from "@/lib/domains";
 import { listEnvVars } from "@/lib/env-vars";
+import { listApplicationTasks } from "@/lib/tasks";
 
 export const dynamic = "force-dynamic";
 
@@ -41,11 +44,12 @@ export default async function ApplicationPage({ params }: { params: Promise<{ id
   const application = await getApplication(context.organization.id, id);
   if (!application) notFound();
 
-  const [envVars, hook, domainList, deployKey] = await Promise.all([
+  const [envVars, hook, domainList, deployKey, tasks] = await Promise.all([
     listEnvVars(context.organization.id, id),
     getDeployHook(context.organization.id, id),
     listDomains(context.organization.id, id),
     getDeployKeyPublic(context.organization.id, id),
+    listApplicationTasks(context.organization.id, id),
   ]);
   const canWrite = roleAtLeast(context.role, "admin");
   // A row with no server, or the local row, deploys here. Anything else runs
@@ -209,6 +213,82 @@ export default async function ApplicationPage({ params }: { params: Promise<{ id
             This application deploys an image, so there is nothing to hook a push to.
           </p>
         )}
+      </section>
+
+      <section className="page__section">
+        <h2 className="section-head__title">Tasks and cron</h2>
+        <p className="page__lede">
+          A task is a named command run inside the application&apos;s running container on a
+          five-field UTC cron schedule, or on demand. Like the web terminal, it runs inside the
+          container and never on the host.
+        </p>
+
+        {tasks.length === 0 ? (
+          <div className="empty">
+            <strong className="label">No tasks</strong>
+            <p>
+              {canWrite
+                ? "Add one below. The worker runs it on its schedule and records the last result."
+                : "An admin can add scheduled tasks here."}
+            </p>
+          </div>
+        ) : (
+          <ul className="projects" aria-label="Scheduled tasks">
+            {tasks.map((task) => (
+              <li className="project" key={task.id}>
+                <div className="project__id">
+                  <span className="project__name">{task.name}</span>
+                  <span className="deployment__meta">
+                    <Clock size={12} strokeWidth={1.75} aria-hidden /> <code>{task.schedule}</code>
+                    {" · "}
+                    <code>{task.command}</code>
+                    {task.enabled ? "" : " · disabled"}
+                  </span>
+                  {task.lastRunAt ? (
+                    <span className="deployment__meta">
+                      last run {task.lastRunAt.toISOString().replace("T", " ").slice(0, 16)} UTC
+                      {task.lastError ? ` · ${task.lastError}` : ""}
+                    </span>
+                  ) : null}
+                  {task.lastOutput ? (
+                    <details className="add-project">
+                      <summary className="btn btn--quiet">Last output</summary>
+                      <pre className="task-output">{task.lastOutput}</pre>
+                    </details>
+                  ) : null}
+                </div>
+                {canWrite ? (
+                  <ApplicationTaskActions
+                    taskId={task.id}
+                    name={task.name}
+                    enabled={task.enabled}
+                  />
+                ) : null}
+                <span
+                  className={`env-chip${
+                    task.lastStatus === "failed"
+                      ? " env-chip--failed"
+                      : task.lastStatus === "succeeded"
+                        ? " env-chip--verified"
+                        : ""
+                  }`}
+                >
+                  {task.lastStatus ?? "never ran"}
+                </span>
+              </li>
+            ))}
+          </ul>
+        )}
+
+        {canWrite ? (
+          <details className="add-project">
+            <summary className="btn btn--quiet">
+              <Clock size={16} strokeWidth={1.75} aria-hidden />
+              Add a task
+            </summary>
+            <ApplicationTaskForm applicationId={application.id} />
+          </details>
+        ) : null}
       </section>
 
       <section className="page__section">
