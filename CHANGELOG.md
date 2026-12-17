@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.11.0](https://github.com/Versune/enerthya-host/compare/v1.10.0...v1.11.0) (2026-12-17)
+
+
+### Features
+
+* registry credentials, disk alerts, runtime log search and more templates ([#316](https://github.com/Versune/enerthya-host/issues/316)) ([4010844](https://github.com/Versune/enerthya-host/commit/4010844718575d10312d1163f52ba6243bd5c999))
+
 ## [1.10.0](https://github.com/Versune/enerthya-host/compare/v1.9.0...v1.10.0) (2026-12-17)
 
 
