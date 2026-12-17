@@ -621,6 +621,17 @@
   justify-content: flex-end;
 }
 
+/* The local server: no remove control, and the row says why. */
+.server__locked {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  min-height: 2rem;
+  color: var(--ink-45);
+  font-size: var(--text-sm);
+  white-space: nowrap;
+}
+
 /* A form opened in place must not stretch the buttons beside it. */
 .project__actions:has(> .form) { align-items: flex-start; }
 

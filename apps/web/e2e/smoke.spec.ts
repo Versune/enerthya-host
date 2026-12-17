@@ -128,6 +128,7 @@ test.describe
       await expect(page).toHaveURL(/\/servers$/);
       await expect(page.getByRole("heading", { name: "1 server." })).toBeVisible();
       await expect(page.getByText("This machine")).toBeVisible();
+      await expect(page.getByText("Locked")).toBeVisible();
 
       await page.getByRole("link", { name: "Projects" }).click();
       await expect(page).toHaveURL(/\/projects$/);
@@ -266,6 +267,15 @@ test.describe
 
       const db = suiteDatabase();
       try {
+        // The machine the panel runs on is locked: the API refuses to drop it.
+        const rows =
+          (await db.$client`select id from server where is_local = true limit 1`) as Array<{
+            id: string;
+          }>;
+        const locked = await page.request.delete(`/api/servers/${rows[0]?.id}`);
+        expect(locked.status()).toBe(409);
+        expect(((await locked.json()) as { error?: string }).error).toContain("cannot be removed");
+
         await db.$client`update server set status = 'ready' where name = 'E2E Box'`;
         await row.getByRole("button", { name: "Serve domains" }).click();
         await expect(row).toContainText("Starting its proxy…");

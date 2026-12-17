@@ -1,5 +1,6 @@
 "use client";
 
+import { Lock } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
@@ -99,9 +100,17 @@ export function ServerActions({
           {pending === "forget" ? "Forgetting…" : "Forget key"}
         </button>
       ) : null}
-      {/* The local host is the machine this panel runs on: it is not a row the
-          operator can drop, so the control is not drawn for it. */}
-      {isLocal ? null : (
+      {/* The local host is where this panel runs: removing it would leave the
+          install unable to reach its own containers, so it is locked instead. */}
+      {isLocal ? (
+        <span
+          className="server__locked"
+          title="The panel runs on this machine and reaches its own containers through it."
+        >
+          <Lock size={13} strokeWidth={1.75} aria-hidden />
+          Locked
+        </span>
+      ) : (
         <button
           className="btn btn--quiet"
           type="button"

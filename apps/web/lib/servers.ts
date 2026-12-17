@@ -87,6 +87,13 @@ export async function deleteServer(organizationId: string, id: string): Promise<
   const db = getDb();
   const row = await findServer(db, organizationId, id);
   if (!row) return false;
+  // The panel runs on this machine and reaches its own containers through this
+  // row: without it the install can no longer talk to itself.
+  if (row.isLocal) {
+    throw new ServerRefusal(
+      "This machine is where the panel runs and cannot be removed: the install reaches its own containers through it.",
+    );
+  }
   // Without the row nobody can reach that proxy again, and it would keep the
   // ports. A server that is gone for good has to be removable all the same.
   if (row.status === "ready" && row.proxyInstalled) {
