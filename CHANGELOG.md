@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.12.0](https://github.com/Versune/enerthya-host/compare/v1.11.0...v1.12.0) (2026-12-17)
+
+
+### Features
+
+* **web:** open panel actions in dialog screens ([#318](https://github.com/Versune/enerthya-host/issues/318)) ([47c539d](https://github.com/Versune/enerthya-host/commit/47c539d1887887db9654c51cf836f7f1f72ca3d9))
+
 ## [1.11.0](https://github.com/Versune/enerthya-host/compare/v1.10.0...v1.11.0) (2026-12-17)
 
 
