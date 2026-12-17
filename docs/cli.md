@@ -27,16 +27,18 @@ The bundle is written to `packages/cli/dist/enerthya-host.mjs`, an executable ES
    enerthya-host connect https://panel.example.com enerthya_…
    ```
 
-The CLI checks the key against the panel before saving it, to
-`~/.config/enerthya-host/config.json` with mode 0600. The command also prints how many applications
-the key can see. Ticking **Can deploy and roll back** when creating the key gives it the deploy and
-rollback commands; leave it unticked for a key that only reads.
+The CLI checks the key against the panel before saving the connection to
+`~/.config/enerthya-host/config.json` (mode 0600; `XDG_CONFIG_HOME` changes the config directory).
+The command also prints how many applications the key can see. Ticking **Can deploy and roll back**
+when creating the key gives it the deploy and rollback commands; leave it unticked for a key that
+only reads.
 
-The address comes from `BETTER_AUTH_URL`. Over plain http the key can be read on the way, as with
-MCP.
+The panel's address is the one it expects from its own `BETTER_AUTH_URL` environment variable; the
+CLI does not read that variable. Over plain http the key can be read on the way, as with MCP.
 
-`ENERTHYA_URL` and `ENERTHYA_KEY` override the saved connection when both are set. Do not put a key
-in a shell history you do not want it in; the saved connection is the normal way.
+`ENERTHYA_URL` and `ENERTHYA_KEY` override the saved connection when both are set; setting only one
+is an error and the command exits 1. Do not put a key in a shell history you do not want it in; the
+saved connection is the normal way.
 
 ## Commands
 
