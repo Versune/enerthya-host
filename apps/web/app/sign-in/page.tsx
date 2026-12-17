@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { AuthScreen } from "@/components/AuthScreen";
 import { SignInForm } from "@/components/SignInForm";
 import { getAuth } from "@/lib/auth";
+import { safeNextPath } from "@/lib/next-path";
 
 export const dynamic = "force-dynamic";
 
@@ -11,9 +12,15 @@ export const metadata: Metadata = {
   title: "Sign in — Enerthya Host",
 };
 
-export default async function SignInPage() {
+export default async function SignInPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ next?: string | string[] }>;
+}) {
+  const params = await searchParams;
+  const next = safeNextPath(params.next);
   const session = await getAuth().api.getSession({ headers: await headers() });
-  if (session) redirect("/");
+  if (session) redirect(next);
 
   return (
     <AuthScreen
@@ -39,7 +46,7 @@ export default async function SignInPage() {
         },
       ]}
     >
-      <SignInForm />
+      <SignInForm next={next} />
     </AuthScreen>
   );
 }

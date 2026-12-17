@@ -11,6 +11,7 @@ const EXPECTED_TABLES = [
   "application_metric",
   "application_task",
   "backup",
+  "cli_login_code",
   "database",
   "deployment",
   "deployment_attempt",

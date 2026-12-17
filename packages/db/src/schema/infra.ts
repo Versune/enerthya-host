@@ -14,7 +14,7 @@ import {
   timestamp,
   uniqueIndex,
 } from "drizzle-orm/pg-core";
-import { members, organizations } from "./auth";
+import { members, organizations, users } from "./auth";
 import {
   applicationKind,
   applicationSource,
@@ -408,6 +408,33 @@ export const backups = pgTable(
     createdAt,
   },
   (table) => [index("backup_database_idx").on(table.databaseId, table.createdAt)],
+);
+
+/**
+ * A short-lived, single-use code the browser hands to the CLI's loopback
+ * listener. Only the SHA-256 of the code is stored; redeeming deletes the row.
+ */
+export const cliLoginCodes = pgTable(
+  "cli_login_code",
+  {
+    id: text("id").primaryKey(),
+    /** SHA-256 of the code. The code itself is kept nowhere. */
+    codeHash: text("code_hash").notNull(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    organizationId: text("organization_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    canDeploy: boolean("can_deploy").notNull().default(false),
+    days: integer("days").notNull(),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+    createdAt,
+  },
+  (table) => [
+    uniqueIndex("cli_login_code_hash_idx").on(table.codeHash),
+    index("cli_login_code_expires_idx").on(table.expiresAt),
+  ],
 );
 
 /** What one captured data folder held, recorded when the backup was verified. */

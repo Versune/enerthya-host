@@ -32,6 +32,7 @@ See the [latest published release](https://github.com/Versune/enerthya-host/rele
 | Metrics | CPU and memory per running container, read on demand, and once a minute into Postgres for seven days; a time nobody could measure is a gap in the line |
 | Notifications | Discord, generic webhook or email on `deployment.failed`, `application.failed`, `memory.high`, `disk.high`, `backup.failed` and `domain.failed`, chosen per channel and changeable later; the destination is encrypted at rest |
 | Assistant access | MCP over HTTP at `/api/mcp`: reading, and deploying or rolling back when the key was given that permission, with one expiring key per assistant that opens one organization; checked with Claude Code and both generations of the official client: [docs/mcp.md](docs/mcp.md) |
+| Companion CLI | `enerthya-host` in `packages/cli`: signs in through the panel and reads applications, deployments, logs, domains, databases and backups through the same MCP endpoint, and deploys or rolls back with a key that lets it: [docs/cli.md](docs/cli.md) |
 | Container log | the running container's output, requested over a Postgres channel and tailed by the worker |
 | Log search and retention | search stored deployment output and collected container output per organization on the Logs page; the worker collects container lines once a minute; each application chooses a retention window (default 7 days, 0 keeps) and the worker clears older lines hourly |
 | Deploy log | Each deployment records every step, from the claim to the swap or the failure |
@@ -56,7 +57,7 @@ See the [latest published release](https://github.com/Versune/enerthya-host/rele
 ## Not planned
 
 - A hosted/SaaS version, billing, or per-seat pricing.
-- A CLI as the primary interface; the panel is the product.
+- A CLI as the primary interface; the panel is the product. The companion CLI in `docs/cli.md` is a terminal client for the same MCP endpoint.
 - Telemetry, analytics, or third-party requests from the panel.
 - Windows-native containers; Windows runs the Linux stack in WSL2.
 

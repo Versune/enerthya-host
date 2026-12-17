@@ -5,7 +5,7 @@ import { useEffect, useId, useState } from "react";
 import { authClient } from "@/lib/auth-client";
 import { firstIssue, signInSchema } from "@/lib/validation/auth";
 
-export function SignInForm() {
+export function SignInForm({ next }: { next?: string }) {
   const ids = { email: useId(), password: useId() };
 
   const [email, setEmail] = useState("");
@@ -39,7 +39,7 @@ export function SignInForm() {
 
       // Hard navigation so the dashboard is rendered by the server with the
       // session cookie this response just set.
-      window.location.assign("/");
+      window.location.assign(next ?? "/");
     } finally {
       setSubmitting(false);
     }
@@ -91,7 +91,10 @@ export function SignInForm() {
           <LogIn size={16} strokeWidth={1.75} aria-hidden />
           {submitting ? "Signing in…" : "Sign in"}
         </button>
-        <a className="link" href="/sign-up">
+        <a
+          className="link"
+          href={next && next !== "/" ? `/sign-up?next=${encodeURIComponent(next)}` : "/sign-up"}
+        >
           First run? Create an account
         </a>
       </div>
