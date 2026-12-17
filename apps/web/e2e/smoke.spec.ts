@@ -240,18 +240,19 @@ test.describe
       await signIn(page);
       await page.goto("/servers");
 
-      const serverForm = page.locator("details.add-server").first();
-      await serverForm.locator("summary").click();
-      await expect(serverForm.locator('form[data-hydrated="true"]')).toBeVisible();
+      await page.locator("#main").getByRole("button", { name: "Add a server" }).click();
+      const dialog = page.getByRole("dialog");
+      await expect(dialog.locator('form[data-hydrated="true"]')).toBeVisible();
 
-      await serverForm.getByLabel("Name", { exact: true }).fill("E2E Box");
-      await serverForm.getByLabel("Host", { exact: true }).fill("e2e.example.com");
-      await serverForm.getByLabel("Port").fill("2222");
-      await serverForm.getByLabel("SSH user").fill("deploy");
-      await serverForm
+      await dialog.getByLabel("Name", { exact: true }).fill("E2E Box");
+      await dialog.getByLabel("Host", { exact: true }).fill("e2e.example.com");
+      await dialog.getByLabel("Port").fill("2222");
+      await dialog.getByLabel("SSH user").fill("deploy");
+      await dialog
         .getByLabel("Private key")
         .fill("-----BEGIN OPENSSH PRIVATE KEY-----\ntest\n-----END-----");
-      await serverForm.getByRole("button", { name: "Add server" }).click();
+      await dialog.getByRole("button", { name: "Add server" }).click();
+      await expect(dialog).toBeHidden();
 
       const row = page.locator(".server", { hasText: "E2E Box" });
       await expect(row).toBeVisible();
@@ -459,12 +460,13 @@ test.describe
       await signIn(page);
       await page.goto("/projects");
       await page.getByRole("heading", { name: "0 projects." }).waitFor();
-      const disclosure = page.locator("details.add-project").first();
-      await disclosure.locator("summary").click();
-      await expect(disclosure.locator('form[data-hydrated="true"]')).toBeVisible();
+      await page.locator("#main").getByRole("button", { name: "Create a project" }).click();
+      const dialog = page.getByRole("dialog");
+      await expect(dialog.locator('form[data-hydrated="true"]')).toBeVisible();
 
-      await disclosure.getByLabel("Name", { exact: true }).fill("E2E Project");
-      await disclosure.getByRole("button", { name: "Create project" }).click();
+      await dialog.getByLabel("Name", { exact: true }).fill("E2E Project");
+      await dialog.getByRole("button", { name: "Create project" }).click();
+      await expect(dialog).toBeHidden();
 
       const row = page.locator(".project", { hasText: "E2E Project" });
       await expect(row).toBeVisible();
@@ -479,28 +481,31 @@ test.describe
 
       await page.goto("/projects");
       // The route can stream its fallback and its content while the dev server
-      // recompiles, which leaves two copies of the disclosure in the DOM long
-      // enough for a strict locator to fail. Wait for the page's own heading,
-      // then take the first disclosure.
+      // recompiles, which leaves two copies of the button in the DOM long
+      // enough for a strict locator to fail. Wait for the page's own heading
+      // and click the one inside #main.
       await page.getByRole("heading", { name: "0 projects." }).waitFor();
-      const projectForm = page.locator("details.add-project").first();
-      await projectForm.locator("summary").click();
-      await expect(projectForm.locator('form[data-hydrated="true"]')).toBeVisible();
-      await projectForm.getByLabel("Name", { exact: true }).fill("App Project");
-      await projectForm.getByRole("button", { name: "Create project" }).click();
+      await page.locator("#main").getByRole("button", { name: "Create a project" }).click();
+      const projectDialog = page.getByRole("dialog");
+      await expect(projectDialog.locator('form[data-hydrated="true"]')).toBeVisible();
+      await projectDialog.getByLabel("Name", { exact: true }).fill("App Project");
+      await projectDialog.getByRole("button", { name: "Create project" }).click();
+      await expect(projectDialog).toBeHidden();
       await expect(page.getByText("App Project")).toBeVisible();
 
       await page.goto("/applications");
-      const applicationForm = page.locator("details.add-project").first();
-      await applicationForm.locator("summary").click();
-      await expect(applicationForm.locator('form[data-hydrated="true"]')).toBeVisible();
+      await page.getByRole("heading", { name: /applications?\.$/ }).waitFor();
+      await page.locator("#main").getByRole("button", { name: "Create an application" }).click();
+      const applicationDialog = page.getByRole("dialog");
+      await expect(applicationDialog.locator('form[data-hydrated="true"]')).toBeVisible();
 
-      await applicationForm.getByLabel("Name", { exact: true }).fill("E2E App");
-      await applicationForm
+      await applicationDialog.getByLabel("Name", { exact: true }).fill("E2E App");
+      await applicationDialog
         .getByLabel("Environment")
         .selectOption({ label: "App Project · production" });
-      await applicationForm.getByLabel("Repository").fill("https://github.com/example/app");
-      await applicationForm.getByRole("button", { name: "Create application" }).click();
+      await applicationDialog.getByLabel("Repository").fill("https://github.com/example/app");
+      await applicationDialog.getByRole("button", { name: "Create application" }).click();
+      await expect(applicationDialog).toBeHidden();
 
       const row = page.locator(".project", { hasText: "E2E App" });
       await expect(row).toBeVisible();
@@ -510,9 +515,9 @@ test.describe
 
       // Settings can change after creation, and survive a reload.
       await page.goto(application ?? "/applications");
-      // While a page streams in, a hidden copy of it exists outside #main.
-      const settings = page.locator("#main").locator("details", { hasText: "Edit settings" });
-      await settings.locator("summary").click();
+      // While a page streams in, a hidden copy exists outside #main.
+      await page.locator("#main").getByRole("button", { name: "Edit settings" }).click();
+      const settings = page.getByRole("dialog");
       await expect(settings.locator('form[data-hydrated="true"]')).toBeVisible();
       await settings.getByLabel("Branch").fill("release");
       await settings.getByLabel("Port").fill("8080");
@@ -521,14 +526,15 @@ test.describe
       await settings.getByLabel("Memory (MB)").fill("2048");
       await settings.getByLabel("CPUs").fill("1.5");
       await settings.getByRole("button", { name: "Save settings" }).click();
-      await expect(settings.getByText("Settings saved.")).toBeVisible();
+      await expect(settings).toBeHidden();
       await page.reload();
       await expect(page.locator(".page__lede").first()).toContainText("release");
       await expect(page.locator(".page__lede").first()).toContainText(":8080");
       await expect(page.locator(".page__lede").first()).toContainText("2 GB · 1.5 CPUs");
-      await settings.locator("summary").click();
-      await expect(settings.getByLabel("Health check path")).toHaveValue("/health");
-      await expect(settings.getByLabel("Data folders")).toHaveValue("/app/data");
+      await page.locator("#main").getByRole("button", { name: "Edit settings" }).click();
+      const reopened = page.getByRole("dialog");
+      await expect(reopened.getByLabel("Health check path")).toHaveValue("/health");
+      await expect(reopened.getByLabel("Data folders")).toHaveValue("/app/data");
 
       // A queue failure also records a deployment and must fit on the Overview.
       const deployment = await page.request.post(`/api${application}/deploy`);
