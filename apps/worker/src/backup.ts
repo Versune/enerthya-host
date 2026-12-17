@@ -5,8 +5,10 @@ import {
   compareTableRows,
   describeVerifiedRestore,
   restoreDatabaseName,
+  type TableRows,
 } from "@enerthya/core/backup-note";
 import { decryptSecret } from "@enerthya/core/crypto";
+import { DATABASE_ENGINES, databaseImage, isManagedEngine } from "@enerthya/core/database-engines";
 import {
   connectRuntime,
   execCapture,
@@ -25,8 +27,15 @@ import {
 } from "@enerthya/db";
 import tar from "tar-fs";
 import { withDatabaseSnapshot } from "./database-snapshot";
-import { tableRowCounts, verifyDump } from "./dump-verification";
+import { tableRowCounts, verifyDump, verifyMysqlDump } from "./dump-verification";
 import { logger } from "./log";
+import {
+  mysqlCreateDatabase,
+  mysqlDropDatabase,
+  mysqlEnv,
+  mysqlRestoreFile,
+  mysqlTableRowCounts,
+} from "./mysql";
 import { notifyBackupFailure, notifyBackupRecovery } from "./notify";
 import { connectHost, connectServerById } from "./server-runtime";
 
@@ -88,39 +97,90 @@ export async function runBackup(backupId: string): Promise<void> {
     // The rows are counted in the instant the dump is taken from, so an
     // application writing meanwhile cannot make a good copy look broken.
     const { client } = runtime;
-    const { dump, sourceRows } = await withDatabaseSnapshot(
-      client,
-      source.Id,
-      { user: credentials.username, database: credentials.database },
-      async (snapshot) => ({
-        sourceRows: snapshot.rows,
-        dump: await execCapture(client, source.Id, [
-          "pg_dump",
-          "-U",
+    if (!isManagedEngine(backup.engine)) {
+      throw new Error(`Backups are not implemented for the ${backup.engine} engine yet.`);
+    }
+    const engine = backup.engine;
+    let dumpOutput: Buffer;
+    let sourceRows: TableRows[];
+    if (engine === "postgres") {
+      const snapshot = await withDatabaseSnapshot(
+        client,
+        source.Id,
+        { user: credentials.username, database: credentials.database },
+        async (snapshot) => ({
+          sourceRows: snapshot.rows,
+          dump: await execCapture(client, source.Id, [
+            "pg_dump",
+            "-U",
+            credentials.username,
+            "-Fc",
+            `--snapshot=${snapshot.id}`,
+            "-d",
+            credentials.database,
+          ]),
+        }),
+      );
+      if (snapshot.dump.code !== 0) {
+        throw new Error(`pg_dump failed: ${snapshot.dump.output.toString().slice(-300)}`);
+      }
+      dumpOutput = snapshot.dump.output;
+      sourceRows = snapshot.sourceRows;
+    } else {
+      const spec = DATABASE_ENGINES[engine];
+      sourceRows = await mysqlTableRowCounts(
+        runtime,
+        source.Id,
+        engine,
+        credentials.database,
+        credentials.username,
+        credentials.password,
+      );
+      const dumped = await execCapture(
+        client,
+        source.Id,
+        [
+          spec.dump,
+          "-u",
           credentials.username,
-          "-Fc",
-          `--snapshot=${snapshot.id}`,
-          "-d",
+          "--single-transaction",
+          "--routines",
+          "--triggers",
+          "--skip-comments",
+          "--no-tablespaces",
           credentials.database,
-        ]),
-      }),
-    );
-    if (dump.code !== 0) {
-      throw new Error(`pg_dump failed: ${dump.output.toString().slice(-300)}`);
+        ],
+        { env: mysqlEnv(credentials.password) },
+      );
+      if (dumped.code !== 0) {
+        throw new Error(`${spec.dump} failed: ${dumped.output.toString().slice(-300)}`);
+      }
+      dumpOutput = dumped.output;
     }
 
-    const checksum = createHash("sha256").update(dump.output).digest("hex");
+    const checksum = createHash("sha256").update(dumpOutput).digest("hex");
     await mkdir(BACKUP_DIR, { recursive: true });
     dumpPath = join(BACKUP_DIR, `${backupId}.dump`);
-    await writeFile(dumpPath, dump.output);
+    await writeFile(dumpPath, dumpOutput);
 
-    await verifyDump(runtime, {
-      id: backupId,
-      directory: BACKUP_DIR,
-      fileName: `${backupId}.dump`,
-      image: `postgres:${backup.version}-alpine`,
-      expected: sourceRows,
-    });
+    if (engine === "postgres") {
+      await verifyDump(runtime, {
+        id: backupId,
+        directory: BACKUP_DIR,
+        fileName: `${backupId}.dump`,
+        image: `postgres:${backup.version}-alpine`,
+        expected: sourceRows,
+      });
+    } else {
+      await verifyMysqlDump(runtime, {
+        id: backupId,
+        directory: BACKUP_DIR,
+        fileName: `${backupId}.dump`,
+        image: databaseImage(engine, backup.version),
+        engine,
+        expected: sourceRows,
+      });
+    }
 
     // The dump is only worth keeping where losing this host cannot take it.
     // With a bucket configured it is uploaded and the local copy removed;
@@ -130,7 +190,7 @@ export async function runBackup(backupId: string): Promise<void> {
     let destination: "local" | "s3" = "local";
     if (s3) {
       const key = `backups/${backup.databaseId}/${backupId}.dump`;
-      await putObject(s3, key, dump.output);
+      await putObject(s3, key, dumpOutput);
       storagePath = `s3://${s3.bucket}/${key}`;
       destination = "s3";
       await rm(dumpPath, { force: true }).catch(() => undefined);
@@ -141,7 +201,7 @@ export async function runBackup(backupId: string): Promise<void> {
       status: "succeeded",
       destination,
       storagePath,
-      sizeBytes: dump.output.length,
+      sizeBytes: dumpOutput.length,
       verifiedAt: new Date(),
       tableCounts: sourceRows,
       finishedAt: new Date(),
@@ -212,37 +272,71 @@ export async function runRestore(backupId: string): Promise<void> {
     await runtime.client.getContainer(source.Id).putArchive(archive, { path: "/tmp" });
     const remote = `/tmp/${fileName}`;
 
-    await execInContainer(runtime.client, source.Id, [
-      "dropdb",
-      "-U",
-      credentials.username,
-      "--if-exists",
-      target,
-    ]);
-    const created = await execInContainer(runtime.client, source.Id, [
-      "createdb",
-      "-U",
-      credentials.username,
-      target,
-    ]);
-    if (created !== 0)
-      throw new Error("The database server refused to create the restore database.");
-
-    const restored = await execCapture(runtime.client, source.Id, [
-      "pg_restore",
-      "-U",
-      credentials.username,
-      "-d",
-      target,
-      "--no-owner",
-      "--no-acl",
-      remote,
-    ]);
-    if (restored.code !== 0) {
-      throw new Error(`pg_restore failed: ${restored.output.toString().slice(-300)}`);
+    if (!isManagedEngine(backup.engine)) {
+      throw new Error(`Restores are not implemented for the ${backup.engine} engine yet.`);
     }
+    const engine = backup.engine;
+    let restoredRows: TableRows[];
+    if (engine === "postgres") {
+      await execInContainer(runtime.client, source.Id, [
+        "dropdb",
+        "-U",
+        credentials.username,
+        "--if-exists",
+        target,
+      ]);
+      const created = await execInContainer(runtime.client, source.Id, [
+        "createdb",
+        "-U",
+        credentials.username,
+        target,
+      ]);
+      if (created !== 0) {
+        throw new Error("The database server refused to create the restore database.");
+      }
 
-    const restoredRows = await tableRowCounts(runtime, source.Id, target, credentials.username);
+      const restored = await execCapture(runtime.client, source.Id, [
+        "pg_restore",
+        "-U",
+        credentials.username,
+        "-d",
+        target,
+        "--no-owner",
+        "--no-acl",
+        remote,
+      ]);
+      if (restored.code !== 0) {
+        throw new Error(`pg_restore failed: ${restored.output.toString().slice(-300)}`);
+      }
+
+      restoredRows = await tableRowCounts(runtime, source.Id, target, credentials.username);
+    } else {
+      await mysqlCreateDatabase(
+        runtime,
+        source.Id,
+        engine,
+        target,
+        credentials.username,
+        credentials.password,
+      );
+      await mysqlRestoreFile(
+        runtime,
+        source.Id,
+        engine,
+        target,
+        credentials.username,
+        credentials.password,
+        remote,
+      );
+      restoredRows = await mysqlTableRowCounts(
+        runtime,
+        source.Id,
+        engine,
+        target,
+        credentials.username,
+        credentials.password,
+      );
+    }
     if (backup.tableCounts) {
       const mismatch = compareTableRows(backup.tableCounts, restoredRows);
       if (mismatch) throw new Error(`Restore comparison failed: ${mismatch}`);
@@ -318,14 +412,28 @@ export async function dropRestore(backupId: string): Promise<void> {
     return;
   }
 
-  const code = await execInContainer(runtime.client, source.Id, [
-    "dropdb",
-    "-U",
-    credentials.username,
-    "--if-exists",
-    target,
-  ]);
-  if (code !== 0) throw new Error("The database server refused to drop the restore database.");
+  if (!isManagedEngine(backup.engine)) {
+    throw new Error(`Restores are not implemented for the ${backup.engine} engine yet.`);
+  }
+  if (backup.engine === "postgres") {
+    const code = await execInContainer(runtime.client, source.Id, [
+      "dropdb",
+      "-U",
+      credentials.username,
+      "--if-exists",
+      target,
+    ]);
+    if (code !== 0) throw new Error("The database server refused to drop the restore database.");
+  } else {
+    await mysqlDropDatabase(
+      runtime,
+      source.Id,
+      backup.engine,
+      target,
+      credentials.username,
+      credentials.password,
+    );
+  }
 
   await updateBackup(db, backupId, {
     restoreState: "dropped",

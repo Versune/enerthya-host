@@ -26,6 +26,7 @@ See the [latest published release](https://github.com/Versune/enerthya-host/rele
 | Templates | a curated catalog — NGINX, Uptime Kuma, Grafana and n8n — that creates an image application, stores its variables encrypted and queues the first deployment |
 | Backups | `pg_dump`, a restore into a throwaway server before it counts, and upload to an S3-compatible bucket when configured |
 | Managed Postgres | one-click database with its own volume and a generated password, provisioned by the worker on this machine or on a ready remote server, where its backups are also restored and checked |
+| MySQL and MariaDB | managed MySQL 8.4 and MariaDB 11 databases with the same generated password, volume, connection strings, schedule and verified restore check as Postgres |
 | Metrics | CPU and memory per running container, read on demand, and once a minute into Postgres for seven days; a time nobody could measure is a gap in the line |
 | Notifications | Discord, generic webhook or email on `deployment.failed`, `application.failed`, `memory.high`, `backup.failed` and `domain.failed`, chosen per channel and changeable later; the destination is encrypted at rest |
 | Assistant access | MCP over HTTP at `/api/mcp`: reading, and deploying or rolling back when the key was given that permission, with one expiring key per assistant that opens one organization; checked with Claude Code and both generations of the official client: [docs/mcp.md](docs/mcp.md) |

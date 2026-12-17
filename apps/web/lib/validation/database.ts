@@ -1,21 +1,28 @@
+import { engineVersionRefusal } from "@enerthya/core/database-engines";
 import { z } from "zod";
 
-export const managedDatabaseSchema = z.object({
-  name: z
-    .string()
-    .trim()
-    .min(2, "Use at least 2 characters.")
-    .max(40, "Use at most 40 characters.")
-    .regex(/^[a-z][a-z0-9-]*$/, "Use lowercase letters, digits and dashes."),
-  environmentId: z.string().min(1, "Choose an environment."),
-  version: z.enum(["17", "16"]).default("17"),
-  /** The server the database runs on. Empty or absent means this machine. */
-  serverId: z
-    .string()
-    .trim()
-    .optional()
-    .transform((value) => (value ? value : null)),
-});
+export const managedDatabaseSchema = z
+  .object({
+    name: z
+      .string()
+      .trim()
+      .min(2, "Use at least 2 characters.")
+      .max(40, "Use at most 40 characters.")
+      .regex(/^[a-z][a-z0-9-]*$/, "Use lowercase letters, digits and dashes."),
+    environmentId: z.string().min(1, "Choose an environment."),
+    engine: z.enum(["postgres", "mysql", "mariadb"]).default("postgres"),
+    version: z.string().trim().min(1, "Choose a version.").default("17"),
+    /** The server the database runs on. Empty or absent means this machine. */
+    serverId: z
+      .string()
+      .trim()
+      .optional()
+      .transform((value) => (value ? value : null)),
+  })
+  .superRefine((value, ctx) => {
+    const refusal = engineVersionRefusal(value.engine, value.version);
+    if (refusal) ctx.addIssue({ code: "custom", path: ["version"], message: refusal });
+  });
 
 export type ManagedDatabaseInput = z.infer<typeof managedDatabaseSchema>;
 

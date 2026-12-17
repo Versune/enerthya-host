@@ -59,7 +59,7 @@ export default async function BackupHistoryPage({
         title={history.database.name}
         icon={<HardDriveDownload size={22} strokeWidth={1.75} aria-hidden />}
       >
-        Each verified backup was restored in an isolated Postgres instance.
+        Each verified backup was restored in an isolated instance of the same engine.
       </PageHeader>
 
       <p className="page__back">

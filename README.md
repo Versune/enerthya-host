@@ -43,12 +43,14 @@ version, platform, step and a relevant log excerpt with credentials removed.
 
 ## How verification works
 
-A backup row starts as `scheduled`. The worker runs `pg_dump`, uploads the dump when an
-S3-compatible bucket is configured, then restores it into an isolated Postgres instance. The
-backup becomes `verified` only when that restore succeeds and every public-schema table has the
-same row count it had when the dump was taken; otherwise it stays failed and records the first
-difference. The counts are taken in the same instant the dump is taken from, so a database in use
-is verified exactly too. Each database has its own schedule and
+A backup row starts as `scheduled`. The worker runs `pg_dump` for Postgres, or
+`mysqldump`/`mariadb-dump --single-transaction` for MySQL and MariaDB, uploads the dump when an
+S3-compatible bucket is configured, then restores it into an isolated instance of the same engine.
+The backup becomes `verified` only when that restore succeeds and every table has the same row
+count it had when the dump was taken; otherwise it stays failed and records the first difference.
+Postgres counts are taken in the same snapshot as the dump; MySQL and MariaDB count every table
+from the source before the dump and compare against the restored copy, so writes during the dump
+fail the check instead of passing a divergent copy. Each database has its own schedule and
 retention window, and the panel shows the recorded history rather than a synthesized verdict.
 
 The same rule applies to deploys: a container is moved into service only after its health check
@@ -164,9 +166,10 @@ procedure.
   variables are encrypted at rest with a build-time/runtime split.
 - Also works: real-time deploy logs and a web terminal carried over Postgres channels, the shell
   running as a TTY exec in the worker so the panel never holds the runtime socket.
-- Also works: managed Postgres databases created in one step and reachable by name from the
-  applications of the same environment, scheduled backups to S3-compatible storage, each one
-  verified by an actual restore, with an interval and a retention window per database.
+- Also works: managed Postgres, MySQL 8.4 and MariaDB 11 databases created in one step and
+  reachable by name from the applications of the same environment, scheduled backups to
+  S3-compatible storage, each one verified by an actual restore, with an interval and a retention
+  window per database.
 - Also works: a daily copy of the panel's own database, verified by a restore like any other backup.
   `install.sh --restore` brings a lost panel back on a new server, given the copy and the
   `ENCRYPTION_KEY`. See [Back up and restore the panel](docs/install.md#back-up-and-restore-the-panel).
@@ -212,8 +215,8 @@ procedure.
   [Domains on another server](docs/remote-domains.md). To remove an application whose server is gone
   for good, remove the server first.
   Remote server CPU, memory, disk and uptime can be read on demand; CPU and memory history is kept
-  for seven days. Managed Postgres can also run on a ready remote server, with backups restored and
-  checked there.
+  for seven days. Managed databases (Postgres, MySQL, MariaDB) can also run on a ready remote
+  server, with backups restored and checked there.
   The worker resumes interrupted steps from database checkpoints.
 
 See `ROADMAP.md` for what has shipped and what is not planned, `CLAUDE.md` for the architecture rules and the stage order,

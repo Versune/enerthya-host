@@ -1007,13 +1007,14 @@ export async function execCapture(
   client: Docker,
   containerId: string,
   command: string[],
-  { maxBytes = 256 * 1024 * 1024 }: { maxBytes?: number } = {},
+  { maxBytes = 256 * 1024 * 1024, env }: { maxBytes?: number; env?: string[] } = {},
 ): Promise<{ code: number; output: Buffer }> {
   const container = client.getContainer(containerId);
   const exec = await container.exec({
     Cmd: command,
     AttachStdout: true,
     AttachStderr: true,
+    ...(env ? { Env: env } : {}),
   });
   // hijack + demuxStream: without them a non-TTY exec delivers Docker's 8-byte
   // frame headers mixed into the output, which a binary dump cannot survive.

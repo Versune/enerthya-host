@@ -1,5 +1,6 @@
 import { randomBytes } from "node:crypto";
 import { compareTableRows, type TableRows } from "@enerthya/core/backup-note";
+import type { ManagedEngine } from "@enerthya/core/database-engines";
 import {
   createAndStart,
   execCapture,
@@ -9,6 +10,7 @@ import {
 } from "@enerthya/core/runtime";
 import tar from "tar-fs";
 import { parseTableRows, TABLE_ROWS_QUERY } from "./database-snapshot";
+import { mysqlRestoreFile, mysqlTableRowCounts, waitForMysql } from "./mysql";
 
 const READY_TIMEOUT_MS = 90_000;
 
@@ -93,6 +95,76 @@ export async function verifyDump(
     }
 
     const rows = await tableRowCounts(runtime, server.id, "verify", "postgres");
+    const mismatch = compareTableRows(dump.expected, rows);
+    if (mismatch) throw new Error(`Restore verification failed: ${mismatch}`);
+  } finally {
+    await stopAndRemove(client, server.id).catch(() => undefined);
+  }
+}
+
+/**
+ * Restores a MySQL/MariaDB dump into a throwaway container of the same image
+ * and compares every table's row count with the source.
+ */
+export async function verifyMysqlDump(
+  runtime: RuntimeConnection,
+  dump: {
+    id: string;
+    directory: string;
+    fileName: string;
+    image: string;
+    engine: ManagedEngine;
+    expected: TableRows[];
+  },
+): Promise<void> {
+  const { client } = runtime;
+  const password = randomBytes(24).toString("hex");
+  const server = await createAndStart(client, {
+    name: `enerthya-verify-${dump.id.slice(0, 8)}`,
+    image: dump.image,
+    containerPort: 3306,
+    publishPort: false,
+    restartPolicy: "no",
+    memoryMb: 1024,
+    nanoCpus: 1_000_000_000,
+    pidsLimit: 512,
+    labels: { "enerthya.managed": "true", "enerthya.verification": dump.id },
+    env: [
+      `MYSQL_ROOT_PASSWORD=${password}`,
+      `MARIADB_ROOT_PASSWORD=${password}`,
+      "MYSQL_DATABASE=verify",
+      "MARIADB_DATABASE=verify",
+    ],
+  });
+  try {
+    await waitForMysql(
+      runtime,
+      server.id,
+      dump.engine === "mariadb" ? "mariadb-admin" : "mysqladmin",
+      "root",
+      password,
+    );
+    const archive = tar.pack(dump.directory, { entries: [dump.fileName] });
+    await client.getContainer(server.id).putArchive(archive, { path: "/tmp" });
+
+    await mysqlRestoreFile(
+      runtime,
+      server.id,
+      dump.engine,
+      "verify",
+      "root",
+      password,
+      `/tmp/${dump.fileName}`,
+    );
+
+    const rows = await mysqlTableRowCounts(
+      runtime,
+      server.id,
+      dump.engine,
+      "verify",
+      "root",
+      password,
+    );
     const mismatch = compareTableRows(dump.expected, rows);
     if (mismatch) throw new Error(`Restore verification failed: ${mismatch}`);
   } finally {

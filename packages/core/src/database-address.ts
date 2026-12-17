@@ -1,3 +1,5 @@
+import { DATABASE_ENGINES, type ManagedEngine } from "./database-engines";
+
 /** The container of a managed database, and its host name on the environment's network. */
 export function databaseContainerName(id: string): string {
   return `enerthya-db-${id.slice(0, 8)}`;
@@ -15,10 +17,12 @@ export function databaseUrls(
   id: string,
   credentials: DatabaseCredentials,
   hostPort: number,
+  engine: ManagedEngine = "postgres",
 ): { fromApplications: string; fromHost: string } {
+  const spec = DATABASE_ENGINES[engine];
   const login = `${encodeURIComponent(credentials.username)}:${encodeURIComponent(credentials.password)}`;
   return {
-    fromApplications: `postgres://${login}@${databaseContainerName(id)}:5432/${credentials.database}`,
-    fromHost: `postgres://${login}@127.0.0.1:${hostPort}/${credentials.database}`,
+    fromApplications: `${spec.scheme}://${login}@${databaseContainerName(id)}:${spec.port}/${credentials.database}`,
+    fromHost: `${spec.scheme}://${login}@127.0.0.1:${hostPort}/${credentials.database}`,
   };
 }
