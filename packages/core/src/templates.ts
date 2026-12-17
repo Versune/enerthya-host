@@ -171,6 +171,63 @@ export const SERVICE_TEMPLATES: readonly ServiceTemplate[] = [
     variables: [],
   },
   {
+    id: "pgadmin",
+    name: "pgAdmin",
+    summary: "PostgreSQL administration UI",
+    description:
+      "A web client for PostgreSQL servers, listening on port 80 and answering its health check at /misc/ping.",
+    image: "dpage/pgadmin4:8.14",
+    port: 80,
+    healthcheckPath: "/misc/ping",
+    dataPaths: ["/var/lib/pgadmin"],
+    docsUrl: "https://www.pgadmin.org/docs/pgadmin4/latest/container_deployment.html",
+    caveat:
+      "Saved servers and preferences are kept in a volume across deployments. The panel does not back that volume up.",
+    variables: [
+      {
+        key: "PGADMIN_DEFAULT_EMAIL",
+        label: "Admin email",
+        required: true,
+        defaultValue: "admin@example.com",
+      },
+      {
+        key: "PGADMIN_DEFAULT_PASSWORD",
+        label: "Admin password",
+        help: "Required on first start. Set it now: the panel stores the value encrypted and never shows it again.",
+        required: true,
+        secret: true,
+      },
+    ],
+  },
+  {
+    id: "redisinsight",
+    name: "RedisInsight",
+    summary: "Redis and Valkey GUI",
+    description:
+      "A desktop-grade browser for Redis databases, listening on port 5540 with its health endpoint at /api/health.",
+    image: "redis/redisinsight:2.64.0",
+    port: 5540,
+    healthcheckPath: "/api/health",
+    dataPaths: ["/data"],
+    docsUrl: "https://redis.io/docs/latest/operate/redisinsight/install/",
+    caveat:
+      "Connection profiles and settings are kept in a volume across deployments. The panel does not back that volume up.",
+    variables: [],
+  },
+  {
+    id: "whoami",
+    name: "Whoami",
+    summary: "HTTP request inspector",
+    description:
+      "Echoes the request headers and connection details it receives on port 80 — a small target for checking domains, TLS and proxy routing.",
+    image: "traefik/whoami:v1.11",
+    port: 80,
+    healthcheckPath: "/",
+    dataPaths: [],
+    docsUrl: "https://github.com/traefik/whoami",
+    variables: [],
+  },
+  {
     id: "n8n",
     name: "n8n",
     summary: "Workflow automation",

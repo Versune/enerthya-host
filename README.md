@@ -200,20 +200,27 @@ procedure.
   the last hour, day or seven days. The worker stores one sample a minute and drops it after seven
   days; the chart draws the highest of each step and leaves a gap where nothing could be measured.
 - Also works: members, roles and invitations.
-- Also works: notices of a failed deployment, an application that stops or keeps restarting, memory that
-  is running out (of an application or of the server), a failed backup (the panel's own included) and a
-  domain that stops working, over Discord, a generic webhook and email. Each channel chooses what it hears.
-  A failure that lasts is repeated once a day. The worker sends the email, so the relay credentials
-  never reach the panel.
+- Also works: notices of a failed deployment, an application that stops or keeps restarting, memory or
+  disk running out (of an application, the server or a remote server), a failed backup (the panel's
+  own included) and a domain that stops working, over Discord, a generic webhook and email. Each
+  channel chooses what it hears. A failure that lasts is repeated once a day. The worker sends the
+  email, so the relay credentials never reach the panel.
 - Also works: while an application does not answer, a browser gets a page that says so and tries again
   by itself, in English or Portuguese. What the application itself answers, errors included, is never
   replaced. The panel has its own screens for an unknown address and for a lost database.
-- Also works: a service-template catalog — NGINX, Uptime Kuma, Grafana, Gitea, Forgejo, Adminer, Mailpit, IT Tools and n8n —
+- Also works: a service-template catalog — NGINX, Uptime Kuma, Grafana, Gitea, Forgejo, Adminer, Mailpit, IT Tools, pgAdmin, RedisInsight, Whoami and n8n —
   where creating a template stores an image application, encrypts the variables it needs and
   queues the first deployment. The panel reads that catalog from
   `https://cdn.enerthya.website/enerthya-host/templates`; the CDN wins for ids it publishes, and
   the templates shipped with the panel are merged in so they show even before the CDN carries
-  them (the nine shipped are the fallback when the CDN does not answer).
+  them (the templates shipped with the panel are the fallback when the CDN does not answer).
+- Also works: private registry credentials per image application. The registry host, username and
+  token are stored with the token encrypted at rest and never returned by the API; the worker sends
+  the credentials to the registry when it pulls a private image. Leaving the token blank keeps the
+  stored one, and clearing the username removes the pair.
+- Also works: container output collected while an application serves. The worker tails every serving
+  container once a minute and stores new lines under the application's log retention window; the
+  Logs page searches both deployment logs and collected container output, by application.
 - Also works: memory and CPU limits per application, 512 MB and one CPU unless you change them. A
   deployment that asks for more than the server has is refused before anything stops, and one that
   fails because the memory ran out says so.
