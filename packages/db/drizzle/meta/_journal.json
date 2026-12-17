@@ -232,6 +232,13 @@
       "when": 1797471144857,
       "tag": "0032_slow_hercules",
       "breakpoints": true
+    },
+    {
+      "idx": 33,
+      "version": "7",
+      "when": 1797471382789,
+      "tag": "0033_flashy_hairball",
+      "breakpoints": true
     }
   ]
 }

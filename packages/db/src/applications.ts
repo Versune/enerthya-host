@@ -21,6 +21,8 @@ export type ApplicationSummary = {
   memoryMb: number;
   /** Thousandths of a processor. */
   cpuMillis: number;
+  /** Deployment logs older than this many days are cleared; 0 keeps them. */
+  logRetentionDays: number;
   environmentId: string;
   environmentName: string;
   environmentSlug: string;
@@ -55,6 +57,7 @@ export async function selectApplications(
       dataPaths: applications.dataPaths,
       memoryMb: applications.memoryMb,
       cpuMillis: applications.cpuMillis,
+      logRetentionDays: applications.logRetentionDays,
       environmentId: applications.environmentId,
       environmentName: environments.name,
       environmentSlug: environments.slug,
@@ -96,6 +99,7 @@ export async function selectApplication(
       dataPaths: applications.dataPaths,
       memoryMb: applications.memoryMb,
       cpuMillis: applications.cpuMillis,
+      logRetentionDays: applications.logRetentionDays,
       environmentId: applications.environmentId,
       environmentName: environments.name,
       environmentSlug: environments.slug,
@@ -192,6 +196,7 @@ export type ApplicationSettings = Pick<
   | "dataPaths"
   | "memoryMb"
   | "cpuMillis"
+  | "logRetentionDays"
   | "deployKeyEncrypted"
 >;
 

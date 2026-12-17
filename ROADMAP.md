@@ -32,6 +32,7 @@ See the [latest published release](https://github.com/Versune/enerthya-host/rele
 | Notifications | Discord, generic webhook or email on `deployment.failed`, `application.failed`, `memory.high`, `backup.failed` and `domain.failed`, chosen per channel and changeable later; the destination is encrypted at rest |
 | Assistant access | MCP over HTTP at `/api/mcp`: reading, and deploying or rolling back when the key was given that permission, with one expiring key per assistant that opens one organization; checked with Claude Code and both generations of the official client: [docs/mcp.md](docs/mcp.md) |
 | Container log | the running container's output, requested over a Postgres channel and tailed by the worker |
+| Log search and retention | search stored deployment output per organization on the Logs page; each application chooses a retention window (default 7 days, 0 keeps) and the worker clears older log text hourly |
 | Deploy log | Each deployment records every step, from the claim to the swap or the failure |
 | Domains | per application, published to a generated Caddy config; TLS is Caddy's job |
 | Private repos | per-application ed25519 deploy key, encrypted at rest, used for the clone |

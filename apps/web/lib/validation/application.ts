@@ -214,6 +214,12 @@ export const applicationSettingsSchema = z
     dataPaths: applicationFields.shape.dataPaths.unwrap(),
     memoryMb: applicationFields.shape.memoryMb.unwrap(),
     cpus: applicationFields.shape.cpus.unwrap(),
+    logRetentionDays: z.coerce
+      .number("Enter the number of days.")
+      .int("Enter a whole number of days.")
+      .min(0, "Use 0 to keep logs, or a number of days.")
+      .max(90, "Keep logs for at most 90 days.")
+      .default(7),
   })
   .superRefine((value, context) => {
     requireSource(value, context);

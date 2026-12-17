@@ -1,5 +1,20 @@
 import { randomUUID } from "node:crypto";
-import { and, count, desc, eq, inArray, isNotNull, isNull, lt, max, ne, sql } from "drizzle-orm";
+import {
+  and,
+  count,
+  desc,
+  eq,
+  gt,
+  ilike,
+  inArray,
+  isNotNull,
+  isNull,
+  lt,
+  max,
+  ne,
+  or,
+  sql,
+} from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import type { Database } from "./client";
 import { type ChannelListener, listenToChannel } from "./listen";
@@ -631,6 +646,90 @@ export async function selectDeploymentLog(db: Database, id: string): Promise<str
     .where(eq(deployments.id, id))
     .limit(1);
   return row?.log ?? null;
+}
+
+function escapeLike(value: string): string {
+  return value.replace(/[\\%_]/g, (character) => `\\${character}`);
+}
+
+export type DeploymentLogMatch = {
+  id: string;
+  applicationId: string;
+  applicationName: string;
+  status: DeploymentStatus;
+  startedAt: Date | null;
+  createdAt: Date;
+  snippet: string;
+};
+
+/**
+ * Searches stored deployment logs of one organization. The snippet is cut in
+ * SQL around the first match (or the tail when there is no query), so a large
+ * log is never loaded whole just to show a few lines.
+ */
+export async function searchDeploymentLogs(
+  db: Database,
+  organizationId: string,
+  options: { query?: string; applicationId?: string; limit?: number } = {},
+): Promise<DeploymentLogMatch[]> {
+  const query = (options.query ?? "").trim().slice(0, 200);
+  const conditions = [
+    eq(projects.organizationId, organizationId),
+    isNotNull(deployments.log),
+    sql`length(${deployments.log}) > 0`,
+  ];
+  if (options.applicationId) {
+    conditions.push(eq(deployments.applicationId, options.applicationId));
+  }
+  if (query) {
+    conditions.push(ilike(deployments.log, `%${escapeLike(query)}%`));
+  }
+  const snippet = query
+    ? sql<string>`substring(${deployments.log} from greatest(1, strpos(lower(${deployments.log}), lower(${query})) - 200) for 700)`
+    : sql<string>`right(${deployments.log}, 700)`;
+  const rows = await db
+    .select({
+      id: deployments.id,
+      applicationId: deployments.applicationId,
+      applicationName: applications.name,
+      status: deployments.status,
+      startedAt: deployments.startedAt,
+      createdAt: deployments.createdAt,
+      snippet,
+    })
+    .from(deployments)
+    .innerJoin(applications, eq(deployments.applicationId, applications.id))
+    .innerJoin(environments, eq(applications.environmentId, environments.id))
+    .innerJoin(projects, eq(environments.projectId, projects.id))
+    .where(and(...conditions))
+    .orderBy(desc(deployments.createdAt), desc(deployments.id))
+    .limit(Math.min(Math.max(options.limit ?? 50, 1), 100));
+  return rows;
+}
+
+/**
+ * Clears deployment logs whose application's retention window has passed. The
+ * deployment rows and their steps stay; only the recorded output goes. Zero
+ * days means keep. Returns how many rows were pruned.
+ */
+export async function pruneExpiredDeploymentLogs(db: Database, now = new Date()): Promise<number> {
+  const pruned = await db
+    .update(deployments)
+    .set({ log: null, logPath: null })
+    .from(applications)
+    .where(
+      and(
+        eq(deployments.applicationId, applications.id),
+        gt(applications.logRetentionDays, 0),
+        lt(
+          deployments.createdAt,
+          sql`${now} - make_interval(days => ${applications.logRetentionDays})`,
+        ),
+        or(isNotNull(deployments.log), isNotNull(deployments.logPath)),
+      ),
+    )
+    .returning({ id: deployments.id });
+  return pruned.length;
 }
 
 /** The container a running deployment published, for the live log view. */

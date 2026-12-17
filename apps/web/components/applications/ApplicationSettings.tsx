@@ -24,6 +24,7 @@ type EditableApplication = {
   dataPaths: string[] | null;
   memoryMb: number;
   cpuMillis: number;
+  logRetentionDays: number;
 };
 
 /**
@@ -44,6 +45,7 @@ export function ApplicationSettings({ application }: { application: EditableAppl
     data: useId(),
     memory: useId(),
     cpus: useId(),
+    logRetention: useId(),
   };
   const { kind } = application;
 
@@ -61,6 +63,7 @@ export function ApplicationSettings({ application }: { application: EditableAppl
   const [dataPaths, setDataPaths] = useState((application.dataPaths ?? []).join("\n"));
   const [memoryMb, setMemoryMb] = useState(String(application.memoryMb));
   const [cpus, setCpus] = useState(String(application.cpuMillis / 1000));
+  const [logRetentionDays, setLogRetentionDays] = useState(String(application.logRetentionDays));
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -84,6 +87,7 @@ export function ApplicationSettings({ application }: { application: EditableAppl
       dataPaths: dataPathLines(dataPaths),
       memoryMb,
       cpus,
+      logRetentionDays,
       // One per line, "host path:container path".
       volumes: mounts
         .split("\n")
@@ -288,6 +292,25 @@ export function ApplicationSettings({ application }: { application: EditableAppl
             onCpus={setCpus}
             perService={kind === "compose"}
           />
+
+          <div className="field">
+            <label className="field__label" htmlFor={ids.logRetention}>
+              Log retention (days)
+            </label>
+            <input
+              className="field__input"
+              id={ids.logRetention}
+              type="number"
+              min={0}
+              max={90}
+              value={logRetentionDays}
+              onChange={(event) => setLogRetentionDays(event.target.value)}
+            />
+            <p className="field__hint">
+              Deployment logs older than this are cleared. Use 0 to keep them; the deployment record
+              and its steps stay either way.
+            </p>
+          </div>
 
           <div className="form__actions">
             <button className="btn" type="submit" disabled={submitting}>

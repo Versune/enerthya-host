@@ -201,6 +201,10 @@ procedure.
 - Also works: data folders. A folder of an application is kept in a Docker volume across deployments;
   Uptime Kuma, Grafana and n8n from the catalog use one. Removing the application keeps the volume
   unless you ask for the data to go. The panel does not back these volumes up.
+- Also works: deployment log search and retention. The Logs page searches stored deployment output
+  across every application of the organization, and each application keeps its logs for a set
+  number of days (7 by default, 0 keeps them); the worker clears older log text hourly while the
+  deployment record and its steps stay.
 - Also works: auto-deploy from a push webhook for GitHub, GitLab, Gitea and Bitbucket
   (`/api/webhooks/<provider>/<application id>`). Each provider's signature is verified against the
   application's own secret (HMAC-SHA256 for GitHub, Gitea and Bitbucket, X-Gitlab-Token for

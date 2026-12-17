@@ -190,6 +190,7 @@ export async function updateApplication(
     dataPaths: input.dataPaths?.length ? input.dataPaths : null,
     memoryMb: input.memoryMb,
     cpuMillis: Math.round(input.cpus * 1000),
+    logRetentionDays: input.logRetentionDays,
     ...(needsKey ? { deployKeyEncrypted: encryptSecret(generateDeployKey().privateKey) } : {}),
   });
   if (outcome === "busy") {

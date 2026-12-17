@@ -1,0 +1,1 @@
+ALTER TABLE "application" ADD COLUMN "log_retention_days" integer DEFAULT 7 NOT NULL;

@@ -39,6 +39,7 @@ import { startEnvironmentNetworks } from "./environment-network";
 import { startExampleServer } from "./example-server";
 import { startHostStatsServer } from "./host-stats-server";
 import { logger } from "./log";
+import { startLogRetention } from "./log-retention";
 import { startLogServer } from "./log-server";
 import { startMetricRecorder } from "./metric-recorder";
 import { reconcileOrganizationTeardowns, startOrganizationWorker } from "./organization-worker";
@@ -204,6 +205,7 @@ if (redisUrl) {
 
   const databaseUrl = process.env.DATABASE_URL;
   if (databaseUrl) {
+    startLogRetention();
     startLogServer(databaseUrl);
     startStatsServer(databaseUrl);
     startOutputServer(databaseUrl);

@@ -143,6 +143,8 @@ export const applications = pgTable(
     healthcheckIntervalSeconds: integer("healthcheck_interval_seconds").notNull().default(10),
     replicas: integer("replicas").notNull().default(1),
     autoDeploy: boolean("auto_deploy").notNull().default(true),
+    /** Deployment logs older than this many days are cleared; 0 keeps them. */
+    logRetentionDays: integer("log_retention_days").notNull().default(7),
 
     /** Legacy plaintext column. New rows leave it null; reads backfill it into
      * webhookSecretEncrypted and a later release drops it. */

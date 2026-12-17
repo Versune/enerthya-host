@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { applicationSchema } from "@/lib/validation/application";
+import { applicationSchema, applicationSettingsSchema } from "@/lib/validation/application";
 
 const base = {
   name: "Sentinel Tickets",
@@ -108,5 +108,31 @@ describe("applicationSchema — a Compose stack", () => {
     if (!parsed.success) {
       expect(parsed.error.issues.map((issue) => issue.path[0])).toContain("sourceType");
     }
+  });
+});
+
+describe("applicationSettingsSchema — log retention", () => {
+  const settings = {
+    name: "Shop",
+    sourceType: "image" as const,
+    gitUrl: "",
+    dockerImage: "nginx:1.27-alpine",
+    gitBranch: "main",
+    buildType: "dockerfile" as const,
+    port: 3000,
+    healthcheckPath: "/",
+    volumes: [],
+    dataPaths: [],
+    memoryMb: 512,
+    cpus: 1,
+  };
+
+  it("accepts 0 (keep forever) and 90 days, and refuses 91", () => {
+    const zero = applicationSettingsSchema.safeParse({ ...settings, logRetentionDays: 0 });
+    expect(zero.success).toBe(true);
+    const ninety = applicationSettingsSchema.safeParse({ ...settings, logRetentionDays: 90 });
+    expect(ninety.success).toBe(true);
+    const tooLong = applicationSettingsSchema.safeParse({ ...settings, logRetentionDays: 91 });
+    expect(tooLong.success).toBe(false);
   });
 });
