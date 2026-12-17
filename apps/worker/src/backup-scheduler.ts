@@ -8,13 +8,7 @@
  */
 import { randomUUID } from "node:crypto";
 import { rm } from "node:fs/promises";
-import {
-  deleteObject,
-  isBackupDue,
-  retentionCutoff,
-  s3ConfigFromEnv,
-  selectExpiredBackups,
-} from "@enerthya/core";
+import { deleteObject, isBackupDue, retentionCutoff, selectExpiredBackups } from "@enerthya/core";
 import { enqueueBackupJob } from "@enerthya/core/queue";
 import {
   deleteBackupRecord,
@@ -29,6 +23,7 @@ import {
 } from "@enerthya/db";
 import { logger } from "./log";
 import { notifyBackupFailure } from "./notify";
+import { resolveS3Config } from "./storage-provider";
 
 const SWEEP_INTERVAL_MS = 5 * 60_000;
 const SCHEDULED_GRACE_MS = 10 * 60_000;
@@ -101,10 +96,10 @@ export async function enqueueDueBackups(redisUrl: string, now = new Date()): Pro
 export async function applyRetention(now = new Date()): Promise<number> {
   const db = getDb();
   const scheduled = await selectScheduledDatabases(db);
-  const s3 = s3ConfigFromEnv();
   let removed = 0;
 
   for (const row of scheduled) {
+    const s3 = await resolveS3Config(db, row.organizationId);
     const cutoff = retentionCutoff(row.retentionDays, now);
     if (!cutoff) continue;
 

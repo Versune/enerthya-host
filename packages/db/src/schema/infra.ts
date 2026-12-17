@@ -457,6 +457,30 @@ export const notificationChannels = pgTable(
 );
 
 /**
+ * An S3-compatible bucket the worker uploads verified backups to. The keys are
+ * encrypted at rest and never returned by the API. When an organization has
+ * more than one, the oldest is the active destination.
+ */
+export const storageProviders = pgTable(
+  "storage_provider",
+  {
+    id: text("id").primaryKey(),
+    organizationId: text("organization_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    endpoint: text("endpoint").notNull(),
+    region: text("region").notNull().default("auto"),
+    bucket: text("bucket").notNull(),
+    accessKeyEncrypted: text("access_key_encrypted").notNull(),
+    secretKeyEncrypted: text("secret_key_encrypted").notNull(),
+    createdAt,
+    updatedAt,
+  },
+  (table) => [uniqueIndex("storage_provider_org_name_idx").on(table.organizationId, table.name)],
+);
+
+/**
  * A key an assistant reads one organization with. It belongs to a membership,
  * not to an account: when the person leaves the organization, or it is deleted,
  * the row goes and the key stops working with no step anybody can forget.

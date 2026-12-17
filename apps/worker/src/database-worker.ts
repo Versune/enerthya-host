@@ -16,7 +16,7 @@ import {
   removeVolume,
   stopAndRemove,
 } from "@enerthya/core/runtime";
-import { deleteObject, s3ConfigFromEnv } from "@enerthya/core/s3";
+import { deleteObject } from "@enerthya/core/s3";
 import {
   deleteManagedDatabase,
   getDb,
@@ -29,6 +29,7 @@ import { dropRestore, runBackup, runRestore } from "./backup";
 import { attachEnvironment } from "./environment-network";
 import { logger } from "./log";
 import { connectServerById } from "./server-runtime";
+import { resolveS3Config } from "./storage-provider";
 
 const READY_TIMEOUT_MS = 90_000;
 
@@ -158,7 +159,7 @@ export async function deprovisionDatabase(
   // checked against the configured roots: a tampered row cannot delete outside
   // them.
   const backupDir = process.env.ENERTHYA_BACKUP_DIR ?? "/data/enerthya/backups";
-  const s3 = s3ConfigFromEnv();
+  const s3 = await resolveS3Config(db, organizationId);
   for (const backup of await selectDatabaseBackupFiles(db, databaseId)) {
     if (backup.storagePath?.startsWith("s3://")) {
       if (!s3) continue;

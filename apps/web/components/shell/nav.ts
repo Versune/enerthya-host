@@ -3,6 +3,7 @@ import {
   Boxes,
   Database,
   FolderKanban,
+  HardDrive,
   KeyRound,
   LayoutDashboard,
   LayoutTemplate,
@@ -35,6 +36,7 @@ export const NAV_GROUPS: { label: string; items: NavItem[] }[] = [
       { href: "/servers", label: "Servers", icon: Server },
       { href: "/projects", label: "Projects", icon: FolderKanban },
       { href: "/databases", label: "Databases", icon: Database },
+      { href: "/storage", label: "Storage", icon: HardDrive },
     ],
   },
   {

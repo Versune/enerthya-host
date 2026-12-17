@@ -225,6 +225,13 @@
       "when": 1797469798189,
       "tag": "0031_bored_the_watchers",
       "breakpoints": true
+    },
+    {
+      "idx": 32,
+      "version": "7",
+      "when": 1797471144857,
+      "tag": "0032_slow_hercules",
+      "breakpoints": true
     }
   ]
 }

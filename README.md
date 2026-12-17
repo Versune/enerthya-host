@@ -166,6 +166,9 @@ procedure.
   variables are encrypted at rest with a build-time/runtime split.
 - Also works: real-time deploy logs and a web terminal carried over Postgres channels, the shell
   running as a TTY exec in the worker so the panel never holds the runtime socket.
+- Also works: storage providers. An S3-compatible bucket saved per organization (keys encrypted at rest,
+  never returned) becomes the destination of verified database backups; the oldest saved provider is
+  active, and the install's ENERTHYA_S3_* environment is the fallback when none is saved.
 - Also works: managed Postgres, MySQL 8.4 and MariaDB 11 databases created in one step and
   reachable by name from the applications of the same environment, scheduled backups to
   S3-compatible storage, each one verified by an actual restore, with an interval and a retention

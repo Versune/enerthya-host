@@ -30,6 +30,7 @@ const EXPECTED_TABLES = [
   "server",
   "server_metric",
   "session",
+  "storage_provider",
   "two_factor",
   "user",
   "verification",

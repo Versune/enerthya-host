@@ -1,12 +1,12 @@
 import { rm } from "node:fs/promises";
-import { deleteObject, type S3Config, s3ConfigFromEnv } from "@enerthya/core";
+import { deleteObject, type S3Config, s3ConfigFromEnv } from "@enerthya/core/s3";
 import { deleteBackupRecord, getDb, selectBackupsCreatedBefore } from "@enerthya/db";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { applyRetention } from "../src/backup-scheduler";
 
 vi.mock("node:fs/promises", () => ({ rm: vi.fn() }));
-vi.mock("@enerthya/core", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@enerthya/core")>()),
+vi.mock("@enerthya/core/s3", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@enerthya/core/s3")>()),
   deleteObject: vi.fn(),
   s3ConfigFromEnv: vi.fn(),
 }));
@@ -15,7 +15,10 @@ vi.mock("@enerthya/db", () => ({
   getDb: vi.fn(() => ({})),
   selectBackupsCreatedBefore: vi.fn(),
   selectNewestSuccessfulBackupId: vi.fn(async () => "newest"),
-  selectScheduledDatabases: vi.fn(async () => [{ id: "db-1", retentionDays: 7 }]),
+  selectScheduledDatabases: vi.fn(async () => [
+    { id: "db-1", retentionDays: 7, organizationId: "org_1" },
+  ]),
+  selectStorageProviderForOrganization: vi.fn(async () => null),
 }));
 vi.mock("../src/log", () => ({ logger: { warn: vi.fn() } }));
 

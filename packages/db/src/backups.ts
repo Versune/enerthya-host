@@ -33,6 +33,7 @@ export type BackupJobRow = {
   restoredDatabase: string | null;
   /** Where the database runs; null is this machine. */
   serverId: string | null;
+  organizationId: string;
 };
 
 const backupSummary = {
@@ -168,9 +169,12 @@ export async function selectBackupJob(
       restoreState: backups.restoreState,
       restoredDatabase: backups.restoredDatabase,
       serverId: databases.serverId,
+      organizationId: projects.organizationId,
     })
     .from(backups)
     .innerJoin(databases, eq(backups.databaseId, databases.id))
+    .innerJoin(environments, eq(databases.environmentId, environments.id))
+    .innerJoin(projects, eq(environments.projectId, projects.id))
     .where(eq(backups.id, backupId))
     .limit(1);
   return row ?? null;
@@ -198,6 +202,7 @@ export type ScheduledDatabase = {
   intervalHours: number | null;
   retentionDays: number | null;
   lastBackupAt: Date | null;
+  organizationId: string;
 };
 
 /**
@@ -212,8 +217,11 @@ export async function selectScheduledDatabases(db: Database): Promise<ScheduledD
       intervalHours: databases.backupIntervalHours,
       retentionDays: databases.backupRetentionDays,
       lastBackupAt: databases.lastBackupAt,
+      organizationId: projects.organizationId,
     })
     .from(databases)
+    .innerJoin(environments, eq(databases.environmentId, environments.id))
+    .innerJoin(projects, eq(environments.projectId, projects.id))
     .where(and(eq(databases.status, "running"), isNotNull(databases.backupIntervalHours)));
 }
 

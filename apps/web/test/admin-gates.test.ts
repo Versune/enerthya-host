@@ -99,6 +99,32 @@ describe("a read-only member is refused", () => {
     expect(started.status).toBe(403);
   });
 
+  it("GET/POST /api/storage-providers and DELETE /api/storage-providers/[id]", async () => {
+    context.mockResolvedValue(member);
+    const providers = await import("@/app/api/storage-providers/route");
+    const listed = await providers.GET();
+    expect(listed.status).toBe(403);
+    const created = await providers.POST(
+      new Request("http://panel.test/api/storage-providers", {
+        method: "POST",
+        body: JSON.stringify({
+          name: "R2",
+          endpoint: "https://account.r2.cloudflarestorage.com",
+          bucket: "backups-bucket",
+          accessKeyId: "key",
+          secretAccessKey: "secret-value",
+        }),
+      }),
+    );
+    expect(created.status).toBe(403);
+    const provider = await import("@/app/api/storage-providers/[id]/route");
+    const removed = await provider.DELETE(
+      new Request("http://panel.test/api/storage-providers/sp1", { method: "DELETE" }),
+      params("sp1"),
+    );
+    expect(removed.status).toBe(403);
+  });
+
   it("POST /api/applications/[id]/webhook-secret", async () => {
     context.mockResolvedValue(member);
     const { POST } = await import("@/app/api/applications/[id]/webhook-secret/route");

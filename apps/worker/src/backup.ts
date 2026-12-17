@@ -15,7 +15,7 @@ import {
   execInContainer,
   type RuntimeConnection,
 } from "@enerthya/core/runtime";
-import { getObject, putObject, s3ConfigFromEnv } from "@enerthya/core/s3";
+import { getObject, putObject } from "@enerthya/core/s3";
 import {
   type BackupJobRow,
   type Database,
@@ -38,6 +38,7 @@ import {
 } from "./mysql";
 import { notifyBackupFailure, notifyBackupRecovery } from "./notify";
 import { connectHost, connectServerById } from "./server-runtime";
+import { resolveS3Config } from "./storage-provider";
 
 const BACKUP_DIR = process.env.ENERTHYA_BACKUP_DIR ?? "/data/enerthya/backups";
 
@@ -185,7 +186,7 @@ export async function runBackup(backupId: string): Promise<void> {
     // The dump is only worth keeping where losing this host cannot take it.
     // With a bucket configured it is uploaded and the local copy removed;
     // without one it stays here, and the row says so.
-    const s3 = s3ConfigFromEnv();
+    const s3 = await resolveS3Config(db, backup.organizationId);
     let storagePath = dumpPath;
     let destination: "local" | "s3" = "local";
     if (s3) {
@@ -262,7 +263,11 @@ export async function runRestore(backupId: string): Promise<void> {
     });
     if (!source) throw new Error("The database container is not running.");
 
-    const dump = await readStoredDump(backup.storagePath, backup.destination);
+    const dump = await readStoredDump(
+      backup.storagePath,
+      backup.destination,
+      backup.organizationId,
+    );
     await mkdir(BACKUP_DIR, { recursive: true });
     const fileName = `restore-${backupId}.dump`;
     localPath = join(BACKUP_DIR, fileName);
@@ -367,10 +372,11 @@ export async function runRestore(backupId: string): Promise<void> {
 async function readStoredDump(
   storagePath: string,
   destination: BackupJobRow["destination"],
+  organizationId: string,
 ): Promise<Buffer> {
   if (destination === "local") return readFile(storagePath);
 
-  const config = s3ConfigFromEnv();
+  const config = await resolveS3Config(getDb(), organizationId);
   if (!config) {
     throw new Error(
       "This backup lives in a bucket, and this host has no bucket credentials to read it back.",

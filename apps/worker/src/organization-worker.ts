@@ -12,7 +12,7 @@ import {
   removeVolume,
   stopAndRemove,
 } from "@enerthya/core/runtime";
-import { deleteObject, s3ConfigFromEnv } from "@enerthya/core/s3";
+import { deleteObject } from "@enerthya/core/s3";
 import {
   deleteOrganizationTeardown,
   getDb,
@@ -24,6 +24,7 @@ import { Worker } from "bullmq";
 import { logger } from "./log";
 import { publishAllRoutes } from "./proxy-server";
 import { connectHost, removeApplicationFrom } from "./server-runtime";
+import { resolveS3Config } from "./storage-provider";
 
 const BACKUP_DIR = process.env.ENERTHYA_BACKUP_DIR ?? "/data/enerthya/backups";
 
@@ -61,7 +62,7 @@ export async function runOrganizationTeardown(organizationId: string): Promise<v
     await removeVolume(runtime.client, database.volumeName);
   }
 
-  const s3 = s3ConfigFromEnv();
+  const s3 = await resolveS3Config(db, organizationId);
   for (const backup of manifest.backups) {
     if (backup.storagePath?.startsWith("s3://")) {
       if (!s3) continue;
