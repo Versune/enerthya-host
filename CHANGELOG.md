@@ -1,5 +1,17 @@
 # Changelog
 
+## [1.9.0](https://github.com/Versune/enerthya-host/compare/v1.8.0...v1.9.0) (2026-12-17)
+
+
+### Features
+
+* **web:** group sidebar navigation and default the panel to dark ([#309](https://github.com/Versune/enerthya-host/issues/309)) ([c7a1812](https://github.com/Versune/enerthya-host/commit/c7a18125544fdb80d5072563313473e1a9ed3589))
+
+
+### Bug Fixes
+
+* **web:** keep the grouped nav compact on mobile and update shell e2e ([#311](https://github.com/Versune/enerthya-host/issues/311)) ([84b15c6](https://github.com/Versune/enerthya-host/commit/84b15c66ad1ef7b762ca2eae8d45f16de04d0cc0))
+
 ## [1.8.0](https://github.com/Versune/enerthya-host/compare/v1.7.0...v1.8.0) (2026-12-16)
 
 
