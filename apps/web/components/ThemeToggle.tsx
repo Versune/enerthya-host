@@ -6,9 +6,8 @@ import { useEffect, useState } from "react";
 type Theme = "dark" | "light";
 
 /**
- * Light is the default (the layout ships `data-theme="light"`). The inline
- * script in the layout applies a stored choice before paint, so this control
- * only has to flip the attribute and remember it.
+ * Dark is the working default. The layout script applies a stored choice
+ * before paint, so this control only flips the attribute and remembers it.
  */
 export function ThemeToggle() {
   const [theme, setTheme] = useState<Theme>("dark");

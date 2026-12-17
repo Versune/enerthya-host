@@ -46,10 +46,7 @@ export default async function OverviewPage() {
   return (
     <div className="overview">
       <header className="overview__header">
-        <div className="overview__identity">
-          <h1>{active?.name ?? "No organization yet."}</h1>
-          <p>Signed in as {session.user.name}</p>
-        </div>
+        <h1>Overview</h1>
         <nav className="overview__actions" aria-label="Workspace actions">
           {workspaceActions.map(({ href, label, Icon }) => (
             <Button

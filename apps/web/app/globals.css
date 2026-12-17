@@ -48,6 +48,7 @@
 }
 
 :root {
+  color-scheme: light;
   /* ---- colour -----------------------------------------------------------
      Clean, and light by default: a soft lavender-tinted canvas, white
      surfaces, one indigo accent that carries every interactive state.
@@ -151,6 +152,7 @@
   --s-32: 8rem;
 
   --shell: 78rem;                                  /* 1248 */
+  --rail-bg: var(--paper);
   --gutter: clamp(1.25rem, 3.2vw, 2.75rem);
   --section-y: clamp(3.5rem, 7vw, 6.5rem);
   --header-h: 4.25rem;
@@ -210,25 +212,27 @@
    text uses a lighter step that clears 4.5:1 on the dark canvas.
    ------------------------------------------------------------------------ */
 [data-theme="dark"] {
-  --canvas: #0e0f15;
-  --canvas-2: #12141c;
-  --paper: #171922;
-  --paper-2: #1c1f29;
-  --paper-3: #232734;
-  --ink: #eef0f7;
-  --ink-80: #c6cad6;
-  --ink-60: #a4aaba;
-  --ink-45: #7d8394;
-  --rule: #2a2e3b;
-  --rule-strong: #3a3f4f;
+  color-scheme: dark;
+  --canvas: #0c0b10;
+  --canvas-2: #121118;
+  --paper: #16151c;
+  --rail-bg: #161222;
+  --paper-2: #1d1b26;
+  --paper-3: #262333;
+  --ink: #f3f1f8;
+  --ink-80: #d2cce0;
+  --ink-60: #b7b0c6;
+  --ink-45: #948da6;
+  --rule: #2c2838;
+  --rule-strong: #3d3850;
 
-  --accent: #8b7bf5;
-  --accent-strong: #9d8ffa;
-  --accent-ink: #b3a8ff;
-  --accent-soft: #221f3c;
-  --accent-soft-strong: #2b2750;
-  --accent-ring: rgb(139 123 245 / 28%);
-  --on-accent: #0e0f15;
+  --accent: #8b7cf6;
+  --accent-strong: #a394ff;
+  --accent-ink: #c4b8ff;
+  --accent-soft: #2a2344;
+  --accent-soft-strong: #342b56;
+  --accent-ring: rgb(139 124 246 / 32%);
+  --on-accent: #100e16;
 
   --ok: #37cfa2;
   --ok-soft: #123029;
