@@ -1,9 +1,11 @@
+import { GIT_PROVIDERS, gitProviderLabel } from "@enerthya/core/git-provider";
 import { describeLimits } from "@enerthya/core/resources";
 import { roleAtLeast } from "@enerthya/core/roles";
 import { ArrowLeft, Boxes, Clock, Globe, KeyRound } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
+import { Fragment } from "react";
 import { ApplicationSettings } from "@/components/applications/ApplicationSettings";
 import { ApplicationTaskActions } from "@/components/applications/ApplicationTaskActions";
 import { ApplicationTaskForm } from "@/components/applications/ApplicationTaskForm";
@@ -190,10 +192,14 @@ export default async function ApplicationPage({ params }: { params: Promise<{ id
         </p>
         {application.sourceType === "git" ? (
           <dl className="hook page__card">
-            <dt className="label">Payload URL</dt>
-            <dd className="hook__value">
-              {`${process.env.BETTER_AUTH_URL ?? ""}/api/webhooks/github/${application.id}`}
-            </dd>
+            {GIT_PROVIDERS.map((provider) => (
+              <Fragment key={provider}>
+                <dt className="label">{gitProviderLabel(provider)} payload URL</dt>
+                <dd className="hook__value">
+                  {`${process.env.BETTER_AUTH_URL ?? ""}/api/webhooks/${provider}/${application.id}`}
+                </dd>
+              </Fragment>
+            ))}
             <dt className="label">Secret</dt>
             <dd className="hook__value">
               {webhookSecret ?? (canWrite ? "no secret" : "only owners and admins can see it")}

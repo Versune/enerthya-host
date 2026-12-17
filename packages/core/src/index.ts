@@ -18,6 +18,7 @@ export {
 } from "./compose";
 export { decryptSecret, encryptSecret } from "./crypto";
 export { type DeployKey, generateDeployKey, publicKeyFromPrivate } from "./deploy-key";
+export { GIT_PROVIDERS, gitProviderFromUrl, gitProviderLabel } from "./git-provider";
 export { isAcceptableRepositoryUrl } from "./git-url";
 export {
   type HostStats,
@@ -106,4 +107,4 @@ export {
   type ServiceTemplate,
   type TemplateVariable,
 } from "./templates";
-export { verifyGithubSignature } from "./webhook";
+export { verifyGiteaSignature, verifyGithubSignature, verifyGitlabToken } from "./webhook";
