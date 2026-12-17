@@ -90,12 +90,14 @@ jobs:
         run: |
           set -euo pipefail
           for path in Dockerfile compose.yml drizzle apps/web/server.js \
-                      apps/web/.next/static apps/web/public apps/worker/dist/index.cjs; do
+                      apps/web/.next/static apps/web/public apps/worker/dist/index.cjs \
+                      enerthya-host.mjs; do
             if [ ! -e "dist/stage/$path" ]; then
               echo "::error::missing $path in the staged artifact"
               exit 1
             fi
           done
+          node dist/stage/enerthya-host.mjs help | grep -q 'companion CLI for an Enerthya Host panel'
           if [ -L dist/stage/apps/web/.next/static ]; then
             echo "::error::the staged static directory must contain real assets"
             exit 1

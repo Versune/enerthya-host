@@ -27,6 +27,9 @@ mkdir -p dist/stage/apps/worker
 cp -a apps/worker/dist dist/stage/apps/worker/dist
 cp docker/Dockerfile dist/stage/Dockerfile
 cp docker/compose.yml dist/stage/compose.yml
+# Optional host command: install.sh copies this to /usr/local/bin/enerthya-host.
+pnpm build:cli
+cp packages/cli/dist/enerthya-host.mjs dist/stage/enerthya-host.mjs
 # A worktree that ran `pnpm dev` carries real secrets in the standalone copy.
 # The installer writes its own env; nothing here may ship one.
 find dist/stage -type f \( -name '.env' -o -name '.env.*' \) -delete

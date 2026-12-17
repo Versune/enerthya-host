@@ -133,9 +133,7 @@ export default async function PanelBackupPage() {
             an install that already has accounts, and a key that does not match.
           </p>
           <pre className="panel-backup__command">
-            {
-              "sudo ENCRYPTION_KEY='your key' bash install.sh --with-runtime --restore enerthya-panel-….dump"
-            }
+            {"sudo ENCRYPTION_KEY='your key' bash install.sh --restore enerthya-panel-….dump"}
           </pre>
           <p className="panel-backup__step">
             Everyone signs in again, and each application needs a new deployment. Databases you

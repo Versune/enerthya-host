@@ -64,9 +64,10 @@ services:
     ports:
       - "${ENERTHYA_BIND:-127.0.0.1}:${ENERTHYA_PORT:-8420}:8420"
 
-  # The deploy runtime. Off by default: it mounts the host's container socket,
-  # which is equivalent to root on this machine. Enable with COMPOSE_PROFILES=runtime
-  # (install.sh --with-runtime) once you accept that trade.
+  # The deploy runtime. It mounts the host's container socket, which is
+  # equivalent to root on this machine. The installer starts it with
+  # COMPOSE_PROFILES=runtime; disable it by removing that line from .env if
+  # you do not accept that trade.
   #
   # Host networking is deliberate: the worker starts containers on the host and
   # health-checks them through the port the runtime published, which lives on
