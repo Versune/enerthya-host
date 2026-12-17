@@ -130,6 +130,47 @@ export const SERVICE_TEMPLATES: readonly ServiceTemplate[] = [
     variables: [],
   },
   {
+    id: "forgejo",
+    name: "Forgejo",
+    summary: "Community Git forge",
+    description:
+      "A self-hosted Git forge with issues, pull requests and releases, listening on port 3000 and answering its health endpoint at /api/healthz.",
+    image: "codeberg.org/forgejo/forgejo:9",
+    port: 3000,
+    healthcheckPath: "/api/healthz",
+    dataPaths: ["/data"],
+    docsUrl: "https://forgejo.org/docs/latest/admin/installation-docker/",
+    caveat:
+      "Repositories and configuration are kept in a volume across deployments. The panel does not back that volume up.",
+    variables: [],
+  },
+  {
+    id: "mailpit",
+    name: "Mailpit",
+    summary: "Local mail catcher and SMTP server",
+    description:
+      "Accepts email over SMTP and serves a web inbox for reading it, listening on port 8025.",
+    image: "axllent/mailpit:v1.20.5",
+    port: 8025,
+    healthcheckPath: "/",
+    dataPaths: [],
+    docsUrl: "https://mailpit.axllent.org/docs/install/docker/",
+    variables: [],
+  },
+  {
+    id: "it-tools",
+    name: "IT Tools",
+    summary: "Developer utilities in the browser",
+    description:
+      "A collection of developer tools — encoders, converters, generators — served on port 80.",
+    image: "corentinth/it-tools:2024.10.22-7ca5933",
+    port: 80,
+    healthcheckPath: "/",
+    dataPaths: [],
+    docsUrl: "https://github.com/CorentinTh/it-tools",
+    variables: [],
+  },
+  {
     id: "n8n",
     name: "n8n",
     summary: "Workflow automation",
