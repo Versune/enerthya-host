@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.13.0](https://github.com/Versune/enerthya-host/compare/v1.12.1...v1.13.0) (2026-12-17)
+
+
+### Features
+
+* **cli:** add the enerthya-host companion CLI and panel login ([#322](https://github.com/Versune/enerthya-host/issues/322)) ([25292b6](https://github.com/Versune/enerthya-host/commit/25292b65784f956e1560c530cc0cdb7966a69cf5))
+
 ## [1.12.1](https://github.com/Versune/enerthya-host/compare/v1.12.0...v1.12.1) (2026-12-17)
 
 
