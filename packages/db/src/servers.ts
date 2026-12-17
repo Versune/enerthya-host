@@ -340,3 +340,20 @@ export async function patchServer(
     .returning(SERVER_SUMMARY);
   return row ?? null;
 }
+
+/**
+ * Writes to every organization's row for the machine the panel runs on. The
+ * local row exists once per organization; the worker keeps them all in step
+ * with the runtime it actually reaches.
+ */
+export async function patchLocalServers(
+  db: Database,
+  patch: Partial<typeof servers.$inferInsert>,
+): Promise<number> {
+  const rows = await db
+    .update(servers)
+    .set(patch)
+    .where(eq(servers.isLocal, true))
+    .returning({ id: servers.id });
+  return rows.length;
+}

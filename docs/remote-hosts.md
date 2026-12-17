@@ -187,7 +187,9 @@ and read by `selectDeploymentTarget`.
 engine, version, volume and credentials today).
 
 Deleting a server: `removeServer` deletes the row and the FK turns every application's `server_id` into
-null, which would quietly redeploy those applications onto the panel's machine. The route must refuse
+null, which would quietly redeploy those applications onto the panel's machine. The local row
+(`is_local`) is the install itself — `deleteServer` refuses it and the UI shows it locked instead of
+a Remove control. The route must refuse
 while any application or database references the server (`selectServerUsage`), naming them. With no
 references, removing the row only forgets the key; containers on that host are not touched, and the
 panel must say so.

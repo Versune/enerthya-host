@@ -52,6 +52,7 @@ import { startProjectWorker } from "./project-worker";
 import { startProxyServer } from "./proxy-server";
 import { startRemoteProxies } from "./remote-proxies";
 import { startRuntimeLogCollector } from "./runtime-log-collector";
+import { startRuntimeProbeServer } from "./runtime-probe-server";
 import { startStatsServer } from "./stats-server";
 import { startTaskScheduler } from "./tasks";
 import { startTerminalServer } from "./terminal-server";
@@ -222,6 +223,7 @@ if (redisUrl) {
     logger.info({ intervalMs: 300_000 }, "backup scheduler running");
     startEmailServer(databaseUrl);
     startHostStatsServer(databaseUrl);
+    startRuntimeProbeServer(databaseUrl);
     startMetricRecorder();
     startApplicationWatch();
     startExampleServer(databaseUrl, async () => {

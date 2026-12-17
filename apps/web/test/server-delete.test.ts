@@ -43,6 +43,19 @@ describe("deleteServer", () => {
     removeServer.mockReset().mockResolvedValue(true);
   });
 
+  it("refuses the machine the panel runs on", async () => {
+    findServer.mockResolvedValue(
+      serverRow({ name: "This machine", host: "127.0.0.1", isLocal: true }),
+    );
+
+    const refusal = deleteServer("org_1", "srv_1");
+    await expect(refusal).rejects.toBeInstanceOf(ServerRefusal);
+    await expect(refusal).rejects.toThrow(/where the panel runs and cannot be removed/);
+
+    expect(countServerDatabases).not.toHaveBeenCalled();
+    expect(removeServer).not.toHaveBeenCalled();
+  });
+
   it("refuses a server that still runs one managed database", async () => {
     countServerDatabases.mockResolvedValue(1);
 

@@ -128,6 +128,7 @@ test.describe
       await expect(page).toHaveURL(/\/servers$/);
       await expect(page.getByRole("heading", { name: "1 server." })).toBeVisible();
       await expect(page.getByText("This machine")).toBeVisible();
+      await expect(page.getByText("Locked")).toBeVisible();
 
       await page.getByRole("link", { name: "Projects" }).click();
       await expect(page).toHaveURL(/\/projects$/);
@@ -254,7 +255,7 @@ test.describe
       await dialog.getByRole("button", { name: "Add server" }).click();
       await expect(dialog).toBeHidden();
 
-      const row = page.locator(".server", { hasText: "E2E Box" });
+      const row = page.locator("#main .server", { hasText: "E2E Box" });
       await expect(row).toBeVisible();
       await expect(row).toContainText("deploy@e2e.example.com:2222");
       await expect(row).toContainText("host key not pinned");
@@ -266,6 +267,15 @@ test.describe
 
       const db = suiteDatabase();
       try {
+        // The machine the panel runs on is locked: the API refuses to drop it.
+        const rows =
+          (await db.$client`select id from server where is_local = true limit 1`) as Array<{
+            id: string;
+          }>;
+        const locked = await page.request.delete(`/api/servers/${rows[0]?.id}`);
+        expect(locked.status()).toBe(409);
+        expect(((await locked.json()) as { error?: string }).error).toContain("cannot be removed");
+
         await db.$client`update server set status = 'ready' where name = 'E2E Box'`;
         await row.getByRole("button", { name: "Serve domains" }).click();
         await expect(row).toContainText("Starting its proxy…");
@@ -302,7 +312,7 @@ test.describe
       await form.getByLabel("Failed backups").check();
       await form.getByLabel("Domains that stop working").check();
       await form.getByRole("button", { name: "Add channel" }).click();
-      const row = page.locator(".project", { hasText: "ops-alerts" });
+      const row = page.locator("#main .project", { hasText: "ops-alerts" });
       await expect(row).toContainText("discord · Failed backups, Domains that stop working");
 
       // A channel from before an event existed can be told about it.
@@ -320,7 +330,7 @@ test.describe
     test("an assistant reads with a key, and stops when the key does", async ({ page }) => {
       await signIn(page);
       await page.goto("/access-keys");
-      await page.getByText("Create a key", { exact: true }).click();
+      await page.locator("#main").getByRole("button", { name: "Create a key" }).click();
       const form = page.locator('form[data-hydrated="true"]');
       await expect(form).toContainText("Logs are read as they were written.");
       await form.getByRole("button", { name: "Create key" }).click();
@@ -393,7 +403,7 @@ test.describe
 
         // Shown once: the page that lists it only knows its last characters.
         await page.reload();
-        const row = page.locator(".project", { hasText: "laptop" });
+        const row = page.locator("#main .project", { hasText: "laptop" });
         await expect(row).toContainText(`ends in ${key.slice(-4)}`);
         await expect(row).toContainText("used less than a minute ago");
         expect(await page.content()).not.toContain(key);
@@ -428,7 +438,7 @@ test.describe
         await expect(row).toHaveCount(0);
 
         // Acting is a permission of its own, off until somebody asks for it.
-        await page.getByText("Create a key", { exact: true }).click();
+        await page.locator("#main").getByRole("button", { name: "Create a key" }).click();
         await form.getByLabel("Name").fill("releases");
         await expect(form.getByLabel("Can deploy and roll back")).not.toBeChecked();
         await form.getByLabel("Can deploy and roll back").check();
@@ -436,7 +446,7 @@ test.describe
         await form.getByRole("button", { name: "Create key" }).click();
         await expect(page.getByRole("heading", { name: "Copy the key now." })).toBeFocused();
         const acting = (await page.locator("code", { hasText: /^enerthya_/ }).textContent()) ?? "";
-        const releases = page.locator(".project", { hasText: "releases" });
+        const releases = page.locator("#main .project", { hasText: "releases" });
         await expect(releases).toContainText("can deploy");
         const theirs = await call(acting, "deploy_application", { application_id: `a-${suffix}` });
         expect(await theirs.text()).toContain("There is no application with this id.");
@@ -468,7 +478,7 @@ test.describe
       await dialog.getByRole("button", { name: "Create project" }).click();
       await expect(dialog).toBeHidden();
 
-      const row = page.locator(".project", { hasText: "E2E Project" });
+      const row = page.locator("#main .project", { hasText: "E2E Project" });
       await expect(row).toBeVisible();
       await expect(row.locator(".env-chip")).toHaveText(["production", "staging"]);
 
@@ -507,7 +517,7 @@ test.describe
       await applicationDialog.getByRole("button", { name: "Create application" }).click();
       await expect(applicationDialog).toBeHidden();
 
-      const row = page.locator(".project", { hasText: "E2E App" });
+      const row = page.locator("#main .project", { hasText: "E2E App" });
       await expect(row).toBeVisible();
       await expect(row).toContainText("example/app");
 
@@ -772,25 +782,34 @@ test.describe
 
       await signIn(page);
       await page.goto("/databases");
-      const olderDatabase = page.getByRole("listitem").filter({ hasText: "Older backup database" });
+      // The page keeps a hidden copy of its markup while streaming; stay in #main.
+      const main = page.locator("#main");
+      const olderDatabase = main.getByRole("listitem").filter({ hasText: "Older backup database" });
       await expect(olderDatabase).toContainText("last backup: succeeded · verified");
       await olderDatabase
         .getByRole("link", { name: "Backup history for Older backup database" })
         .click();
-      await expect(page.getByRole("list", { name: "Backup records" })).toContainText(
+      // The first visit compiles the route on the dev server; give it more than the default.
+      await expect(main.getByRole("heading", { name: "Older backup database" })).toBeVisible({
+        timeout: 30_000,
+      });
+      await expect(main.getByRole("list", { name: "Backup records" })).toContainText(
         "Local storage",
       );
-      await page.getByRole("link", { name: "All databases" }).click();
-      await page.getByRole("link", { name: "Backup history for Empty backup database" }).click();
-      await expect(page.getByText("No backups yet")).toBeVisible();
-      await page.getByRole("link", { name: "All databases" }).click();
-      const historyLink = page.getByRole("link", {
+      await main.getByRole("link", { name: "All databases" }).click();
+      await main.getByRole("link", { name: "Backup history for Empty backup database" }).click();
+      await expect(main.getByText("No backups yet")).toBeVisible({ timeout: 30_000 });
+      await main.getByRole("link", { name: "All databases" }).click();
+      const historyLink = main.getByRole("link", {
         name: "Backup history for Backup history database",
       });
       await historyLink.focus();
       await page.keyboard.press("Enter");
+      await expect(main.getByRole("heading", { name: "Backup history database" })).toBeVisible({
+        timeout: 30_000,
+      });
 
-      const records = page.getByRole("list", { name: "Backup records" }).getByRole("listitem");
+      const records = main.getByRole("list", { name: "Backup records" }).getByRole("listitem");
       await expect(records).toHaveCount(20);
       await expect(records.first()).toContainText("The verification container failed.");
       await expect(records.nth(1)).toContainText("Restore verified");
@@ -808,10 +827,10 @@ test.describe
         );
         expect(fits, `Backup records fit at ${width}px`).toBe(true);
       }
-      await page.getByRole("link", { name: "Older backups" }).click();
+      await main.getByRole("link", { name: "Older backups" }).click();
       await expect(records).toHaveCount(2);
-      await expect(page.getByRole("link", { name: "Older backups" })).toHaveCount(0);
-      await page.getByRole("link", { name: "Newer backups" }).click();
+      await expect(main.getByRole("link", { name: "Older backups" })).toHaveCount(0);
+      await main.getByRole("link", { name: "Newer backups" }).click();
       await expect(records).toHaveCount(20);
 
       await page.goto(`/databases/${privateDatabaseId}/backups`);
