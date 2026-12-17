@@ -25,6 +25,7 @@ vi.mock("@enerthya/db", () => ({
   getDb: () => ({}),
   selectApplicationServers: async (_db: unknown, id: string) => servers(id),
   selectApplication: (...args: unknown[]) => select(...args),
+  selectPreviewChildIds: async () => [],
   removeApplication: (...args: unknown[]) => remove(...args),
   withApplicationLock: async (_db: unknown, _id: string, run: () => Promise<unknown>) => ({
     locked: true,

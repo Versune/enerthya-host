@@ -222,6 +222,7 @@ export const applicationSettingsSchema = z
       .max(90, "Keep logs for at most 90 days.")
       .default(7),
     previewsEnabled: z.boolean().default(false),
+    scanOnDeploy: z.boolean().default(false),
     previewDomain: z
       .string()
       .trim()

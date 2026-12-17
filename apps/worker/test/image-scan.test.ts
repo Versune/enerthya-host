@@ -9,11 +9,20 @@ const pullImage = vi.fn(async (_client: unknown, _ref: string) => undefined);
 const ensureVolume = vi.fn(async (_client: unknown, _name: string) => undefined);
 const stopAndRemove = vi.fn(async (_client: unknown, _id: string) => undefined);
 const execCapture = vi.fn();
+const selectTarget = vi.fn();
+const insertScan = vi.fn();
+const enqueueScan = vi.fn();
 
 vi.mock("@enerthya/db", () => ({
   getDb: () => ({}),
   selectImageScanJob: (db: unknown, id: string) => selectJob(db, id),
   updateImageScan: (db: unknown, id: string, patch: unknown) => updateScan(db, id, patch),
+  selectAutoScanTarget: (db: unknown, id: string) => selectTarget(db, id),
+  insertImageScan: (db: unknown, values: unknown) => insertScan(db, values),
+}));
+vi.mock("@enerthya/core/queue", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@enerthya/core/queue")>()),
+  enqueueImageScanJob: (redisUrl: string, scanId: string) => enqueueScan(redisUrl, scanId),
 }));
 vi.mock("../src/server-runtime", () => ({
   connectServerById: (id: string | null) => connect(id),
@@ -27,7 +36,7 @@ vi.mock("@enerthya/core/runtime", () => ({
 }));
 vi.mock("../src/log", () => ({ logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn() } }));
 
-const { runImageScan } = await import("../src/image-scan");
+const { enqueueDeploymentScan, runImageScan } = await import("../src/image-scan");
 
 const jsonReport = JSON.stringify({
   Results: [
@@ -78,6 +87,14 @@ describe("runImageScan", () => {
     vi.clearAllMocks();
     selectJob.mockReset().mockResolvedValue(job);
     updateScan.mockReset().mockResolvedValue(undefined);
+    selectTarget.mockReset().mockResolvedValue({
+      applicationId: "app-1",
+      imageTag: "enerthya-app-shop:abc",
+      scanOnDeploy: true,
+    });
+    insertScan.mockReset().mockResolvedValue(undefined);
+    enqueueScan.mockReset().mockResolvedValue(undefined);
+    process.env.REDIS_URL = "redis://127.0.0.1:6379";
     connect.mockReset().mockResolvedValue({ client: fakeClient() });
     imageExists.mockReset().mockResolvedValue(true);
     execCapture.mockReset().mockResolvedValue({ code: 0, output: Buffer.from(jsonReport) });
@@ -131,5 +148,53 @@ describe("runImageScan", () => {
     await runImageScan("scan-1");
     expect(connect).not.toHaveBeenCalled();
     expect(updateScan).not.toHaveBeenCalled();
+  });
+});
+
+describe("enqueueDeploymentScan", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    selectTarget.mockReset().mockResolvedValue({
+      applicationId: "app-1",
+      imageTag: "enerthya-app-shop:abc",
+      scanOnDeploy: true,
+    });
+    insertScan.mockReset().mockResolvedValue(undefined);
+    enqueueScan.mockReset().mockResolvedValue(undefined);
+    updateScan.mockReset().mockResolvedValue(undefined);
+    process.env.REDIS_URL = "redis://127.0.0.1:6379";
+  });
+
+  it("queues a scan for the deployed image when scanOnDeploy is set", async () => {
+    const id = await enqueueDeploymentScan({} as never, "dep-1");
+    expect(id).toEqual(expect.any(String));
+    expect(insertScan).toHaveBeenCalledWith(
+      {},
+      expect.objectContaining({ applicationId: "app-1", imageTag: "enerthya-app-shop:abc" }),
+    );
+    expect(enqueueScan).toHaveBeenCalledWith("redis://127.0.0.1:6379", id);
+  });
+
+  it("does nothing when scanOnDeploy is off", async () => {
+    selectTarget.mockResolvedValue({
+      applicationId: "app-1",
+      imageTag: "enerthya-app-shop:abc",
+      scanOnDeploy: false,
+    });
+    await expect(enqueueDeploymentScan({} as never, "dep-1")).resolves.toBeNull();
+    expect(insertScan).not.toHaveBeenCalled();
+  });
+
+  it("records a failed scan when the queue is unreachable", async () => {
+    enqueueScan.mockRejectedValue(new Error("ECONNREFUSED"));
+    await expect(enqueueDeploymentScan({} as never, "dep-1")).resolves.toBeNull();
+    expect(updateScan).toHaveBeenCalledWith(
+      {},
+      expect.any(String),
+      expect.objectContaining({
+        status: "failed",
+        error: expect.stringContaining("could not be queued"),
+      }),
+    );
   });
 });

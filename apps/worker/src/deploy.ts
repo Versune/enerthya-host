@@ -77,6 +77,7 @@ import { isStepDone } from "./deploy-steps";
 import { applicationNetworks } from "./environment-network";
 import { letRequestsFinish, pausePreviousVersion, resumePreviousVersion } from "./handover";
 import { removeImages } from "./image-cleanup";
+import { enqueueDeploymentScan } from "./image-scan";
 import { imageTagFor } from "./naming";
 import { prepareNixpacksBuild } from "./nixpacks";
 import { notifyFailure } from "./notify";
@@ -254,6 +255,7 @@ async function executeDeployment(
   // Set when this run moved the row to `running`. A failure after that point
   // has to hand the route back, not only mark the deployment failed.
   let promoted = false;
+  let deployed = false;
   let trafficMoved = false;
 
   // The host this deployment runs on. The row was copied from the application
@@ -636,6 +638,7 @@ async function executeDeployment(
     // destructive happens, so a failure below cannot mark the deployment as
     // failed after it is already serving.
     await recordStep(db, deploymentId, "swap", "done");
+    deployed = true;
 
     // Older containers go now — after the route points at the new one. A
     // failure here leaves a stray container, not a broken deployment. A stack
@@ -758,6 +761,18 @@ async function executeDeployment(
       await log(
         `Removed ${removed} unused image${removed === 1 ? "" : "s"}. The last ${IMAGES_KEPT} versions stay for a rollback.`,
       ).catch(() => undefined);
+    }
+    if (deployed) {
+      await enqueueDeploymentScan(db, deploymentId)
+        .then((scanId) => {
+          if (scanId) return log("Queued an image vulnerability scan for this deployment.");
+          return undefined;
+        })
+        .catch((error: unknown) =>
+          log(
+            `The automatic image scan was not queued: ${error instanceof Error ? error.message : String(error)}`,
+          ).catch(() => undefined),
+        );
     }
   }
 }

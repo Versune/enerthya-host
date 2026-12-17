@@ -4,6 +4,7 @@ import { isValidHostname } from "@enerthya/core/hostname";
 import { parsePullRequestEvent } from "@enerthya/core/pull-request";
 import {
   applicationSlugTaken,
+  deleteApplicationEnvVars,
   findPreviewApplication,
   getDb,
   insertApplication,
@@ -44,6 +45,24 @@ async function uniquePreviewSlug(
     candidate = `${base}-${suffix}`;
   }
   return `${base}-${randomUUID().slice(0, 6)}`;
+}
+
+async function syncPreviewEnvVars(
+  db: ReturnType<typeof getDb>,
+  parentId: string,
+  previewId: string,
+  replace: boolean,
+): Promise<void> {
+  if (replace) await deleteApplicationEnvVars(db, previewId);
+  for (const variable of await selectEncryptedEnvVars(db, parentId)) {
+    await upsertEnvVar(db, {
+      id: randomUUID(),
+      applicationId: previewId,
+      key: variable.key,
+      valueEncrypted: variable.valueEncrypted,
+      isBuildTime: variable.isBuildTime,
+    });
+  }
 }
 
 async function closePreview(organizationId: string, applicationId: string): Promise<void> {
@@ -109,6 +128,8 @@ export async function handlePullRequest(
     if (preview.gitBranch !== parsed.headRef) {
       await updatePreviewBranch(db, previewId, parsed.headRef);
     }
+    // The preview follows the parent's environment variables on every update.
+    await syncPreviewEnvVars(db, parent.id, previewId, true);
   } else {
     previewId = randomUUID();
     outcome = "created";
@@ -158,15 +179,7 @@ export async function handlePullRequest(
     });
 
     try {
-      for (const variable of await selectEncryptedEnvVars(db, parent.id)) {
-        await upsertEnvVar(db, {
-          id: randomUUID(),
-          applicationId: previewId,
-          key: variable.key,
-          valueEncrypted: variable.valueEncrypted,
-          isBuildTime: variable.isBuildTime,
-        });
-      }
+      await syncPreviewEnvVars(db, parent.id, previewId, false);
       if (routable) {
         const stored = await insertDomain(db, parent.organizationId, {
           id: randomUUID(),

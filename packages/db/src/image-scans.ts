@@ -140,3 +140,26 @@ export async function selectLatestDeploymentImage(
     .limit(1);
   return row?.imageTag ?? null;
 }
+
+/** The scan setting and image of one deployment, for automatic post-deploy scans. */
+export async function selectAutoScanTarget(
+  db: Database,
+  deploymentId: string,
+): Promise<{ applicationId: string; imageTag: string; scanOnDeploy: boolean } | null> {
+  const [row] = await db
+    .select({
+      applicationId: deployments.applicationId,
+      imageTag: deployments.imageTag,
+      scanOnDeploy: applications.scanOnDeploy,
+    })
+    .from(deployments)
+    .innerJoin(applications, eq(deployments.applicationId, applications.id))
+    .where(eq(deployments.id, deploymentId))
+    .limit(1);
+  if (!row?.imageTag) return null;
+  return {
+    applicationId: row.applicationId,
+    imageTag: row.imageTag,
+    scanOnDeploy: row.scanOnDeploy,
+  };
+}

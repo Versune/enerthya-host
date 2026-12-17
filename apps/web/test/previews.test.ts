@@ -15,6 +15,7 @@ const updateBranch = vi.fn();
 const queueDeployment = vi.fn();
 const secretFor = vi.fn();
 const removePreview = vi.fn();
+const deleteEnvVars = vi.fn();
 
 vi.mock("@enerthya/db", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@enerthya/db")>()),
@@ -30,6 +31,7 @@ vi.mock("@enerthya/db", async (importOriginal) => ({
   notifyChannel: (...args: unknown[]) => notify(...args),
   removeApplication: (...args: unknown[]) => removeApp(...args),
   updatePreviewBranch: (...args: unknown[]) => updateBranch(...args),
+  deleteApplicationEnvVars: (...args: unknown[]) => deleteEnvVars(...args),
   selectPreviewApplications: vi.fn(),
 }));
 vi.mock("@/lib/applications", () => ({
@@ -104,6 +106,7 @@ describe("handlePullRequest", () => {
     updateBranch.mockReset().mockResolvedValue(undefined);
     queueDeployment.mockReset().mockResolvedValue("dep-1");
     removePreview.mockReset().mockResolvedValue(true);
+    deleteEnvVars.mockReset().mockResolvedValue(undefined);
   });
 
   it("creates a preview application, copies env vars, adds the domain and queues a deployment", async () => {
@@ -189,6 +192,11 @@ describe("handlePullRequest", () => {
     const outcome = await handlePullRequest("app_1", body, signed(body));
     expect(outcome).toMatchObject({ status: "updated" });
     expect(updateBranch).toHaveBeenCalledWith({}, "preview-old", "feature/cart");
+    expect(deleteEnvVars).toHaveBeenCalledWith({}, "preview-old");
+    expect(upsertEnv).toHaveBeenCalledWith(
+      {},
+      expect.objectContaining({ applicationId: "preview-old", key: "API_URL" }),
+    );
     expect(insertApp).not.toHaveBeenCalled();
     expect(queueDeployment).toHaveBeenCalledWith({}, "preview-old");
   });

@@ -192,6 +192,7 @@ export async function updateApplication(
     cpuMillis: Math.round(input.cpus * 1000),
     logRetentionDays: input.logRetentionDays,
     previewsEnabled: input.previewsEnabled,
+    scanOnDeploy: input.scanOnDeploy,
     previewDomain: input.previewDomain || null,
     ...(needsKey ? { deployKeyEncrypted: encryptSecret(generateDeployKey().privateKey) } : {}),
   });

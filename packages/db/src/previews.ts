@@ -138,3 +138,12 @@ export async function selectPreviewApplications(
     )
     .orderBy(asc(applications.previewNumber), asc(applications.createdAt));
 }
+
+/** The preview applications a parent owns, for cleanup before the parent row goes. */
+export async function selectPreviewChildIds(db: Database, parentId: string): Promise<string[]> {
+  const rows = await db
+    .select({ id: applications.id })
+    .from(applications)
+    .where(eq(applications.previewParentId, parentId));
+  return rows.map((row) => row.id);
+}

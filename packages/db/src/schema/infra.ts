@@ -147,6 +147,8 @@ export const applications = pgTable(
     logRetentionDays: integer("log_retention_days").notNull().default(7),
     /** Pull requests against gitBranch get a throwaway application and domain. */
     previewsEnabled: boolean("previews_enabled").notNull().default(false),
+    /** Queue a Trivy scan of the image every successful deployment produces. */
+    scanOnDeploy: boolean("scan_on_deploy").notNull().default(false),
     /** The base hostname previews live under, e.g. previews.example.com. */
     previewDomain: text("preview_domain"),
     /** Set on an application the panel created for one pull request. */

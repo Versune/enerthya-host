@@ -26,6 +26,7 @@ type EditableApplication = {
   cpuMillis: number;
   logRetentionDays: number;
   previewsEnabled: boolean;
+  scanOnDeploy: boolean;
   previewDomain: string | null;
 };
 
@@ -49,6 +50,7 @@ export function ApplicationSettings({ application }: { application: EditableAppl
     cpus: useId(),
     logRetention: useId(),
     previews: useId(),
+    scanOnDeploy: useId(),
     previewDomain: useId(),
   };
   const { kind } = application;
@@ -69,6 +71,7 @@ export function ApplicationSettings({ application }: { application: EditableAppl
   const [cpus, setCpus] = useState(String(application.cpuMillis / 1000));
   const [logRetentionDays, setLogRetentionDays] = useState(String(application.logRetentionDays));
   const [previewsEnabled, setPreviewsEnabled] = useState(application.previewsEnabled);
+  const [scanOnDeploy, setScanOnDeploy] = useState(application.scanOnDeploy);
   const [previewDomain, setPreviewDomain] = useState(application.previewDomain ?? "");
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
@@ -95,6 +98,7 @@ export function ApplicationSettings({ application }: { application: EditableAppl
       cpus,
       logRetentionDays,
       previewsEnabled,
+      scanOnDeploy,
       previewDomain,
       // One per line, "host path:container path".
       volumes: mounts
@@ -334,6 +338,22 @@ export function ApplicationSettings({ application }: { application: EditableAppl
               A pull request targeting the branch above gets its own application, domain and
               deployment; closing or merging it removes them. The preview copies this
               application&apos;s environment variables when it is created.
+            </p>
+          </div>
+
+          <div className="field">
+            <label className="field__label" htmlFor={ids.scanOnDeploy}>
+              <input
+                id={ids.scanOnDeploy}
+                type="checkbox"
+                checked={scanOnDeploy}
+                onChange={(event) => setScanOnDeploy(event.target.checked)}
+              />{" "}
+              Scan the image after every deployment
+            </label>
+            <p className="field__hint">
+              After a successful deployment the worker queues a Trivy scan of the new image and the
+              result appears under Image security.
             </p>
           </div>
 

@@ -87,3 +87,10 @@ export async function selectEncryptedEnvVars(
     .where(eq(environmentVariables.applicationId, applicationId))
     .orderBy(environmentVariables.key);
 }
+
+/** Removes every variable of an application; used when a preview copies fresh values. */
+export async function deleteApplicationEnvVars(db: Database, applicationId: string): Promise<void> {
+  await db
+    .delete(environmentVariables)
+    .where(eq(environmentVariables.applicationId, applicationId));
+}

@@ -1,5 +1,11 @@
 import { APPLICATION_QUEUE, type ApplicationJob, redisConnection } from "@enerthya/core/queue";
-import { getDb, removeApplication, selectApplication, withApplicationLock } from "@enerthya/db";
+import {
+  getDb,
+  removeApplication,
+  selectApplication,
+  selectPreviewChildIds,
+  withApplicationLock,
+} from "@enerthya/db";
 import { Worker } from "bullmq";
 import { runImageScan } from "./image-scan";
 import { logger } from "./log";
@@ -32,6 +38,12 @@ export async function runApplicationRemoval(
     async () => {
       const application = await selectApplication(db, organizationId, applicationId);
       if (application) {
+        // Preview applications are children of this one and would be deleted
+        // by the foreign key; stop their containers and data first so nothing
+        // is left for the orphan sweep.
+        for (const previewId of await selectPreviewChildIds(db, applicationId)) {
+          await removeApplicationEverywhere(previewId, { deleteData: true });
+        }
         // A host that does not answer may still run the containers; it throws,
         // and the row stays so a retry can find them, the same contract as a
         // managed database removal.

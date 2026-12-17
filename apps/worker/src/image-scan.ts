@@ -1,9 +1,11 @@
+import { randomUUID } from "node:crypto";
 import { createWriteStream } from "node:fs";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pipeline } from "node:stream/promises";
 import { parseTrivyReport } from "@enerthya/core/image-scan";
+import { enqueueImageScanJob } from "@enerthya/core/queue";
 import {
   ensureVolume,
   execCapture,
@@ -12,7 +14,14 @@ import {
   type RuntimeConnection,
   stopAndRemove,
 } from "@enerthya/core/runtime";
-import { getDb, selectImageScanJob, updateImageScan } from "@enerthya/db";
+import {
+  type Database,
+  getDb,
+  insertImageScan,
+  selectAutoScanTarget,
+  selectImageScanJob,
+  updateImageScan,
+} from "@enerthya/db";
 import tar from "tar-fs";
 import { logger } from "./log";
 import { connectServerById } from "./server-runtime";
@@ -138,4 +147,36 @@ export async function runImageScan(scanId: string): Promise<void> {
       await stopAndRemove(runtime.client, containerId).catch(() => undefined);
     }
   }
+}
+
+/**
+ * Queues a scan after a deployment when the application asked for one. A scan
+ * that cannot be queued is recorded as failed on its own row and never fails
+ * the deployment that just succeeded.
+ */
+export async function enqueueDeploymentScan(
+  db: Database,
+  deploymentId: string,
+): Promise<string | null> {
+  const target = await selectAutoScanTarget(db, deploymentId);
+  if (!target?.scanOnDeploy) return null;
+  const redisUrl = process.env.REDIS_URL;
+  if (!redisUrl) return null;
+  const scanId = randomUUID();
+  await insertImageScan(db, {
+    id: scanId,
+    applicationId: target.applicationId,
+    imageTag: target.imageTag,
+  });
+  try {
+    await enqueueImageScanJob(redisUrl, scanId);
+  } catch (error) {
+    await updateImageScan(db, scanId, {
+      status: "failed",
+      error: `The scan could not be queued: ${error instanceof Error ? error.message : "The queue is unreachable."}`,
+      finishedAt: new Date(),
+    }).catch(() => undefined);
+    return null;
+  }
+  return scanId;
 }

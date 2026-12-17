@@ -170,9 +170,10 @@ procedure.
   application (for example `previews.example.com`), a pull or merge request event from GitHub,
   GitLab, Gitea or Bitbucket targeting the application's branch creates a preview application
   `<slug>-pr-<number>` with its own container, copies the environment variables, adds
-  `<slug>-pr-<number>.<base>` as a domain and queues a deployment; later updates to the PR
-  redeploy it on the pull request's branch, and closing, merging, rejecting or fulfilling it
-  removes the preview and its data. Point a wildcard DNS record for the base hostname at the
+  `<slug>-pr-<number>.<base>` as a domain and queues a deployment; later updates to the PR copy
+  the parent's current environment variables again and redeploy it on the pull request's branch,
+  and closing, merging, rejecting or fulfilling it removes the preview and its data. Removing the
+  parent stops every preview's containers and volumes first. Point a wildcard DNS record for the base hostname at the
   application's server; Caddy obtains each preview hostname's certificate. Without wildcard DNS
   the previews do not answer.
 - Also works: storage providers. An S3-compatible bucket saved per organization (keys encrypted at rest,
@@ -213,7 +214,8 @@ procedure.
 - Also works: image vulnerability scans. An admin can scan the image the latest deployment produced;
   the worker exports it from the runtime and runs Trivy in a throwaway container without the Docker
   socket, storing severity counts (critical/high/medium/low), how many findings have a fix, and the
-  first findings on the application page.
+  first findings on the application page; an application can also tick "Scan the image after
+  every deployment" to queue one automatically after each successful deployment.
 - Also works: deployment log search and retention. The Logs page searches stored deployment output
   across every application of the organization, and each application keeps its logs for a set
   number of days (7 by default, 0 keeps them); the worker clears older log text hourly while the
