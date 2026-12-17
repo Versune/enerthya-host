@@ -1,8 +1,7 @@
 # Installing Enerthya Host
 
-The Compose stack starts the panel, Postgres 17 and Redis 7. The optional runtime profile adds
-the deploy worker and Caddy. Follow [Running deploys](#running-deploys) for the worker and proxy
-requirements.
+The Compose stack starts the panel, Postgres 17, Redis 7, the deploy worker and Caddy. Follow
+[Running deploys](#running-deploys) for the worker and proxy requirements.
 
 ## Requirements
 
@@ -36,7 +35,11 @@ Flags:
 | `--bind 0.0.0.0` | listen on every interface (see TLS below) |
 | `--port 8420` | panel port |
 | `--url https://panel.example.com` | origin used by better-auth; set it when not using localhost |
-| `--with-runtime` | also run the deploy worker (mounts the Docker socket — see below) |
+| `--restore FILE` | fill a new install from a panel backup; needs the backup's `ENCRYPTION_KEY` |
+
+The panel, deploy worker and proxy are installed together. During an interactive install the script
+asks whether to install the `enerthya-host` CLI in `/usr/local/bin`; answer `n` (or set
+`ENERTHYA_CLI=no`) to skip it. The CLI needs Node.js 24+ on the host to run.
 
 Layout:
 
@@ -47,6 +50,7 @@ Layout:
   source/<version>/  verified release, Dockerfile and migrations
   current -> source/<version>
   install-*.log      full installer log
+/usr/local/bin/enerthya-host   optional CLI installed from the same release
 ```
 
 ## Windows (WSL2)
@@ -74,7 +78,7 @@ So it can run beside the development services of this repository (project `enert
 another Postgres or Redis. Installs made before this keep the project name `enerthya`; do not start
 the development services on the same host as one of those.
 
-Only one install per host can run deploys: ports 80 and 443 belong to one proxy. `--with-runtime`
+Only one install per host can run deploys: ports 80 and 443 belong to one proxy. The installer
 refuses to start when another proxy already answers at `127.0.0.1:2019`.
 
 ## Environment
@@ -129,9 +133,9 @@ ENERTHYA_SMTP_FROM=Enerthya Host <panel@example.com>
 
 ## Back up and restore the panel
 
-With `--with-runtime`, the worker copies the panel's own database every day and keeps the last 14
-copies. Each one is restored into a throwaway server and compared table by table before it counts.
-The account that set up the install finds them under **Panel backup**.
+The deploy worker copies the panel's own database every day and keeps the last 14 copies. Each one
+is restored into a throwaway server and compared table by table before it counts. The account that
+set up the install finds them under **Panel backup**.
 
 A copy does not help alone:
 
@@ -143,7 +147,7 @@ A copy does not help alone:
 On a new server, run the installer of the same version or a later one:
 
 ```sh
-sudo ENCRYPTION_KEY='the key' bash install.sh --with-runtime --restore enerthya-panel-….dump
+sudo ENCRYPTION_KEY='the key' bash install.sh --restore enerthya-panel-….dump
 ```
 
 It refuses an install that already has accounts, and a key that does not match the copy. Afterwards
@@ -167,19 +171,12 @@ follow [Exposing it on a VPS](#exposing-it-on-a-vps).
 
 ## Running deploys
 
-By default the panel installs **without** the worker: applications can be created and deployments
-are recorded, but nothing builds or starts a container. That is deliberate — the worker needs
-`/var/run/docker.sock`, and a mounted socket is equivalent to root on the host.
+One command installs the complete stack: the panel, the deploy worker and Caddy. Reserve ports 80 and
+443 on a Linux host you control. The worker mounts `/var/run/docker.sock`, which is equivalent to
+root on the host; install only on a machine you control and treat the panel as having that
+privilege.
 
-To enable deploys on a Linux host you control, reserve ports 80 and 443 for Caddy. Download the
-installer if needed and run it with the runtime profile.
-
-```sh
-curl -fsSL https://cdn.enerthya.website/install.sh -o install.sh
-sudo bash install.sh --with-runtime
-```
-
-This writes `COMPOSE_PROFILES=runtime` to `.env` and starts the worker and proxy services:
+The installer writes `COMPOSE_PROFILES=runtime` to `.env` and starts the worker and proxy services:
 
 - it runs the same image with `command: ["node", "apps/worker/dist/index.cjs"]`;
 - it mounts `/var/run/docker.sock` and uses host networking, because the containers it starts
@@ -195,10 +192,9 @@ and check its HTTP response, then choose **Open example app**. The preview uses 
 session. For a domain, point DNS at the host and configure it on a running web application.
 
 Anyone able to execute a container through that socket can mount the host's filesystem and read
-every secret on the machine, including `/data/enerthya/.env`. Run the worker only on a host you
-control, and treat the panel as having that privilege too.
+every secret on the machine, including `/data/enerthya/.env`.
 
-Turn it off again by removing `COMPOSE_PROFILES` from `.env` and running
+Turn the worker off by removing `COMPOSE_PROFILES` from `.env` and running
 `docker compose ... up -d --remove-orphans` — deployments then queue until a worker exists.
 
 ### Create an app manually
@@ -238,5 +234,5 @@ test but sends credentials over plain HTTP.
 | Postgres not ready | `... logs postgres`; `POSTGRES_PORT` in `.env` must be free on the host |
 | Login redirects to the wrong host | `BETTER_AUTH_URL` and `BETTER_AUTH_TRUSTED_ORIGINS` in `.env` |
 | Docker permission denied | the installer uses root; for manual runs add your user to the `docker` group |
-| Deploy stays `queued` | no worker is running: reinstall with `--with-runtime` |
+| Deploy stays `queued` | no worker is running: check `docker compose --env-file /data/enerthya/.env -f /data/enerthya/compose.yml logs worker` and that `COMPOSE_PROFILES=runtime` is in `.env` |
 | Worker restarts on boot | `docker compose ... logs worker`; the socket must exist at that path |

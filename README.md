@@ -19,13 +19,13 @@ isolated database and each table's row count compared.
 
 ## Quick start
 
-For the first deploy, use a Linux host you control with ports 80 and 443 available. The runtime
-profile starts the worker and Caddy and gives the worker access to the host's Docker socket.
-Review the [runtime requirements](docs/install.md#running-deploys) before enabling it.
+For the first deploy, use a Linux host you control with ports 80 and 443 available. The installer
+starts the panel, the worker and Caddy, and gives the worker access to the host's Docker socket.
+Review the [runtime requirements](docs/install.md#running-deploys) first.
 
 ```sh
 curl -fsSL https://cdn.enerthya.website/install.sh -o install.sh
-sudo bash install.sh --with-runtime
+sudo bash install.sh
 ```
 
 1. Open [the panel](http://127.0.0.1:8420) on the host and create its first account. For a VPS,
@@ -138,9 +138,9 @@ Nothing is published by hand, and `./install.sh --version vX.Y.Z` pins an older 
 
 The installer downloads and verifies the published release, pulls the panel image CI built and
 tested from that release by its digest (or builds it from the release when the release names no
-image or the host cannot pull it), starts the Compose stack and applies the database migrations. Running the installer without
-`--with-runtime` on a fresh host starts the panel, Postgres and Redis. Use the runtime profile
-for deploys and managed databases.
+image or the host cannot pull it), starts the complete Compose stack (panel, Postgres, Redis, worker
+and Caddy) and applies the database migrations. During an interactive install it also asks whether
+to add the `enerthya-host` CLI in `/usr/local/bin`.
 
 `--check` reports host prerequisites. `--version vX.Y.Z` pins a release. `--bind` and `--port`
 control the panel listener, which defaults to `127.0.0.1:8420`. State lives in `/data/enerthya`.
@@ -168,8 +168,8 @@ procedure.
 - Also works: old images are cleaned up. Each application keeps its last three versions for a rollback;
   what it built before, what a failed deployment built and what a removed application leaves goes.
 - Also works: guided first deploy on the Overview, with worker readiness, deployment progress
-  and an authenticated preview. The installer starts the worker through the opt-in
-  `--with-runtime` profile because it mounts the host's container socket.
+  and an authenticated preview. The installer starts the worker with the stack; it mounts the
+  host's container socket.
 - Also works: domains with a generated Caddy config, the certificate issued by the proxy (proven with
   a live DNS record and Let's Encrypt) and `http` redirected to `https`. The worker checks from the
   server whether each domain works, and the panel says what to fix when one does not. Environment
