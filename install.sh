@@ -33,9 +33,11 @@ DATE="$(date +%Y%m%d-%H%M%S)"
 LOG_FILE="$DATA_DIR/install-$DATE.log"
 ORIGINAL_ARGS=("$@")
 
-# Color and emoji only on a terminal, so CI transcripts and piped logs stay
-# plain text.
+# Colour, gum styling and emoji only on a terminal, so CI transcripts and
+# piped logs stay plain text.
+PRETTY=0
 if [ -t 1 ] && [ -z "${NO_COLOR:-}" ] && [ "${TERM:-dumb}" != "dumb" ]; then
+  PRETTY=1
   C_BOLD=$'\033[1m' C_DIM=$'\033[2m' C_RED=$'\033[31m' C_GREEN=$'\033[32m'
   C_YELLOW=$'\033[33m' C_BLUE=$'\033[34m' C_CYAN=$'\033[36m' C_MAGENTA=$'\033[35m'
   C_RESET=$'\033[0m'
@@ -91,20 +93,6 @@ fi
 # Given on the command line, it wins over the one a previous run generated.
 GIVEN_ENCRYPTION_KEY="${ENCRYPTION_KEY:-}"
 
-say() { printf '%s\n' "$*" | tee -a "$LOG_FILE"; }
-step() { printf '\n%s→ %s%s\n' "$C_BOLD$C_CYAN" "$*" "$C_RESET" | tee -a "$LOG_FILE"; }
-ok() { say "  ${C_GREEN}✅${C_RESET} $*"; }
-warn() { say "  ${C_YELLOW}⚠️ ${C_RESET} $*"; }
-fail() { printf '%s❌ ERROR:%s %s\n' "$C_RED$C_BOLD" "$C_RESET" "$*" | tee -a "$LOG_FILE" >&2; exit 2; }
-print_banner() {
-  printf '\n%s%s' "$C_MAGENTA" "$C_BOLD"
-  printf '%s\n' "┌─────────────────────────────────────────────────────────┐"
-  printf '%s\n' "│            🌐 Enerthya Host Installer                  │"
-  printf '%s\n' "├─────────────────────────────────────────────────────────┤"
-  printf '%s\n' "│  Self-hosted PaaS: your servers, your data.            │"
-  printf '%s\n' "└─────────────────────────────────────────────────────────┘"
-  printf '%s\n' "$C_RESET"
-}
 have() { command -v "$1" >/dev/null 2>&1; }
 docker_ready() { have docker && docker info >/dev/null 2>&1 && docker compose version >/dev/null 2>&1; }
 node_supported() {
@@ -115,20 +103,195 @@ node_supported() {
   [ "$major" -ge 24 ]
 }
 
+# gum (Charmbracelet) draws the banner, styles and emoji shortcodes. It is
+# fetched once into the data dir, verified by SHA-256, and never required:
+# without it the same messages fall back to plain ANSI and literal emoji.
+GUM_VERSION="2.0.2"
+GUM_BIN=""
+plain_emoji() {
+  local text="$1"
+  text="${text//:globe_with_meridians:/🌐}"
+  text="${text//:rocket:/🚀}"
+  text="${text//:package:/📦}"
+  text="${text//:whale:/🐳}"
+  text="${text//:closed_lock_with_key:/🔐}"
+  text="${text//:framed_picture:/🖼️}"
+  text="${text//:file_cabinet:/🗄️}"
+  text="${text//:dna:/🧬}"
+  text="${text//:test_tube:/🧪}"
+  text="${text//:gear:/⚙️}"
+  text="${text//:recycle:/♻️}"
+  text="${text//:tada:/🎉}"
+  text="${text//:file_folder:/📁}"
+  text="${text//:scroll:/📜}"
+  text="${text//:floppy_disk:/💾}"
+  text="${text//:lock:/🔒}"
+  text="${text//:desktop_computer:/🖥️}"
+  text="${text//:jigsaw:/🧩}"
+  text="${text//:mag:/🔍}"
+  text="${text//:mag_right:/🔎}"
+  text="${text//:broom:/🧹}"
+  text="${text//:wrench:/🔧}"
+  text="${text//:shield:/🛡️}"
+  text="${text//:sparkles:/✨}"
+  text="${text//:white_check_mark:/✅}"
+  text="${text//:warning:/⚠️}"
+  text="${text//:x:/❌}"
+  text="${text//:computer:/💻}"
+  text="${text//:label:/🏷️}"
+  printf '%s' "$text"
+}
+format_emoji() {
+  local text="$1" rendered=""
+  if [ -n "$GUM_BIN" ] && [ "$PRETTY" = "1" ]; then
+    rendered="$(printf '%s\n' "$text" | "$GUM_BIN" format -t emoji 2>/dev/null || true)"
+    if [ -n "$rendered" ]; then
+      printf '%s\n' "$rendered" | sed 's/[[:space:]]*$//'
+      return 0
+    fi
+  fi
+  plain_emoji "$text"
+  printf '\n'
+}
+setup_gum() {
+  [ "$PRETTY" = "1" ] || return 0
+  [ -n "$GUM_BIN" ] && return 0
+  have curl || return 0
+  have sha256sum || return 0
+  local arch="" asset="" sha="" dir tmp url digest found
+  case "$(uname -m 2>/dev/null || true)" in
+    x86_64|amd64)
+      arch=x86_64
+      asset="gum_${GUM_VERSION}_Linux_x86_64.tar.gz"
+      sha="d842e06d93dbed90af48cb8dd10698db6f22e331fc40346bb37bbc753109edc2"
+      ;;
+    aarch64|arm64)
+      arch=arm64
+      asset="gum_${GUM_VERSION}_Linux_arm64.tar.gz"
+      sha="8ebf8b54ec1e8c81f2bb58b59ff9b70998186a4d11375f0cf357b80e0ccfa1d5"
+      ;;
+    armv7l|armv7)
+      arch=armv7
+      asset="gum_${GUM_VERSION}_Linux_armv7.tar.gz"
+      sha="a7ee9b68052e401c47335982fec7fc1d246868abfe6b542654432ee2df7a8141"
+      ;;
+    armv6l|armv6)
+      arch=armv6
+      asset="gum_${GUM_VERSION}_Linux_armv6.tar.gz"
+      sha="3589848314d33adc47b1852774d10808dd7c0c055f71b09a2cc60b6887429454"
+      ;;
+    i386|i686)
+      arch=i386
+      asset="gum_${GUM_VERSION}_Linux_i386.tar.gz"
+      sha="43332d42cf809434c884a51ff7f0c624e2c8c5fc2585f5153845ff691b8f45a4"
+      ;;
+    *) return 0 ;;
+  esac
+  dir="$DATA_DIR/tools/gum-$GUM_VERSION-$arch"
+  if [ -x "$dir/gum" ] && [ -f "$dir/.verified" ]; then
+    GUM_BIN="$dir/gum"
+    return 0
+  fi
+  tmp="$(mktemp -d 2>/dev/null || true)"
+  [ -n "$tmp" ] || return 0
+  url="https://github.com/charmbracelet/gum/releases/download/v${GUM_VERSION}/${asset}"
+  if curl -fsSL --connect-timeout 10 --max-time 90 "$url" -o "$tmp/$asset" 2>/dev/null; then
+    digest="$(sha256sum "$tmp/$asset" 2>/dev/null | awk '{print $1}' || true)"
+    if [ "$digest" = "$sha" ] && tar -xzf "$tmp/$asset" -C "$tmp" 2>/dev/null; then
+      found="$(find "$tmp" -maxdepth 2 -type f -name gum | head -n 1 || true)"
+      if [ -n "$found" ] && mkdir -p "$dir" && cp "$found" "$dir/gum" && chmod 0755 "$dir/gum"; then
+        touch "$dir/.verified"
+        GUM_BIN="$dir/gum"
+      fi
+    fi
+  fi
+  rm -rf "$tmp"
+}
+say() {
+  local line
+  line="$(format_emoji "$*")"
+  printf '%s\n' "$line" | tee -a "$LOG_FILE"
+}
+step() {
+  local line
+  line="$(format_emoji "$*")"
+  if [ -n "$GUM_BIN" ] && [ "$PRETTY" = "1" ]; then
+    printf '\n' | tee -a "$LOG_FILE"
+    "$GUM_BIN" style --bold --foreground 45 "$line" | tee -a "$LOG_FILE"
+  else
+    printf '\n%s%s%s\n' "$C_BOLD$C_CYAN" "$line" "$C_RESET" | tee -a "$LOG_FILE"
+  fi
+}
+ok() {
+  local line
+  line="$(format_emoji ":white_check_mark: $*")"
+  if [ -n "$GUM_BIN" ] && [ "$PRETTY" = "1" ]; then
+    "$GUM_BIN" style --foreground 42 "  $line" | tee -a "$LOG_FILE"
+  else
+    printf '  %s%s%s\n' "$C_GREEN" "$line" "$C_RESET" | tee -a "$LOG_FILE"
+  fi
+}
+warn() {
+  local line
+  line="$(format_emoji ":warning: $*")"
+  if [ -n "$GUM_BIN" ] && [ "$PRETTY" = "1" ]; then
+    "$GUM_BIN" style --foreground 214 "  $line" | tee -a "$LOG_FILE"
+  else
+    printf '  %s%s%s\n' "$C_YELLOW" "$line" "$C_RESET" | tee -a "$LOG_FILE"
+  fi
+}
+headline() {
+  local line
+  line="$(format_emoji "$*")"
+  if [ -n "$GUM_BIN" ] && [ "$PRETTY" = "1" ]; then
+    "$GUM_BIN" style --bold --foreground 42 "$line" | tee -a "$LOG_FILE"
+  else
+    printf '%s%s%s\n' "$C_GREEN$C_BOLD" "$line" "$C_RESET" | tee -a "$LOG_FILE"
+  fi
+}
+fail() {
+  local line
+  line="$(format_emoji ":x: ERROR: $*")"
+  if [ -n "$GUM_BIN" ] && [ "$PRETTY" = "1" ]; then
+    "$GUM_BIN" style --bold --foreground 196 "$line" | tee -a "$LOG_FILE" >&2
+  else
+    printf '%s%s%s\n' "$C_RED$C_BOLD" "$line" "$C_RESET" | tee -a "$LOG_FILE" >&2
+  fi
+  exit 2
+}
+print_banner() {
+  if [ -n "$GUM_BIN" ] && [ "$PRETTY" = "1" ]; then
+    "$GUM_BIN" style --border double --border-foreground 212 --foreground 212 \
+      --padding "1 3" --align center --width 55 --bold \
+      "$(format_emoji ':globe_with_meridians: Enerthya Host Installer')" \
+      "$(format_emoji 'Self-hosted PaaS: your servers, your data.')" |
+      tee -a "$LOG_FILE"
+    printf '\n' | tee -a "$LOG_FILE"
+  else
+    printf '\n%s%s' "$C_MAGENTA" "$C_BOLD"
+    printf '%s\n' "┌─────────────────────────────────────────────────────────┐"
+    printf '│            %s Enerthya Host Installer                  │\n' "$(plain_emoji ':globe_with_meridians:')"
+    printf '%s\n' "├─────────────────────────────────────────────────────────┤"
+    printf '%s\n' "│  Self-hosted PaaS: your servers, your data.            │"
+    printf '%s\n' "└─────────────────────────────────────────────────────────┘"
+    printf '%s\n' "$C_RESET"
+  fi
+}
+
 if [ "$CHECK_ONLY" = "1" ]; then
-  printf '\n%s🔎 Enerthya Host host check%s\n\n' "$C_BOLD$C_CYAN" "$C_RESET"
+  printf '\n%s%s Enerthya Host host check%s\n\n' "$C_BOLD$C_CYAN" "$(plain_emoji ':mag_right:')" "$C_RESET"
   if [ -r /etc/os-release ]; then
     # shellcheck disable=SC1091
-    ( . /etc/os-release; printf '  🖥️  OS:       %s\n' "${PRETTY_NAME:-${ID:-unknown}}" )
+    ( . /etc/os-release; printf '  %s OS:       %s\n' "$(plain_emoji ':desktop_computer:')" "${PRETTY_NAME:-${ID:-unknown}}" )
   fi
-  printf '  🐳 Docker:   %s\n' "$(docker --version 2>/dev/null || echo 'not installed')"
-  printf '  🧩 Compose:  %s\n' "$(docker compose version 2>/dev/null || echo 'not installed')"
-  printf '  📁 Data dir: %s\n' "$DATA_DIR"
+  printf '  %s Docker:   %s\n' "$(plain_emoji ':whale:')" "$(docker --version 2>/dev/null || echo 'not installed')"
+  printf '  %s Compose:  %s\n' "$(plain_emoji ':jigsaw:')" "$(docker compose version 2>/dev/null || echo 'not installed')"
+  printf '  %s Data dir: %s\n' "$(plain_emoji ':file_folder:')" "$DATA_DIR"
   if docker_ready; then
-    printf '\n%s✅ Docker with Compose is ready.%s\n' "$C_GREEN" "$C_RESET"
+    printf '\n%s%s Docker with Compose is ready.%s\n' "$C_GREEN" "$(plain_emoji ':white_check_mark:')" "$C_RESET"
     exit 0
   fi
-  printf '\n%s⚠️  Docker with Compose is unavailable to the current user.%s\n' "$C_YELLOW" "$C_RESET" >&2
+  printf '\n%s%s Docker with Compose is unavailable to the current user.%s\n' "$C_YELLOW" "$(plain_emoji ':warning:')" "$C_RESET" >&2
   exit 1
 fi
 
@@ -148,8 +311,9 @@ flock -n 9 || die "Another install is already running on this host ($DATA_DIR/.i
 exec > >(tee -a "$LOG_FILE") 2>&1
 
 # ---- welcome and CLI choice -------------------------------------------------
+setup_gum
 print_banner
-say "${C_DIM}   one script, Docker only · $(date -u +%Y-%m-%dT%H:%M:%SZ)${C_RESET}"
+say ":sparkles: one script, Docker only · $(date -u +%Y-%m-%dT%H:%M:%SZ)"
 
 SAVED_CLI="$(sed -n 's/^ENERTHYA_CLI=//p' "$ENV_FILE" 2>/dev/null | tail -1 || true)"
 case "$SAVED_CLI" in yes|no) ;; *) SAVED_CLI="" ;; esac
@@ -158,8 +322,19 @@ case "$CLI_CHOICE" in yes|no) ;; *) CLI_CHOICE="" ;; esac
 choose_cli() {
   local answer=""
   if [ -e /dev/tty ] && (exec </dev/tty) 2>/dev/null; then
-    printf '\n  %s💻 Install the enerthya-host CLI in /usr/local/bin?%s [Y/n] (needs Node.js 24+) ' \
-      "$C_BOLD" "$C_RESET" >/dev/tty
+    if [ -n "$GUM_BIN" ] && [ "$PRETTY" = "1" ]; then
+      if "$GUM_BIN" confirm --default=true --affirmative "Install" --negative "Skip" \
+        --prompt.foreground 212 \
+        "$(format_emoji ':computer: Install the enerthya-host CLI in /usr/local/bin? (needs Node.js 24+)')" \
+        </dev/tty >/dev/tty; then
+        CLI_INSTALL=yes
+      else
+        CLI_INSTALL=no
+      fi
+      return 0
+    fi
+    printf '\n  %s %s [Y/n] (needs Node.js 24+) ' "$(plain_emoji ':computer:')" \
+      "Install the enerthya-host CLI in /usr/local/bin?" >/dev/tty
     read -r answer </dev/tty || answer=""
     printf '\n' >/dev/tty
   fi
@@ -172,13 +347,13 @@ if [ -n "$CLI_CHOICE" ]; then CLI_INSTALL="$CLI_CHOICE"
 else choose_cli; fi
 CLI_NOTE="not installed"
 if [ "$CLI_INSTALL" = "yes" ]; then
-  say "  💻 CLI      will be installed in /usr/local/bin (enerthya-host)"
+  say "  :computer: CLI      will be installed in /usr/local/bin (enerthya-host)"
 else
-  say "  💻 CLI      will not be installed"
+  say "  :computer: CLI      will not be installed"
 fi
 
 # ---- distribution and packages --------------------------------------------
-step "🔍 Detecting the operating system"
+step ":mag: Detecting the operating system"
 [ -r /etc/os-release ] || fail "Unsupported system: /etc/os-release is missing."
 # shellcheck disable=SC1091
 OS_ID="$(. /etc/os-release && echo "${ID:-unknown}")"
@@ -212,15 +387,16 @@ install_packages() {
 }
 
 if ! have curl || ! have jq || ! have openssl; then
-  step "📦 Installing required packages"
+  step ":package: Installing required packages"
   install_packages
 fi
 have curl || fail "curl is required."
 have jq || fail "jq is required."
+setup_gum
 
 # ---- docker -----------------------------------------------------------------
 install_docker() {
-  step "🐳 Installing Docker"
+  step ":whale: Installing Docker"
   curl -fsSL https://get.docker.com | sh
   if have systemctl; then systemctl enable --now docker; fi
   if ! docker compose version >/dev/null 2>&1; then
@@ -241,7 +417,7 @@ docker_ready || fail "Docker is installed but the daemon or Compose is not reach
 say "  $(docker --version)"
 
 # ---- release ----------------------------------------------------------------
-step "⬇️  Downloading Enerthya Host"
+step ":globe_with_meridians: Downloading Enerthya Host"
 if [ -z "$VERSION" ]; then
   # The CDN only names a release once its package is there. It may be an hour
   # behind GitHub, which answers when the CDN does not.
@@ -305,7 +481,7 @@ if [ ! -f "$SOURCE/.verified" ]; then
 fi
 
 # ---- secrets ----------------------------------------------------------------
-step "🔐 Writing environment"
+step ":closed_lock_with_key: Writing environment"
 gen_secret() { openssl rand -base64 32 | tr -d '\n'; }
 # Settings an operator added by hand (S3 credentials today, anything ENERTHYA_*
 # later) are not written by this script, so they are carried over explicitly.
@@ -368,7 +544,7 @@ else
   POSTGRES_PORT="${POSTGRES_PORT:-5432}"
   REDIS_PORT="${REDIS_PORT:-6379}"
 fi
-say "  🧩 Compose project $COMPOSE_PROJECT_NAME, Postgres on 127.0.0.1:$POSTGRES_PORT, Redis on 127.0.0.1:$REDIS_PORT"
+say "  :jigsaw: Compose project $COMPOSE_PROJECT_NAME, Postgres on 127.0.0.1:$POSTGRES_PORT, Redis on 127.0.0.1:$REDIS_PORT"
 
 # Flags and process environment were captured before reading the previous
 # install. Fill in only the settings the operator did not override.
@@ -470,7 +646,7 @@ chmod 600 "$NEW_ENV"
 COMPOSE=(docker compose --env-file "$NEW_ENV" -f "$SOURCE/compose.yml")
 
 # ---- image ------------------------------------------------------------------
-step "🖼️  Preparing the panel image"
+step ":framed_picture: Preparing the panel image"
 # Only a digest reference is pulled: it names exact content, so a tag moved on
 # the registry cannot change what gets installed.
 IMAGE_REF="$(head -n 1 "$SOURCE/IMAGE" 2>/dev/null | tr -d '[:space:]' || true)"
@@ -482,10 +658,10 @@ else
   [ -n "$IMAGE_REF" ] && warn "Could not pull $IMAGE_REF; building the image here"
   docker build -t "enerthya-host:$VERSION" -f "$SOURCE/Dockerfile" "$SOURCE" >/dev/null
 fi
-say "  🏷️  enerthya-host:$VERSION"
+say "  :label: enerthya-host:$VERSION"
 
 # ---- database and migrations ------------------------------------------------
-step "🗄️  Starting Postgres and Redis"
+step ":file_cabinet: Starting Postgres and Redis"
 "${COMPOSE[@]}" up -d postgres redis
 READY=0
 for _ in $(seq 1 60); do
@@ -499,7 +675,7 @@ panel_sql() { "${COMPOSE[@]}" exec -T postgres psql -U enerthya -d enerthya -v O
 empty_panel() { panel_sql 'drop schema public cascade; create schema public; drop schema if exists drizzle cascade' 2>/dev/null; }
 
 if [ -n "$RESTORE" ]; then
-  step "♻️  Restoring the panel"
+  step ":recycle: Restoring the panel"
   if [ "$(panel_sql "select to_regclass('public.user') is not null")" = "t" ] &&
     [ "$(panel_sql 'select count(*) from "user"')" != "0" ]; then
     fail "This install already has accounts. A restore only fills a new one; nothing was changed."
@@ -521,7 +697,7 @@ if [ -n "$RESTORE" ]; then
   say "  $(panel_sql 'select count(*) from "user"') accounts, $(panel_sql 'select count(*) from application') applications"
 fi
 
-step "🧬 Applying migrations"
+step ":dna: Applying migrations"
 "${COMPOSE[@]}" exec -T postgres psql -U enerthya -d enerthya -v ON_ERROR_STOP=1 </dev/null \
   -c "CREATE TABLE IF NOT EXISTS enerthya_migrations (filename text PRIMARY KEY, applied_at timestamptz NOT NULL DEFAULT now())" >/dev/null
 for file in "$SOURCE"/drizzle/*.sql; do
@@ -573,7 +749,7 @@ wait_for_panel() {
 # ---- preflight ---------------------------------------------------------------
 # Start the new server on a spare port and check that it can use the migrated
 # database and the queue before publishing the new panel.
-step "🧪 Checking the new image before switching"
+step ":test_tube: Checking the new image before switching"
 PROBE_PORT=""
 for candidate in $(seq 18420 18520); do
   if port_free "$candidate"; then
@@ -596,7 +772,7 @@ docker rm -f "$PROBE_ID" >/dev/null 2>&1 || true
 ok "$VERSION passed pre-flight"
 
 # ---- switch -----------------------------------------------------------------
-step "🚀 Starting the panel"
+step ":rocket: Starting the panel"
 LIVE_COMPOSE="$DATA_DIR/compose.yml"
 PREVIOUS_COMPOSE="$LIVE_COMPOSE.bak-$DATE"
 PREVIOUS=""
@@ -606,7 +782,7 @@ if [ -f "$ENV_FILE.bak-$DATE" ] && [ -f "$LIVE_COMPOSE" ]; then
 fi
 
 start_runtime() {
-  step "⚙️  Starting the deploy runtime"
+  step ":gear: Starting the deploy runtime"
   warn "The worker mounts /var/run/docker.sock: anyone who controls it controls this host."
   "${COMPOSE[@]}" up -d worker || return 1
   "${COMPOSE[@]}" up -d proxy ||
@@ -627,7 +803,7 @@ activate_version() {
 
 if ! activate_version; then
   [ -n "$PREVIOUS" ] || fail "The panel did not become ready. Check the installer log and Compose logs."
-  step "⏪ Restoring $PREVIOUS"
+  step ":recycle: Restoring $PREVIOUS"
   case ",$PREVIOUS_PROFILES," in
     *,runtime,*) PREVIOUS_RUNTIME=1 ;;
     *) PREVIOUS_RUNTIME=0 ;;
@@ -676,7 +852,7 @@ install_cli() {
   if ! node_supported; then
     warn "Node.js 24+ was not found on PATH; enerthya-host needs it to run."
   fi
-  step "💻 Installing the enerthya-host CLI"
+  step ":computer: Installing the enerthya-host CLI"
   local target="/usr/local/bin/enerthya-host" tmp
   if ! install -d /usr/local/bin || ! tmp="$(mktemp /usr/local/bin/.enerthya-host.XXXXXX)"; then
     CLI_NOTE="not installed (could not prepare /usr/local/bin)"
@@ -704,28 +880,28 @@ install_cli
 PUBLIC_IP="$(curl -4fsS --max-time 5 https://ifconfig.io 2>/dev/null || true)"
 
 say ""
-say "${C_GREEN}${C_BOLD}🎉 Enerthya Host $VERSION is running.${C_RESET}"
+headline ":tada: Enerthya Host $VERSION is running."
 if [ "$BIND" = "0.0.0.0" ] && [ -n "$PUBLIC_IP" ]; then
-  say "  🖥️  Panel    http://$PUBLIC_IP:$PORT"
+  say "  :desktop_computer: Panel    http://$PUBLIC_IP:$PORT"
 else
-  say "  🖥️  Panel    http://127.0.0.1:$PORT"
+  say "  :desktop_computer: Panel    http://127.0.0.1:$PORT"
 fi
-[ -n "$PRIMARY_IP" ] && say "  🌐 Private  http://$PRIMARY_IP:$PORT"
-say "  📁 Data     $DATA_DIR"
-say "  🔐 Env      $ENV_FILE (0600)"
-say "  🧩 Compose  $DATA_DIR/compose.yml (project $COMPOSE_PROJECT_NAME)"
-say "  📜 Log      $LOG_FILE"
-say "  💻 CLI      $CLI_NOTE"
+[ -n "$PRIMARY_IP" ] && say "  :globe_with_meridians: Private  http://$PRIMARY_IP:$PORT"
+say "  :file_folder: Data     $DATA_DIR"
+say "  :closed_lock_with_key: Env      $ENV_FILE (0600)"
+say "  :jigsaw: Compose  $DATA_DIR/compose.yml (project $COMPOSE_PROJECT_NAME)"
+say "  :scroll: Log      $LOG_FILE"
+say "  :computer: CLI      $CLI_NOTE"
 say ""
-say "  🚀 Deploys  enabled (worker has the Docker socket)"
-if [ -f "$ENV_FILE.bak-$DATE" ]; then say "  💾 Backup   $ENV_FILE.bak-$DATE"; fi
+say "  :rocket: Deploys  enabled (worker has the Docker socket)"
+if [ -f "$ENV_FILE.bak-$DATE" ]; then say "  :floppy_disk: Backup   $ENV_FILE.bak-$DATE"; fi
 say ""
-say "${C_BOLD}🧩 Services${C_RESET}"
+say ":jigsaw: Services"
 "${COMPOSE[@]}" ps --format '  {{.Service}}  {{.Status}}' 2>/dev/null || true
 say ""
 if [ -n "$RESTORE" ]; then
-  say "♻️  Restored from $(basename "$RESTORE"). Sign in with the same accounts, then deploy each application."
+  say ":recycle: Restored from $(basename "$RESTORE"). Sign in with the same accounts, then deploy each application."
   say ""
 fi
-say "⬆️  Upgrade: rerun this script (add --version to pin)."
-say "🔒 Expose publicly only behind TLS; BETTER_AUTH_URL was set to $PUBLIC_URL."
+say ":sparkles: Upgrade: rerun this script (add --version to pin)."
+say ":lock: Expose publicly only behind TLS; BETTER_AUTH_URL was set to $PUBLIC_URL."
