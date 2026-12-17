@@ -89,14 +89,14 @@ apps/web/lib/          auth.ts (server instance), auth-client.ts, validation/, r
 apps/worker/src/       BullMQ consumer: clone, build, start, health check, swap
 packages/core/src/     domain logic; `toSlug` is the first shared primitive
 packages/db/src/       Drizzle schema, migrations and every query (Postgres)
-DESIGN.md              the design system — light by default, with a dark scheme
+DESIGN.md              the design system — dark by default, with a light scheme
 PRODUCT.md             product truth
 install.sh             standalone installer; expects the monorepo layout and pnpm
 ```
 
 ## Design direction
 
-Light is the default, with a dark scheme on the same tokens; shadcn/ui is the component base, and
+Dark is the default, with a light scheme on the same tokens; shadcn/ui is the component base, and
 custom CSS stays minimal. `DESIGN.md` is the source for tokens, components and rules: no gradients,
 shadows only from its structural vocabulary, and no colour used as decoration. Two pointer/surface
 effects are allowed: a colourless card spotlight and a frosted sticky topbar; both are pointer

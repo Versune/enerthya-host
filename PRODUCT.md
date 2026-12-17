@@ -41,7 +41,10 @@ A managed Postgres backup earns its successful status after the worker restores 
 isolated instance and compares every table's row count with the source. The worker records the dump
 checksum and the result. Each managed database shows its backup history in the panel, and a finished
 backup can be restored into a database beside the managed one — `restore_<backup id>` on the same
-server — with the target and the outcome recorded on the row.
+server — with the target and the outcome recorded on the row. An application's data folders are
+archived the same way: the archive is restored into throwaway volumes and every folder's file
+manifest is compared before it counts as verified, and a verified archive can replace the folders
+on the running application.
 
 ## Operating Context
 
@@ -67,8 +70,9 @@ attempt, and the backup record to describe the dump and its verification.
 ## Brand Commitments
 
 - The name is Enerthya Host, developed under Versune. Copy is English.
-- The existing visual system is binding: a soft lavender canvas, white cards with a hairline and a
-  low shadow, 10/14/18px radii, and one indigo accent for the action and the current location.
+- The existing visual system is binding: a near-black canvas with lifting dark surfaces by default
+  (the light scheme is the same system on a soft lavender canvas with white cards), a hairline and
+  a low shadow, 10/14/18px radii, and one indigo accent for the action and the current location.
   Archivo carries display and UI; IBM Plex Mono is reserved for machine data (logs, terminal,
   addresses, fingerprints). The topbar is the only glass surface in the product.
 - Mint (`--ok`) is a semantic colour, not a brand wash: it may only mark a verified equality
@@ -79,8 +83,9 @@ attempt, and the backup record to describe the dump and its verification.
 
 ## Evidence on Hand
 
-The repository includes the guided deploy, deployment history and logs, and per-database backup
-history. CI stages a release, installs it with Compose, deploys through the real worker, upgrades it
+The repository includes the guided deploy, deployment history and logs, per-database backup
+history, and verified backups of application data folders with restore into the running
+application. CI stages a release, installs it with Compose, deploys through the real worker, upgrades it
 and proves that a failed upgrade rolls back. Host metrics and managed databases on a remote server
 have shipped. The [roadmap](ROADMAP.md) has no open stage. What is still unproven is a public
 certificate on a second machine: domains on another Docker host are proven, Let's Encrypt on that

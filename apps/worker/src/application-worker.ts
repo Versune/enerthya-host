@@ -1,6 +1,11 @@
 import { APPLICATION_QUEUE, type ApplicationJob, redisConnection } from "@enerthya/core/queue";
 import { getDb, removeApplication, selectApplication, withApplicationLock } from "@enerthya/db";
 import { Worker } from "bullmq";
+import {
+  deleteApplicationBackupFiles,
+  runApplicationBackup,
+  runApplicationRestore,
+} from "./application-backup";
 import { logger } from "./log";
 import { publishAllRoutes } from "./proxy-server";
 import { removeApplicationEverywhere } from "./server-runtime";
@@ -40,6 +45,9 @@ export async function runApplicationRemoval(
             "volumes kept: another container uses them",
           );
         }
+        // The backup rows cascade with the application; their archives do not,
+        // so they are removed while the rows still name them.
+        await deleteApplicationBackupFiles(db, applicationId);
         await removeApplication(db, organizationId, applicationId);
       }
     },
@@ -57,6 +65,14 @@ export function startApplicationWorker(redisUrl: string): Worker {
     APPLICATION_QUEUE,
     async (job) => {
       const data = job.data as ApplicationJob;
+      if (data.action === "backup") {
+        await runApplicationBackup(data.backupId);
+        return;
+      }
+      if (data.action === "restore") {
+        await runApplicationRestore(data.backupId);
+        return;
+      }
       await runApplicationRemoval(data.applicationId, data.organizationId, {
         deleteData: data.deleteData === true,
       });
@@ -69,8 +85,13 @@ export function startApplicationWorker(redisUrl: string): Worker {
   // The row stays, so the removal can be asked for again; this says why.
   worker.on("failed", (job, error) =>
     logger.error(
-      { applicationId: job?.data?.applicationId, err: error.message },
-      "application removal failed",
+      {
+        applicationId: job?.data?.applicationId,
+        backupId: job?.data?.backupId,
+        action: job?.data?.action,
+        err: error.message,
+      },
+      "application job failed",
     ),
   );
   return worker;

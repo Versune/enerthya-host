@@ -66,6 +66,35 @@ describe("a read-only member is refused", () => {
     expect(response.status).toBe(403);
   });
 
+  it("POST /api/applications/[id]/backups and its schedule", async () => {
+    context.mockResolvedValue(member);
+    const { POST } = await import("@/app/api/applications/[id]/backups/route");
+    const created = await POST(
+      new Request("http://panel.test/api/applications/a1/backups", { method: "POST" }),
+      params("a1"),
+    );
+    expect(created.status).toBe(403);
+    const schedule = await import("@/app/api/applications/[id]/backup-schedule/route");
+    const scheduled = await schedule.POST(
+      new Request("http://panel.test/api/applications/a1/backup-schedule", {
+        method: "POST",
+        body: JSON.stringify({ intervalHours: 24, retentionDays: 7 }),
+      }),
+      params("a1"),
+    );
+    expect(scheduled.status).toBe(403);
+  });
+
+  it("POST /api/application-backups/[id]/restore", async () => {
+    context.mockResolvedValue(member);
+    const { POST } = await import("@/app/api/application-backups/[id]/restore/route");
+    const response = await POST(
+      new Request("http://panel.test/api/application-backups/b1/restore", { method: "POST" }),
+      params("b1"),
+    );
+    expect(response.status).toBe(403);
+  });
+
   it("POST /api/applications/[id]/webhook-secret", async () => {
     context.mockResolvedValue(member);
     const { POST } = await import("@/app/api/applications/[id]/webhook-secret/route");

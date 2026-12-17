@@ -56,6 +56,13 @@ vi.mock("../src/proxy-server", () => ({
   },
 }));
 
+const deleteBackupFiles = vi.fn(async (_db: unknown, _id: string) => undefined);
+vi.mock("../src/application-backup", () => ({
+  deleteApplicationBackupFiles: (db: unknown, id: string) => deleteBackupFiles(db, id),
+  runApplicationBackup: vi.fn(),
+  runApplicationRestore: vi.fn(),
+}));
+
 const { runApplicationRemoval } = await import("../src/application-worker");
 
 describe("runApplicationRemoval", () => {
@@ -84,6 +91,7 @@ describe("runApplicationRemoval", () => {
     await runApplicationRemoval("app_1", "org_1");
     expect(stop).toHaveBeenCalledTimes(2);
     expect(events).toEqual(["stop", "stop", "delete", "publish"]);
+    expect(deleteBackupFiles).toHaveBeenCalledWith(expect.anything(), "app_1");
   });
 
   it("destroys the data only when asked, after the containers and before the row", async () => {
