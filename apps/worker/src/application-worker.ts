@@ -1,6 +1,7 @@
 import { APPLICATION_QUEUE, type ApplicationJob, redisConnection } from "@enerthya/core/queue";
 import { getDb, removeApplication, selectApplication, withApplicationLock } from "@enerthya/db";
 import { Worker } from "bullmq";
+import { runImageScan } from "./image-scan";
 import { logger } from "./log";
 import { publishAllRoutes } from "./proxy-server";
 import { removeApplicationEverywhere } from "./server-runtime";
@@ -62,6 +63,10 @@ export function startApplicationWorker(redisUrl: string): Worker {
         await runApplicationTask(data.taskId);
         return;
       }
+      if (data.action === "scan") {
+        await runImageScan(data.scanId);
+        return;
+      }
       await runApplicationRemoval(data.applicationId, data.organizationId, {
         deleteData: data.deleteData === true,
       });
@@ -77,6 +82,7 @@ export function startApplicationWorker(redisUrl: string): Worker {
       {
         applicationId: job?.data?.applicationId,
         taskId: job?.data?.taskId,
+        scanId: job?.data?.scanId,
         action: job?.data?.action,
         err: error.message,
       },

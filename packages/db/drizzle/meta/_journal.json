@@ -239,6 +239,13 @@
       "when": 1797471382789,
       "tag": "0033_flashy_hairball",
       "breakpoints": true
+    },
+    {
+      "idx": 34,
+      "version": "7",
+      "when": 1797471584478,
+      "tag": "0034_brainy_katie_power",
+      "breakpoints": true
     }
   ]
 }

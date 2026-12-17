@@ -201,6 +201,10 @@ procedure.
 - Also works: data folders. A folder of an application is kept in a Docker volume across deployments;
   Uptime Kuma, Grafana and n8n from the catalog use one. Removing the application keeps the volume
   unless you ask for the data to go. The panel does not back these volumes up.
+- Also works: image vulnerability scans. An admin can scan the image the latest deployment produced;
+  the worker exports it from the runtime and runs Trivy in a throwaway container without the Docker
+  socket, storing severity counts (critical/high/medium/low), how many findings have a fix, and the
+  first findings on the application page.
 - Also works: deployment log search and retention. The Logs page searches stored deployment output
   across every application of the organization, and each application keeps its logs for a set
   number of days (7 by default, 0 keeps them); the worker clears older log text hourly while the

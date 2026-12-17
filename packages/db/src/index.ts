@@ -7,6 +7,7 @@ export * from "./deployments";
 export * from "./domains";
 export * from "./env-vars";
 export * from "./example-deployment";
+export * from "./image-scans";
 export * from "./listen";
 export * from "./locks";
 export * from "./members";

@@ -458,6 +458,45 @@ export const notificationChannels = pgTable(
   (table) => [index("notification_channel_org_idx").on(table.organizationId)],
 );
 
+export type ImageScanFinding = {
+  id: string;
+  package: string;
+  installedVersion: string;
+  fixedVersion: string | null;
+  severity: string;
+  title: string | null;
+  target: string;
+};
+
+/**
+ * One vulnerability scan of the image a deployment produced. The findings are
+ * stored with the scan so the panel can show what was true when it ran.
+ */
+export const imageScans = pgTable(
+  "image_scan",
+  {
+    id: text("id").primaryKey(),
+    applicationId: text("application_id")
+      .notNull()
+      .references(() => applications.id, { onDelete: "cascade" }),
+    imageTag: text("image_tag").notNull(),
+    status: text("status").notNull().default("queued"),
+    critical: integer("critical").notNull().default(0),
+    high: integer("high").notNull().default(0),
+    medium: integer("medium").notNull().default(0),
+    low: integer("low").notNull().default(0),
+    unknown: integer("unknown").notNull().default(0),
+    total: integer("total").notNull().default(0),
+    fixable: integer("fixable").notNull().default(0),
+    findings: jsonb("findings").$type<ImageScanFinding[]>(),
+    error: text("error"),
+    startedAt: timestamp("started_at", { withTimezone: true }),
+    finishedAt: timestamp("finished_at", { withTimezone: true }),
+    createdAt,
+  },
+  (table) => [index("image_scan_application_idx").on(table.applicationId, table.createdAt)],
+);
+
 /**
  * An S3-compatible bucket the worker uploads verified backups to. The keys are
  * encrypted at rest and never returned by the API. When an organization has

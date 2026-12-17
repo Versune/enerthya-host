@@ -66,6 +66,16 @@ describe("a read-only member is refused", () => {
     expect(response.status).toBe(403);
   });
 
+  it("POST /api/applications/[id]/scan", async () => {
+    context.mockResolvedValue(member);
+    const { POST } = await import("@/app/api/applications/[id]/scan/route");
+    const response = await POST(
+      new Request("http://panel.test/api/applications/a1/scan", { method: "POST" }),
+      params("a1"),
+    );
+    expect(response.status).toBe(403);
+  });
+
   it("POST /api/application-tasks/[id] and its run route", async () => {
     context.mockResolvedValue(member);
     const tasks = await import("@/app/api/applications/[id]/tasks/route");

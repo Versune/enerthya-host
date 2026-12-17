@@ -34,6 +34,15 @@ export type ApplicationJob =
       /** The scheduled task row to run. */
       taskId: string;
       deleteData?: never;
+    }
+  | {
+      applicationId?: never;
+      organizationId?: never;
+      action: "scan";
+      /** The image scan row to run. */
+      scanId: string;
+      taskId?: never;
+      deleteData?: never;
     };
 export type ProjectJob = {
   projectId: string;
@@ -253,6 +262,27 @@ export async function enqueueProjectRemoval(
         // The id is fixed, so a failed job left behind would swallow the next
         // request to remove the same thing.
         removeOnFail: true,
+      },
+    );
+  } finally {
+    await queue.close();
+  }
+}
+
+/** Queues one image vulnerability scan; the id pairs the job with the scan row. */
+export async function enqueueImageScanJob(redisUrl: string, scanId: string): Promise<void> {
+  const queue = new Queue<ApplicationJob>(APPLICATION_QUEUE, {
+    connection: redisConnection(redisUrl),
+  });
+  try {
+    await queue.add(
+      "scan",
+      { scanId, action: "scan" },
+      {
+        jobId: `scan-${scanId}`,
+        attempts: 1,
+        removeOnComplete: 100,
+        removeOnFail: 100,
       },
     );
   } finally {

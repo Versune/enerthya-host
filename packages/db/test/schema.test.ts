@@ -19,6 +19,7 @@ const EXPECTED_TABLES = [
   "environment",
   "environment_variable",
   "host_metric",
+  "image_scan",
   "invitation",
   "member",
   "notification_channel",

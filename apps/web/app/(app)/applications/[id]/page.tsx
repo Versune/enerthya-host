@@ -17,6 +17,7 @@ import { DomainStatus, RefreshWhileWaiting } from "@/components/applications/Dom
 import { EnvVarActions } from "@/components/applications/EnvVarActions";
 import { EnvVarForm } from "@/components/applications/EnvVarForm";
 import { RotateWebhookSecret } from "@/components/applications/RotateWebhookSecret";
+import { ScanNowButton } from "@/components/applications/ScanNowButton";
 import { TerminalPanel } from "@/components/applications/TerminalPanel";
 import { DeploymentServiceList } from "@/components/deployments/DeploymentServiceList";
 import { PageHeader } from "@/components/shell/PageHeader";
@@ -30,6 +31,7 @@ import { currentOrganization } from "@/lib/current-org";
 import { latestDeployment, listDeploymentServices } from "@/lib/deployments";
 import { listDomains } from "@/lib/domains";
 import { listEnvVars } from "@/lib/env-vars";
+import { listImageScans } from "@/lib/image-scans";
 import { listApplicationTasks } from "@/lib/tasks";
 
 export const dynamic = "force-dynamic";
@@ -46,13 +48,15 @@ export default async function ApplicationPage({ params }: { params: Promise<{ id
   const application = await getApplication(context.organization.id, id);
   if (!application) notFound();
 
-  const [envVars, hook, domainList, deployKey, tasks] = await Promise.all([
+  const [envVars, hook, domainList, deployKey, tasks, scans] = await Promise.all([
     listEnvVars(context.organization.id, id),
     getDeployHook(context.organization.id, id),
     listDomains(context.organization.id, id),
     getDeployKeyPublic(context.organization.id, id),
     listApplicationTasks(context.organization.id, id),
+    listImageScans(context.organization.id, id),
   ]);
+  const latestScan = scans[0] ?? null;
   const canWrite = roleAtLeast(context.role, "admin");
   // A row with no server, or the local row, deploys here. Anything else runs
   // on another machine and, in this release, is not served by a proxy.
@@ -295,6 +299,95 @@ export default async function ApplicationPage({ params }: { params: Promise<{ id
             <ApplicationTaskForm applicationId={application.id} />
           </details>
         ) : null}
+      </section>
+
+      <section className="page__section">
+        <h2 className="section-head__title">Image security</h2>
+        <p className="page__lede">
+          Scans the image the last deployment produced with Trivy. The worker exports that image
+          from the runtime and runs the scanner in a throwaway container without the Docker socket;
+          the counts and the first findings are stored with the scan.
+        </p>
+        <RefreshWhileWaiting
+          waiting={latestScan?.status === "queued" || latestScan?.status === "running"}
+        />
+        {canWrite ? (
+          <div className="project__actions">
+            <ScanNowButton applicationId={application.id} />
+          </div>
+        ) : null}
+
+        {latestScan ? (
+          <div className="page__card">
+            <span className="deployment__meta">
+              <code>{latestScan.imageTag}</code> ·{" "}
+              {latestScan.status === "succeeded"
+                ? `${latestScan.total} findings · ${latestScan.fixable} with a fix`
+                : latestScan.status}{" "}
+              ·{" "}
+              {latestScan.finishedAt
+                ? `${latestScan.finishedAt.toISOString().replace("T", " ").slice(0, 16)} UTC`
+                : `${latestScan.createdAt.toISOString().replace("T", " ").slice(0, 16)} UTC`}
+            </span>
+            {latestScan.status === "succeeded" ? (
+              <>
+                <p className="deployment__meta">
+                  Critical {latestScan.critical} · High {latestScan.high} · Medium{" "}
+                  {latestScan.medium} · Low {latestScan.low}
+                  {latestScan.unknown ? ` · Unknown ${latestScan.unknown}` : ""}
+                </p>
+                {latestScan.findings && latestScan.findings.length > 0 ? (
+                  <details className="add-project">
+                    <summary className="btn btn--quiet">First findings</summary>
+                    <ul className="projects">
+                      {latestScan.findings.slice(0, 20).map((finding) => (
+                        <li
+                          className="project"
+                          key={`${finding.id}:${finding.package}:${finding.installedVersion}:${finding.target}`}
+                        >
+                          <div className="project__id">
+                            <span className="project__name">
+                              {finding.id} · {finding.severity}
+                            </span>
+                            <span className="deployment__meta">
+                              <code>{finding.package}</code> {finding.installedVersion}
+                              {finding.fixedVersion
+                                ? ` → fixed in ${finding.fixedVersion}`
+                                : " · no fix yet"}
+                              {finding.title ? ` · ${finding.title}` : ""}
+                            </span>
+                          </div>
+                        </li>
+                      ))}
+                    </ul>
+                  </details>
+                ) : (
+                  <p className="deployment__meta">No vulnerabilities were reported.</p>
+                )}
+              </>
+            ) : null}
+            {latestScan.error ? (
+              <p className="status" role="alert">
+                <strong>The scan failed.</strong>
+                {latestScan.error}
+              </p>
+            ) : null}
+            {scans.length > 1 ? (
+              <span className="deployment__meta">
+                {scans.length} scans recorded; the newest is shown.
+              </span>
+            ) : null}
+          </div>
+        ) : (
+          <div className="empty">
+            <strong className="label">No scan yet</strong>
+            <p>
+              {canWrite
+                ? "Deploy the application once, then scan the image it produced."
+                : "An admin can scan the deployed image here."}
+            </p>
+          </div>
+        )}
       </section>
 
       <section className="page__section">

@@ -28,6 +28,12 @@ export {
   readHostStats,
 } from "./host-stats";
 export { isValidHostname, isValidPort } from "./hostname";
+export {
+  parseTrivyReport,
+  type ScanFinding,
+  type ScanReport,
+  type ScanSeverity,
+} from "./image-scan";
 export { type CaddyConfig, caddyConfig, type ProxyRoute, publishRoutes } from "./proxy";
 export {
   DATABASE_QUEUE,
