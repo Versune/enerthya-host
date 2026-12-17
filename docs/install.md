@@ -39,7 +39,9 @@ Flags:
 
 The panel, deploy worker and proxy are installed together. During an interactive install the script
 asks whether to install the `enerthya-host` CLI in `/usr/local/bin`; answer `n` (or set
-`ENERTHYA_CLI=no`) to skip it. The CLI needs Node.js 24+ on the host to run.
+`ENERTHYA_CLI=no`) to skip it. The CLI needs Node.js 24+ on the host to run. Interactive installs
+also download the pinned Charmbracelet `gum` helper into `/data/enerthya/tools` (SHA-256 verified)
+for the styled prompt, banner and emoji; piped or offline runs fall back to plain text.
 
 Layout:
 
@@ -50,6 +52,7 @@ Layout:
   source/<version>/  verified release, Dockerfile and migrations
   current -> source/<version>
   install-*.log      full installer log
+  tools/             cached helper binaries (gum for styled terminal output)
 /usr/local/bin/enerthya-host   optional CLI installed from the same release
 ```
 
