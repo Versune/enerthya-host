@@ -15,8 +15,9 @@ pnpm build:cli
 
 The bundle is written to `packages/cli/dist/enerthya-host.mjs`, an executable ES module for Node
 24. Run it with `node packages/cli/dist/enerthya-host.mjs <command>`, or directly as
-`./packages/cli/dist/enerthya-host.mjs <command>`. The release installer also offers to copy the
-bundle to `/usr/local/bin/enerthya-host` (it needs Node.js 24+ on the host to run).
+`./packages/cli/dist/enerthya-host.mjs <command>`. The release installer copies the bundle to
+`/usr/local/bin/enerthya-host` (set `ENERTHYA_CLI=no` to skip it; it needs Node.js 24+ on the host to
+run).
 
 ## Login
 

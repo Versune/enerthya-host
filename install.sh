@@ -8,10 +8,10 @@
 #   install.sh --bind 0.0.0.0 --port 8420
 #   install.sh --restore FILE           # fill a new install from a panel backup
 #
-# One command installs the panel, the deploy worker and proxy, applies
-# migrations and waits for the healthcheck. State lives in /data/enerthya.
-# Rerun the same command to upgrade. When run interactively it also asks
-# whether to install the enerthya-host CLI in /usr/local/bin.
+# One command installs the panel, the deploy worker, proxy and the enerthya-host
+# CLI, applies migrations and waits for the healthcheck. State lives in
+# /data/enerthya. Rerun the same command to upgrade. Set ENERTHYA_CLI=no to
+# skip the CLI.
 set -euo pipefail
 
 REPO="Versune/enerthya-host"
@@ -60,11 +60,10 @@ Install Enerthya Host (Linux or WSL2), Docker only.
                              ENCRYPTION_KEY of the install that made it
   install.sh --check         report the host; install nothing
 
-One command installs the panel, deploy worker and proxy together. When run
-interactively it also asks whether to install the enerthya-host CLI in
-/usr/local/bin (it needs Node.js 24+ to run). State lives in /data/enerthya.
-Rerunning the same command upgrades in place; an upgrade that cannot start the
-new version leaves the previous one running.
+One command installs the panel, deploy worker, proxy and the enerthya-host CLI
+in /usr/local/bin (it needs Node.js 24+ to run; set ENERTHYA_CLI=no to skip it).
+State lives in /data/enerthya. Rerunning the same command upgrades in place; an
+upgrade that cannot start the new version leaves the previous one running.
 USAGE
 }
 
@@ -315,41 +314,15 @@ setup_gum
 print_banner
 say ":sparkles: one script, Docker only · $(date -u +%Y-%m-%dT%H:%M:%SZ)"
 
-SAVED_CLI="$(sed -n 's/^ENERTHYA_CLI=//p' "$ENV_FILE" 2>/dev/null | tail -1 || true)"
-case "$SAVED_CLI" in yes|no) ;; *) SAVED_CLI="" ;; esac
-case "$CLI_CHOICE" in yes|no) ;; *) CLI_CHOICE="$SAVED_CLI" ;; esac
-case "$CLI_CHOICE" in yes|no) ;; *) CLI_CHOICE="" ;; esac
-choose_cli() {
-  local answer=""
-  if [ -e /dev/tty ] && (exec </dev/tty) 2>/dev/null; then
-    if [ -n "$GUM_BIN" ] && [ "$PRETTY" = "1" ]; then
-      if "$GUM_BIN" confirm --default=true --affirmative "Install" --negative "Skip" \
-        --prompt.foreground 212 \
-        "$(format_emoji ':computer: Install the enerthya-host CLI in /usr/local/bin? (needs Node.js 24+)')" \
-        </dev/tty >/dev/tty; then
-        CLI_INSTALL=yes
-      else
-        CLI_INSTALL=no
-      fi
-      return 0
-    fi
-    printf '\n  %s %s [Y/n] (needs Node.js 24+) ' "$(plain_emoji ':computer:')" \
-      "Install the enerthya-host CLI in /usr/local/bin?" >/dev/tty
-    read -r answer </dev/tty || answer=""
-    printf '\n' >/dev/tty
-  fi
-  case "$answer" in
-    n|N|no|NO) CLI_INSTALL=no ;;
-    *) CLI_INSTALL=yes ;;
-  esac
-}
-if [ -n "$CLI_CHOICE" ]; then CLI_INSTALL="$CLI_CHOICE"
-else choose_cli; fi
+case "$CLI_CHOICE" in
+  no|NO|0|false) CLI_INSTALL=no ;;
+  *) CLI_INSTALL=yes ;;
+esac
 CLI_NOTE="not installed"
 if [ "$CLI_INSTALL" = "yes" ]; then
   say "  :computer: CLI      will be installed in /usr/local/bin (enerthya-host)"
 else
-  say "  :computer: CLI      will not be installed"
+  say "  :computer: CLI      will not be installed (ENERTHYA_CLI=no)"
 fi
 
 # ---- distribution and packages --------------------------------------------
@@ -634,7 +607,6 @@ BETTER_AUTH_TRUSTED_ORIGINS=$TRUSTED
 ENERTHYA_VERSION=$VERSION
 ENERTHYA_BIND=$BIND
 ENERTHYA_PORT=$PORT
-ENERTHYA_CLI=$CLI_INSTALL
 COMPOSE_PROFILES=$PROFILES
 EOF
 [ -n "$PRESERVED_ENV" ] && printf '%s\n' "$PRESERVED_ENV" >>"$NEW_ENV"
