@@ -9,9 +9,11 @@ import { DatabaseForm } from "@/components/databases/DatabaseForm";
 import { ScheduleForm } from "@/components/databases/ScheduleForm";
 import { Reveal } from "@/components/motion/Reveal";
 import { PageHeader } from "@/components/shell/PageHeader";
+import { RefreshWhileWaiting } from "@/components/shell/RefreshWhileWaiting";
 import { FormDialog } from "@/components/ui/Dialog";
 import { currentOrganization } from "@/lib/current-org";
 import { connectionStrings, listLatestBackups, listManagedDatabases } from "@/lib/databases";
+import { backupInProgress } from "@/lib/in-progress";
 import { listProjects } from "@/lib/projects";
 import { ensureLocalServer, listServers } from "@/lib/servers";
 
@@ -54,6 +56,13 @@ export default async function DatabasesPage() {
 
   return (
     <>
+      <RefreshWhileWaiting
+        waiting={
+          databases.some((database) => database.status === "provisioning") ||
+          backups.some(backupInProgress)
+        }
+        forMinutes={60}
+      />
       <PageHeader
         label="Databases"
         title={databases.length === 1 ? "1 database." : `${databases.length} databases.`}

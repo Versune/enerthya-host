@@ -6,6 +6,7 @@ import { notFound, redirect } from "next/navigation";
 import { DeploymentLog } from "@/components/deployments/DeploymentLog";
 import { DeploymentServiceList } from "@/components/deployments/DeploymentServiceList";
 import { PageHeader } from "@/components/shell/PageHeader";
+import { RefreshWhileWaiting } from "@/components/shell/RefreshWhileWaiting";
 import { StatusDot } from "@/components/shell/StatusDot";
 import { getApplication } from "@/lib/applications";
 import { currentOrganization } from "@/lib/current-org";
@@ -19,6 +20,7 @@ import {
   getDeploymentDetails,
   listDeploymentServices,
 } from "@/lib/deployments";
+import { deploymentInProgress } from "@/lib/in-progress";
 import "../deployments.css";
 
 export const dynamic = "force-dynamic";
@@ -49,6 +51,11 @@ export default async function DeploymentDetailsPage({
 
   return (
     <div className="deployment-history">
+      <RefreshWhileWaiting
+        waiting={deploymentInProgress(attempt.status)}
+        everyMs={2_000}
+        forMinutes={60}
+      />
       <div className="deployment-history__back">
         <Button asChild variant="ghost" className="deployment-history__button">
           <Link href={`/deployments${query}`}>

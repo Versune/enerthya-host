@@ -5,8 +5,10 @@ import { notFound, redirect } from "next/navigation";
 import { z } from "zod";
 import { ApplicationRestoreAction } from "@/components/applications/ApplicationRestoreAction";
 import { PageHeader } from "@/components/shell/PageHeader";
+import { RefreshWhileWaiting } from "@/components/shell/RefreshWhileWaiting";
 import { getApplicationBackupHistory } from "@/lib/application-backups";
 import { currentOrganization } from "@/lib/current-org";
+import { backupInProgress } from "@/lib/in-progress";
 
 export const dynamic = "force-dynamic";
 
@@ -54,6 +56,7 @@ export default async function ApplicationBackupsPage({
 
   return (
     <>
+      <RefreshWhileWaiting waiting={history.backups.some(backupInProgress)} forMinutes={60} />
       <PageHeader
         label="Data backups"
         title={history.application.name}

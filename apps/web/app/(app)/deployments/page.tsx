@@ -5,6 +5,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { PageHeader } from "@/components/shell/PageHeader";
+import { RefreshWhileWaiting } from "@/components/shell/RefreshWhileWaiting";
 import { StatusDot, statusLabel } from "@/components/shell/StatusDot";
 import { listApplications } from "@/lib/applications";
 import { currentOrganization } from "@/lib/current-org";
@@ -15,6 +16,7 @@ import {
   deploymentHistorySearch,
 } from "@/lib/deployment-history";
 import { formatDeploymentTimestamp, listDeployments } from "@/lib/deployments";
+import { deploymentInProgress } from "@/lib/in-progress";
 import "./deployments.css";
 
 export const dynamic = "force-dynamic";
@@ -53,6 +55,10 @@ export default async function DeploymentsPage({
 
   return (
     <div className="deployment-history">
+      <RefreshWhileWaiting
+        waiting={deployments.some((deployment) => deploymentInProgress(deployment.status))}
+        forMinutes={60}
+      />
       <PageHeader
         label="Deployment history"
         title={

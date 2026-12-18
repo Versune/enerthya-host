@@ -1,8 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-
-const LIVE_STATUSES = new Set(["queued", "building", "deploying", "healthcheck"]);
+import { deploymentInProgress } from "@/lib/in-progress";
 
 export function DeploymentLog({
   id,
@@ -13,15 +12,17 @@ export function DeploymentLog({
   initial: string | null;
   status: string;
 }) {
-  const [log, setLog] = useState(initial ?? "");
-  const live = LIVE_STATUSES.has(status);
+  const [streamed, setStreamed] = useState(initial ?? "");
+  const live = deploymentInProgress(status);
+  // Once it settles the stream closes, so the stored log is the complete one.
+  const log = live ? streamed : (initial ?? streamed);
 
   useEffect(() => {
     if (!live) return;
     const source = new EventSource(`/api/deployments/${id}/log`);
     source.addEventListener("log", (event) => {
       try {
-        setLog(JSON.parse((event as MessageEvent<string>).data) as string);
+        setStreamed(JSON.parse((event as MessageEvent<string>).data) as string);
       } catch {
         // A malformed frame is not worth breaking the view over.
       }

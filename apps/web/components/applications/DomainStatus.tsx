@@ -1,7 +1,5 @@
 "use client";
 
-import { useRouter } from "next/navigation";
-import { useEffect } from "react";
 import { StatusDot } from "@/components/shell/StatusDot";
 
 type Domain = {
@@ -40,19 +38,4 @@ export function DomainStatus({ domain }: { domain: Domain }) {
       ) : null}
     </>
   );
-}
-
-/** Reloads the page's data while a domain is on its way, for five minutes. */
-export function RefreshWhileWaiting({ waiting }: { waiting: boolean }) {
-  const router = useRouter();
-  useEffect(() => {
-    if (!waiting) return;
-    const started = Date.now();
-    const timer = setInterval(() => {
-      if (Date.now() - started > 5 * 60_000) clearInterval(timer);
-      else router.refresh();
-    }, 5_000);
-    return () => clearInterval(timer);
-  }, [waiting, router]);
-  return null;
 }
