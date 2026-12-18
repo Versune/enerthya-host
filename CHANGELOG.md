@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.15.1](https://github.com/Versune/enerthya-host/compare/v1.15.0...v1.15.1) (2026-12-18)
+
+
+### Bug Fixes
+
+* keep deployment and backup status current and prune expired logs ([#330](https://github.com/Versune/enerthya-host/issues/330)) ([f3c772a](https://github.com/Versune/enerthya-host/commit/f3c772aca230ae4f8cbb62972227de7d18c525ff))
+
 ## [1.15.0](https://github.com/Versune/enerthya-host/compare/v1.14.0...v1.15.0) (2026-12-18)
 
 
