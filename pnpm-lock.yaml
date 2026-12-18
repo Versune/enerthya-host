@@ -308,7 +308,7 @@ importers:
     dependencies:
       '@bull-board/api':
         specifier: ^9.14.0
-        version: 9.14.0(@bull-board/ui@9.14.0(bullmq@6.7.13(ioredis@6.1.0))(typescript@5.9.3))(bullmq@6.7.13(ioredis@6.1.0))(typescript@5.9.3)
+        version: 9.14.0(@bull-board/ui@9.14.0(bullmq@6.7.14(ioredis@6.1.0))(typescript@5.9.3))(bullmq@6.7.14(ioredis@6.1.0))(typescript@5.9.3)
       '@enerthya/core':
         specifier: workspace:*
         version: link:../../packages/core
@@ -319,8 +319,8 @@ importers:
         specifier: ^2.3.1
         version: 2.3.1(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       bullmq:
-        specifier: ^6.7.13
-        version: 6.7.13(ioredis@6.1.0)
+        specifier: ^6.7.14
+        version: 6.7.14(ioredis@6.1.0)
       execa:
         specifier: ^10.2.1
         version: 10.2.1
@@ -407,8 +407,8 @@ importers:
   packages/core:
     dependencies:
       bullmq:
-        specifier: ^6.7.13
-        version: 6.7.13(ioredis@6.1.0)
+        specifier: ^6.7.14
+        version: 6.7.14(ioredis@6.1.0)
       dockerode:
         specifier: ^5.0.1
         version: 5.0.1
@@ -2973,8 +2973,8 @@ packages:
     resolution: {integrity: sha512-lHblz4ahamxpTmnsk+MNTRWsjYKv965MwOrSJyeD588rR3Jcu7swE+0wN5F+PbL5cjgu/9ObkhfzEPuofEMwLA==}
     engines: {node: '>=10.0.0'}
 
-  bullmq@6.7.13:
-    resolution: {integrity: sha512-j+aacyKNmR0LJReD/IKgsWWTeM74oI40rj/fwhloKPWqaXwp/yO4DePlMiV7UuewqCf8rLO70ymdbaGpoh14fw==}
+  bullmq@6.7.14:
+    resolution: {integrity: sha512-2K39D958zVZhtV1L+1HO1EpRxuLd+isCedyas3vf0jRrjcodm0Q3TozPndz6OEK7yzrUaIHkJQV5kSVt5/Qa8Q==}
     engines: {node: '>=14.18.0'}
     peerDependencies:
       bullmq-otel: '>=2.0.0'
@@ -5243,19 +5243,19 @@ snapshots:
   '@biomejs/cli-win32-x64@2.6.10':
     optional: true
 
-  '@bull-board/api@9.14.0(@bull-board/ui@9.14.0(bullmq@6.7.13(ioredis@6.1.0))(typescript@5.9.3))(bullmq@6.7.13(ioredis@6.1.0))(typescript@5.9.3)':
+  '@bull-board/api@9.14.0(@bull-board/ui@9.14.0(bullmq@6.7.14(ioredis@6.1.0))(typescript@5.9.3))(bullmq@6.7.14(ioredis@6.1.0))(typescript@5.9.3)':
     dependencies:
-      '@bull-board/ui': 9.14.0(bullmq@6.7.13(ioredis@6.1.0))(typescript@5.9.3)
+      '@bull-board/ui': 9.14.0(bullmq@6.7.14(ioredis@6.1.0))(typescript@5.9.3)
       redis-info: 3.1.0
       valibot: 1.5.0(typescript@5.9.3)
     optionalDependencies:
-      bullmq: 6.7.13(ioredis@6.1.0)
+      bullmq: 6.7.14(ioredis@6.1.0)
     transitivePeerDependencies:
       - typescript
 
-  '@bull-board/ui@9.14.0(bullmq@6.7.13(ioredis@6.1.0))(typescript@5.9.3)':
+  '@bull-board/ui@9.14.0(bullmq@6.7.14(ioredis@6.1.0))(typescript@5.9.3)':
     dependencies:
-      '@bull-board/api': 9.14.0(@bull-board/ui@9.14.0(bullmq@6.7.13(ioredis@6.1.0))(typescript@5.9.3))(bullmq@6.7.13(ioredis@6.1.0))(typescript@5.9.3)
+      '@bull-board/api': 9.14.0(@bull-board/ui@9.14.0(bullmq@6.7.14(ioredis@6.1.0))(typescript@5.9.3))(bullmq@6.7.14(ioredis@6.1.0))(typescript@5.9.3)
     transitivePeerDependencies:
       - bull
       - bullmq
@@ -7069,7 +7069,7 @@ snapshots:
   buildcheck@0.0.7:
     optional: true
 
-  bullmq@6.7.13(ioredis@6.1.0):
+  bullmq@6.7.14(ioredis@6.1.0):
     dependencies:
       cron-parser: 5.10.7
       msgpackr: 2.1.4
