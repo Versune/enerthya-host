@@ -23,7 +23,7 @@ import { ContainerLogs } from "@/components/applications/ContainerLogs";
 import { ContainerStats } from "@/components/applications/ContainerStats";
 import { DomainActions } from "@/components/applications/DomainActions";
 import { DomainForm } from "@/components/applications/DomainForm";
-import { DomainStatus, RefreshWhileWaiting } from "@/components/applications/DomainStatus";
+import { DomainStatus } from "@/components/applications/DomainStatus";
 import { EnvVarActions } from "@/components/applications/EnvVarActions";
 import { EnvVarForm } from "@/components/applications/EnvVarForm";
 import { RotateWebhookSecret } from "@/components/applications/RotateWebhookSecret";
@@ -32,6 +32,7 @@ import { TerminalPanel } from "@/components/applications/TerminalPanel";
 import { ScheduleForm } from "@/components/databases/ScheduleForm";
 import { DeploymentServiceList } from "@/components/deployments/DeploymentServiceList";
 import { PageHeader } from "@/components/shell/PageHeader";
+import { RefreshWhileWaiting } from "@/components/shell/RefreshWhileWaiting";
 import { FormDialog } from "@/components/ui/Dialog";
 import { listApplicationBackups } from "@/lib/application-backups";
 import {
@@ -45,6 +46,7 @@ import { latestDeployment, listDeploymentServices } from "@/lib/deployments";
 import { listDomains } from "@/lib/domains";
 import { listEnvVars } from "@/lib/env-vars";
 import { listImageScans } from "@/lib/image-scans";
+import { backupInProgress } from "@/lib/in-progress";
 import { listPreviews } from "@/lib/previews";
 import { listApplicationTasks } from "@/lib/tasks";
 
@@ -253,6 +255,7 @@ export default async function ApplicationPage({ params }: { params: Promise<{ id
           stop while the archive is extracted and start again afterwards. The archive is taken while
           the application runs, so a file being written at that moment can land mid-write.
         </p>
+        <RefreshWhileWaiting waiting={backups.some(backupInProgress)} forMinutes={60} />
         {!application.dataPaths || application.dataPaths.length === 0 ? (
           <div className="empty">
             <strong className="label">No data folders</strong>

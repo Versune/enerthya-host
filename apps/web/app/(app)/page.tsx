@@ -7,10 +7,12 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { ExampleDeployment } from "@/components/deployments/ExampleDeployment";
 import { HostStats } from "@/components/shell/HostStats";
+import { RefreshWhileWaiting } from "@/components/shell/RefreshWhileWaiting";
 import { StatusDot } from "@/components/shell/StatusDot";
 import { getAuth } from "@/lib/auth";
 import { formatDeploymentTimestamp, listDeployments } from "@/lib/deployments";
 import { readExampleDeployment } from "@/lib/example-deployment";
+import { deploymentInProgress } from "@/lib/in-progress";
 import { requireSession } from "@/lib/require-session";
 import "./overview.css";
 
@@ -45,6 +47,10 @@ export default async function OverviewPage() {
 
   return (
     <div className="overview">
+      <RefreshWhileWaiting
+        waiting={deployments.some((deployment) => deploymentInProgress(deployment.status))}
+        forMinutes={60}
+      />
       <header className="overview__header">
         <h1>Overview</h1>
         <nav className="overview__actions" aria-label="Workspace actions">
