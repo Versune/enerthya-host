@@ -729,7 +729,8 @@ export async function pruneExpiredDeploymentLogs(db: Database, now = new Date())
         gt(applications.logRetentionDays, 0),
         lt(
           deployments.createdAt,
-          sql`${now} - make_interval(days => ${applications.logRetentionDays})`,
+          // Untyped, Postgres reads the parameter as an interval and refuses the comparison.
+          sql`${now.toISOString()}::timestamptz - make_interval(days => ${applications.logRetentionDays})`,
         ),
         or(isNotNull(deployments.log), isNotNull(deployments.logPath)),
       ),
