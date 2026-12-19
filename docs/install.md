@@ -105,6 +105,7 @@ refuses to start when another proxy already answers at `127.0.0.1:2019`.
 | `ENERTHYA_S3_SECRET_ACCESS_KEY` | secret key |
 | `ENERTHYA_SMTP_HOST` | SMTP relay for email notifications |
 | `ENERTHYA_SMTP_PORT` | relay port; 587 (STARTTLS) by default, 465 implies implicit TLS |
+| `ENERTHYA_SMTP_SECURE` | `true` forces implicit TLS, `false` forces STARTTLS; leave it unset to follow the port |
 | `ENERTHYA_SMTP_USER` | relay user, when the relay needs one |
 | `ENERTHYA_SMTP_PASSWORD` | relay password |
 | `ENERTHYA_SMTP_FROM` | envelope sender, e.g. `Enerthya <panel@example.com>` |
