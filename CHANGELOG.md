@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.15.2](https://github.com/Versune/enerthya-host/compare/v1.15.1...v1.15.2) (2026-12-19)
+
+
+### Bug Fixes
+
+* delete uploaded backup objects when the success row cannot be persisted ([#338](https://github.com/Versune/enerthya-host/issues/338)) ([b3bdd6c](https://github.com/Versune/enerthya-host/commit/b3bdd6c4e24f672ab23d57fed320fc586348922e))
+
 ## [1.15.1](https://github.com/Versune/enerthya-host/compare/v1.15.0...v1.15.1) (2026-12-18)
 
 
