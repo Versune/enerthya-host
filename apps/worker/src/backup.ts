@@ -16,7 +16,7 @@ import {
   type RuntimeConnection,
   stopAndRemove,
 } from "@enerthya/core/runtime";
-import { getObject, putObject } from "@enerthya/core/s3";
+import { deleteObject, getObject, putObject } from "@enerthya/core/s3";
 import {
   type BackupJobRow,
   type Database,
@@ -96,6 +96,10 @@ export async function runBackup(backupId: string): Promise<void> {
 
   let runtime: RuntimeConnection | null = null;
   let dumpPath: string | null = null;
+  let uploadedObject: {
+    config: NonNullable<Awaited<ReturnType<typeof resolveS3Config>>>;
+    key: string;
+  } | null = null;
 
   try {
     // On a remote server the dump crosses the SSH connection twice: out of the
@@ -244,6 +248,7 @@ export async function runBackup(backupId: string): Promise<void> {
     if (s3) {
       const key = `backups/${backup.databaseId}/${backupId}.dump`;
       await putObject(s3, key, dumpOutput);
+      uploadedObject = { config: s3, key };
       storagePath = `s3://${s3.bucket}/${key}`;
       destination = "s3";
       await rm(dumpPath, { force: true }).catch(() => undefined);
@@ -261,10 +266,24 @@ export async function runBackup(backupId: string): Promise<void> {
       finishedAt: new Date(),
       error: `sha256 ${checksum}; ${describeVerifiedRestore(sourceRows)}`,
     });
+    // The database row now owns the remote object. Do not delete it if a
+    // later notification fails.
+    uploadedObject = null;
     await notifyBackupRecovery(backup.databaseId);
   } catch (error) {
     // A dump that could not be restored is not a backup; do not keep it.
     if (dumpPath) await rm(dumpPath, { force: true }).catch(() => undefined);
+    if (uploadedObject) {
+      await deleteObject(uploadedObject.config, uploadedObject.key).catch((cleanupError: unknown) =>
+        logger.warn(
+          {
+            backupId,
+            err: cleanupError instanceof Error ? cleanupError.message : String(cleanupError),
+          },
+          "could not remove an uncommitted remote backup",
+        ),
+      );
+    }
     const message = error instanceof Error ? error.message : "The backup failed.";
     await updateBackup(db, backupId, {
       status: "failed",

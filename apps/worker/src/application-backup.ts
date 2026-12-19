@@ -309,6 +309,10 @@ export async function runApplicationBackup(backupId: string): Promise<void> {
 
   let runtime: RuntimeConnection | null = null;
   let archivePath: string | null = null;
+  let uploadedObject: {
+    config: NonNullable<Awaited<ReturnType<typeof resolveS3Config>>>;
+    key: string;
+  } | null = null;
 
   try {
     const dataPaths = backup.dataPaths ?? [];
@@ -378,6 +382,7 @@ export async function runApplicationBackup(backupId: string): Promise<void> {
       if (s3) {
         const key = `backups/application-${backup.applicationId}/${backupId}.tar`;
         await putObject(s3, key, archive);
+        uploadedObject = { config: s3, key };
         storagePath = `s3://${s3.bucket}/${key}`;
         destination = "s3";
         await rm(archivePath, { force: true }).catch(() => undefined);
@@ -394,6 +399,9 @@ export async function runApplicationBackup(backupId: string): Promise<void> {
         finishedAt: new Date(),
         error: `sha256 ${checksum}; ${describeApplicationBackup(folders)}`,
       });
+      // The database row now owns the remote object. Do not delete it if a
+      // later notification fails.
+      uploadedObject = null;
       await notifyApplicationBackupRecovery(backup.applicationId);
     } finally {
       if (helperId && runtime) await stopAndRemove(runtime.client, helperId).catch(() => undefined);
@@ -401,6 +409,17 @@ export async function runApplicationBackup(backupId: string): Promise<void> {
     }
   } catch (error) {
     if (archivePath) await rm(archivePath, { force: true }).catch(() => undefined);
+    if (uploadedObject) {
+      await deleteObject(uploadedObject.config, uploadedObject.key).catch((cleanupError: unknown) =>
+        logger.warn(
+          {
+            backupId,
+            err: cleanupError instanceof Error ? cleanupError.message : String(cleanupError),
+          },
+          "could not remove an uncommitted remote application backup",
+        ),
+      );
+    }
     const message = error instanceof Error ? error.message : "The backup failed.";
     await updateApplicationBackup(db, backupId, {
       status: "failed",
