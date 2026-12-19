@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.15.3](https://github.com/Versune/enerthya-host/compare/v1.15.2...v1.15.3) (2026-12-19)
+
+
+### Bug Fixes
+
+* **smtp:** treat an empty ENERTHYA_SMTP_SECURE as unset ([#341](https://github.com/Versune/enerthya-host/issues/341)) ([24c82ab](https://github.com/Versune/enerthya-host/commit/24c82abc6aeff19ca5557203deed4ae6be635935))
+
 ## [1.15.2](https://github.com/Versune/enerthya-host/compare/v1.15.1...v1.15.2) (2026-12-19)
 
 
