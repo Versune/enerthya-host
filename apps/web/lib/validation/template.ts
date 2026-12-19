@@ -20,8 +20,7 @@ export const templateApplicationSchema = z.object({
 export type TemplateApplicationInput = z.infer<typeof templateApplicationSchema>;
 
 export type ResolvedTemplateVariables =
-  | { ok: true; values: { key: string; value: string }[] }
-  | { ok: false; error: string };
+  { ok: true; values: { key: string; value: string }[] } | { ok: false; error: string };
 
 /**
  * Turns the submitted fields into the variables to store. Unknown keys are
