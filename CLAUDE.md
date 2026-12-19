@@ -24,7 +24,7 @@ apps/worker    Separate Node process. BullMQ consumers: builds, deploys, health 
 packages/core  Domain logic: deploy engine, dockerode, ssh2, simple-git, execa, proxy config.
 packages/db    Drizzle schema, migrations and the typed client. Postgres.
 packages/ui    Shared shadcn/ui primitives, consumed by apps/web.
-packages/config tsconfig presets and typed env validation (@t3-oss/env-nextjs).
+packages/config tsconfig presets; no typed env schema exists yet.
 ```
 
 - Postgres and Redis are required services. Redis is BullMQ's transport, never a cache of truth.
