@@ -1,6 +1,8 @@
-import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { createHash } from "node:crypto";
+import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import tar from "tar-fs";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const selectJob = vi.fn();
@@ -23,6 +25,15 @@ const ensureVolume = vi.fn(async (_client: unknown, _name: string, _labels?: unk
 const removeVolume = vi.fn(async (_client: unknown, _name: string) => undefined);
 const notifyFailure = vi.fn(async (_id: string, _error?: string) => undefined);
 const notifyRecovery = vi.fn(async (_id: string) => undefined);
+const putObject = vi.fn(async () => undefined);
+const deleteObject = vi.fn(async () => undefined);
+const S3 = {
+  endpoint: "https://objects.example.test",
+  bucket: "backups",
+  region: "auto",
+  accessKeyId: "test",
+  secretAccessKey: "test",
+};
 
 vi.mock("@enerthya/db", () => ({
   getDb: () => ({ $client: (...args: unknown[]) => claim(...args) }),
@@ -54,12 +65,21 @@ vi.mock("../src/notify", () => ({
   notifyApplicationBackupRecovery: (id: string) => notifyRecovery(id),
 }));
 vi.mock("../src/log", () => ({ logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn() } }));
+vi.mock("../src/storage-provider", () => ({
+  resolveS3Config: vi.fn(async () => S3),
+}));
+vi.mock("@enerthya/core/s3", () => ({
+  putObject,
+  deleteObject,
+}));
 
+process.env.ENERTHYA_BACKUP_DIR = "/tmp/enerthya-application-backup-test";
 const { runApplicationBackup, runApplicationRestore } = await import("../src/application-backup");
 const { manifestEntry, manifestHash } = await import("@enerthya/core/application-backup");
 
 const DIGEST = "a".repeat(64);
 const FILE_LINE = `${DIGEST}  ./file.txt`;
+const BACKUP_FILE_LINE = `${createHash("sha256").update("hello").digest("hex")}  ./file.txt`;
 const HASH = manifestHash([manifestEntry(DIGEST, "file.txt")]);
 
 const baseJob = {
@@ -97,6 +117,8 @@ describe("runApplicationBackup", () => {
     hasActiveDeployment.mockResolvedValue(false);
     imageExists.mockResolvedValue(true);
     pullImage.mockResolvedValue(undefined);
+    putObject.mockResolvedValue(undefined);
+    deleteObject.mockResolvedValue(undefined);
   });
 
   it("refuses an application without data folders and records why", async () => {
@@ -138,6 +160,58 @@ describe("runApplicationBackup", () => {
       "b1",
       expect.objectContaining({ status: "failed" }),
     );
+  });
+
+  it("removes an uploaded archive when persisting its success fails", async () => {
+    const dir = await mkdtemp(join(tmpdir(), "enerthya-backup-upload-test-"));
+    let dockerArchiveDir: string | null = null;
+    try {
+      await mkdir(join(dir, "data"));
+      await writeFile(join(dir, "data", "file.txt"), "hello");
+      const archiveChunks: Buffer[] = [];
+      await new Promise<void>((resolve, reject) => {
+        const stream = tar.pack(dir, { entries: ["data"] });
+        stream.on("data", (chunk) => archiveChunks.push(chunk));
+        stream.on("end", resolve);
+        stream.on("error", reject);
+      });
+      const archiveDir = await mkdtemp(join(tmpdir(), "enerthya-docker-archive-test-"));
+      dockerArchiveDir = archiveDir;
+      await writeFile(join(archiveDir, "backup.tar"), Buffer.concat(archiveChunks));
+
+      selectJob.mockResolvedValue(baseJob);
+      connectServer.mockResolvedValue({
+        client: {
+          getContainer: vi.fn(() => ({
+            putArchive: vi.fn(async (stream: NodeJS.ReadableStream) => {
+              for await (const _chunk of stream) {
+                // Consume staged files uploaded to the helper.
+              }
+            }),
+            getArchive: vi.fn(async () => tar.pack(archiveDir, { entries: ["backup.tar"] })),
+          })),
+        },
+      });
+      createAndStart.mockResolvedValue({ id: "helper-1" });
+      execCapture.mockImplementation(
+        async (_client: unknown, _container: string, command: string[]) => {
+          if (command[0] === "sh" && command[1] === "/tmp/manifest.sh") {
+            return { code: 0, output: Buffer.from(`${BACKUP_FILE_LINE}\n`) };
+          }
+          return { code: 0, output: Buffer.alloc(0) };
+        },
+      );
+      updateBackup.mockImplementation(async (_db: unknown, _id: string, patch: unknown) => {
+        if ((patch as { status?: string }).status === "succeeded")
+          throw new Error("database unavailable");
+      });
+
+      await expect(runApplicationBackup("b1")).rejects.toThrow("database unavailable");
+      expect(deleteObject).toHaveBeenCalledExactlyOnceWith(S3, "backups/application-app-1/b1.tar");
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+      if (dockerArchiveDir) await rm(dockerArchiveDir, { recursive: true, force: true });
+    }
   });
 });
 
