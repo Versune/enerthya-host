@@ -57,8 +57,9 @@ Environment: `DATABASE_URL`, `REDIS_URL`, `BETTER_AUTH_SECRET`, `ENCRYPTION_KEY`
 AES-256-GCM), plus `PORT`/`HOSTNAME` for the panel. The worker finds the container runtime through
 `DOCKER_HOST` (unix:// or tcp://), falling back to `/var/run/docker.sock` and the rootless Podman
 socket; Podman needs `podman system service` running. `CADDY_ADMIN_URL` (default
-`http://127.0.0.1:2019`) is where the worker loads the generated proxy config. Typed validation lands with
-`packages/config` in Stage 2; nothing reads an unvalidated env var afterwards.
+`http://127.0.0.1:2019`) is where the worker loads the generated proxy config. Typed validation is not
+implemented yet: `packages/config` holds the shared tsconfig presets, and each caller still reads
+`process.env.*` directly.
 
 ## Security invariants — do not weaken
 
