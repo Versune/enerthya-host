@@ -19,9 +19,11 @@ export function smtpConfigFromEnv(env: NodeJS.ProcessEnv = process.env): SmtpCon
   if (!host || !from) return null;
 
   const port = Number(env.ENERTHYA_SMTP_PORT ?? 587) || 587;
-  const secure =
-    (env.ENERTHYA_SMTP_SECURE ?? "").toLowerCase() === "true" ||
-    (env.ENERTHYA_SMTP_SECURE === undefined && port === 465);
+  // Compose passes the variable as an empty string when the operator leaves it
+  // unset in .env.  Treat an empty string the same as undefined so the
+  // port-based default (465 → implicit TLS) is not suppressed.
+  const secureFlag = env.ENERTHYA_SMTP_SECURE?.trim() || undefined;
+  const secure = secureFlag?.toLowerCase() === "true" || (secureFlag === undefined && port === 465);
 
   return {
     host,

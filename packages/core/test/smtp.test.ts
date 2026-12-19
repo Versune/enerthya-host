@@ -29,6 +29,21 @@ describe("smtpConfigFromEnv", () => {
     ).toBe(false);
   });
 
+  it("treats an empty SECURE as unset, as docker compose passes it when .env leaves it out", () => {
+    // Regression: compose forwards ENERTHYA_SMTP_SECURE="" whenever the
+    // operator does not set it. That used to read as an explicit "not TLS"
+    // and turned a 465 relay into STARTTLS, which the relay then refuses.
+    expect(
+      smtpConfigFromEnv({ ...base, ENERTHYA_SMTP_PORT: "465", ENERTHYA_SMTP_SECURE: "" }),
+    ).toMatchObject({ port: 465, secure: true });
+    expect(
+      smtpConfigFromEnv({ ...base, ENERTHYA_SMTP_PORT: "587", ENERTHYA_SMTP_SECURE: "" }),
+    ).toMatchObject({ port: 587, secure: false });
+    expect(
+      smtpConfigFromEnv({ ...base, ENERTHYA_SMTP_PORT: "465", ENERTHYA_SMTP_SECURE: "   " }),
+    ).toMatchObject({ port: 465, secure: true });
+  });
+
   it("carries the credentials when present", () => {
     expect(
       smtpConfigFromEnv({ ...base, ENERTHYA_SMTP_USER: "u", ENERTHYA_SMTP_PASSWORD: "p" }),
