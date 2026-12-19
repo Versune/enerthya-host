@@ -24,7 +24,7 @@ apps/worker    Separate Node process. BullMQ consumers: builds, deploys, health 
 packages/core  Domain logic: deploy engine, dockerode, ssh2, simple-git, execa, proxy config.
 packages/db    Drizzle schema, migrations and the typed client. Postgres.
 packages/ui    Shared shadcn/ui primitives, consumed by apps/web.
-packages/config tsconfig presets and typed env validation (@t3-oss/env-nextjs).
+packages/config tsconfig presets; no typed env schema exists yet.
 ```
 
 - Postgres and Redis are required services. Redis is BullMQ's transport, never a cache of truth.
@@ -57,8 +57,9 @@ Environment: `DATABASE_URL`, `REDIS_URL`, `BETTER_AUTH_SECRET`, `ENCRYPTION_KEY`
 AES-256-GCM), plus `PORT`/`HOSTNAME` for the panel. The worker finds the container runtime through
 `DOCKER_HOST` (unix:// or tcp://), falling back to `/var/run/docker.sock` and the rootless Podman
 socket; Podman needs `podman system service` running. `CADDY_ADMIN_URL` (default
-`http://127.0.0.1:2019`) is where the worker loads the generated proxy config. Typed validation lands with
-`packages/config` in Stage 2; nothing reads an unvalidated env var afterwards.
+`http://127.0.0.1:2019`) is where the worker loads the generated proxy config. Typed validation is not
+implemented yet: `packages/config` holds the shared tsconfig presets, and each caller still reads
+`process.env.*` directly.
 
 ## Security invariants — do not weaken
 

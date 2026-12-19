@@ -77,7 +77,7 @@ ever writes, and it is started again if the new one fails.
 | `packages/core` | Domain logic — deploy engine, dockerode, ssh2, simple-git, execa, proxy config. |
 | `packages/db` | Drizzle schema, migrations and the typed client (Postgres). |
 | `packages/ui` | Shared shadcn/ui primitives. |
-| `packages/config` | tsconfig presets and typed environment validation. |
+| `packages/config` | tsconfig presets; no typed env schema yet |
 
 Long deploys, WebSockets and background jobs never run inside a Next route handler.
 
