@@ -90,10 +90,7 @@ export async function updateNotificationEvents(
 
 /** Whose channels hear about a failure. `install` is the account that set it up. */
 export type NoticeScope =
-  | { applicationId: string }
-  | { databaseId: string }
-  | { serverId: string }
-  | "install";
+  { applicationId: string } | { databaseId: string } | { serverId: string } | "install";
 
 function organizationsOf(db: Database, scope: NoticeScope) {
   if (scope === "install") {

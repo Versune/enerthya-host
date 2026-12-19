@@ -6,8 +6,7 @@ import { webhookSecretFor } from "@/lib/applications";
 import { verifyWebhook } from "@/lib/webhook-auth";
 
 export type PushOutcome =
-  | { status: "queued"; deploymentId: string }
-  | { status: "ignored"; reason: string };
+  { status: "queued"; deploymentId: string } | { status: "ignored"; reason: string };
 
 type ParsedPush = { ref: string | null; after: string | null } | { ignored: string };
 
