@@ -91,6 +91,9 @@ export function SignInForm({ next }: { next?: string }) {
           <LogIn size={16} strokeWidth={1.75} aria-hidden />
           {submitting ? "Signing in…" : "Sign in"}
         </button>
+        <a className="link" href="/forgot-password">
+          Forgot password?
+        </a>
         <a
           className="link"
           href={next && next !== "/" ? `/sign-up?next=${encodeURIComponent(next)}` : "/sign-up"}
