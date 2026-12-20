@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.16.2](https://github.com/Versune/enerthya-host/compare/v1.16.1...v1.16.2) (2026-12-20)
+
+
+### Bug Fixes
+
+* **install:** dump the database before migrations and restore it on rollback ([#353](https://github.com/Versune/enerthya-host/issues/353)) ([81018bc](https://github.com/Versune/enerthya-host/commit/81018bcd2a732accc0de6ee9c2e20ba6d94686f4))
+
 ## [1.16.1](https://github.com/Versune/enerthya-host/compare/v1.16.0...v1.16.1) (2026-12-20)
 
 
