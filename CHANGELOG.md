@@ -1,3 +1,9 @@
+## [1.16.1](https://github.com/Versune/enerthya-host/compare/v1.16.0...v1.16.1) (2026-12-20)
+
+
+### Miscellaneous Chores
+
+* forward the remaining worker knobs and drop the unused state helper ([#352](https://github.com/Versune/enerthya-host/issues/352)) (71aeb27975661b73b3d797b1e4d3160d925485e9)
 # Changelog
 
 ## [1.16.0](https://github.com/Versune/enerthya-host/compare/v1.15.3...v1.16.0) (2026-12-20)
