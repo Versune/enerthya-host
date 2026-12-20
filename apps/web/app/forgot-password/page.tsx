@@ -29,7 +29,22 @@ export default function ForgotPasswordPage() {
         },
       ]}
     >
-      <ForgotPasswordForm />
+      {process.env.ENERTHYA_SMTP_HOST ? (
+        <ForgotPasswordForm />
+      ) : (
+        <div className="status" role="note">
+          <strong>This install has no mail relay.</strong> Nothing can be emailed, so a reset link
+          will not arrive. Reset from the host with the script in the install docs, or inside the
+          worker with Docker:{" "}
+          <a
+            className="link"
+            href="https://github.com/Versune/enerthya-host/blob/main/docs/install.md#recover-access-to-the-panel"
+          >
+            Recover access to the panel
+          </a>
+          .
+        </div>
+      )}
     </AuthScreen>
   );
 }
