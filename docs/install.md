@@ -255,6 +255,18 @@ select its production environment. Set **Source** to **Docker image**, use `ngin
 set the application port to `80`, and use `/` for the health check. Create the application, choose
 **Deploy**, then open **Deployments** to check the result and read the worker log.
 
+### Host bind mounts
+
+A background service can mount host files, but only from its own directory:
+`/data/enerthya/apps/<application-id>/...`. Other host paths (`/mnt`, `/opt`,
+`/etc`, the install `.env`) are denied by default, and the application directory
+itself is not mountable. The worker resolves symlinks and re-checks the target.
+
+If an existing application has a mount outside that directory, its next deploy is
+refused with the path. Move the data under the application directory (or use a
+named volume / one of its data folders) and update the mount, or remove the
+volume; there is no automatic move.
+
 ## Exposing it on a VPS
 
 Default is loopback. For a domain, terminate TLS in Caddy, Traefik or nginx and proxy to
