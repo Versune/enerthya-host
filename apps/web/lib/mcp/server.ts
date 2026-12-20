@@ -28,6 +28,7 @@ import {
 } from "@enerthya/db";
 import { type CallToolResult, McpServer } from "@modelcontextprotocol/server";
 import { z } from "zod";
+import { requestApplicationRestore } from "@/lib/application-backups";
 import {
   DeploymentQuotaError,
   QueueUnavailableError,
@@ -507,6 +508,49 @@ export function createAssistantServer(
       queue("roll_back_application", key, () =>
         startRollback(organization.id, application_id, requestedBy),
       ),
+  );
+
+  server.registerTool(
+    "restore_application_backup",
+    {
+      title: "Restore an application backup",
+      description:
+        "Queues a restore of a finished application backup over the application's data folders. It refuses a backup that is not finished, that belongs to another organization, or whose data folders changed; it does not restore managed databases. Only when the person asked for it.",
+      inputSchema: z.object({ backup_id: id("backup") }),
+      annotations: ACTS,
+    },
+    ({ backup_id }) =>
+      answer("restore_application_backup", async () => {
+        const turn = `act:${key.id}`;
+        const wait = takeTurn(turn, ACTIONS);
+        if (wait > 0) {
+          throw new RefusedError(
+            `This key has started ${ACTIONS.turns} actions in the last hour, which is its limit. Wait ${Math.ceil(wait / 60)} minutes, or use the panel.`,
+          );
+        }
+        try {
+          const id = await requestApplicationRestore(organization.id, backup_id);
+          return data({
+            id,
+            restoreState: "queued",
+            next: "It is not finished. Read it with list_application_backups until restoreState is succeeded or failed.",
+          });
+        } catch (error) {
+          if (error instanceof QueueUnavailableError) {
+            returnTurn(turn);
+            throw new RefusedError("The queue is unreachable, so nothing was started.");
+          }
+          if (
+            error instanceof Error &&
+            (error.message === "Backup not found" ||
+              error.message === "Only a finished backup can be restored")
+          ) {
+            returnTurn(turn);
+            throw new RefusedError(error.message);
+          }
+          throw error;
+        }
+      }),
   );
 
   return server;
