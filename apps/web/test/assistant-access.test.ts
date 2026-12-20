@@ -143,6 +143,7 @@ describe("the address an assistant reads from", () => {
       "list_domains",
       "list_databases",
       "list_backups",
+      "list_application_backups",
     ]);
     for (const tool of tools) {
       expect(tool.annotations).toMatchObject({ readOnlyHint: true, destructiveHint: false });
