@@ -16,7 +16,7 @@ const owner = { ...member, role: "owner" as const };
 
 const params = (id: string) => ({ params: Promise.resolve({ id }) });
 
-/** The panel's rule: a read-only member reaches no write route. */
+/** A member reaches no write route except deploy/rollback (see member-deploy.test.ts). */
 describe("a read-only member is refused", () => {
   beforeEach(() => context.mockReset());
 
