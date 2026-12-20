@@ -50,9 +50,15 @@ describe("isPermittedMountSource", () => {
     }
   });
 
-  it("accepts an ordinary absolute path", () => {
-    expect(isPermittedMountSource("/tmp/app-data")).toBe(true);
-    expect(isPermittedMountSource("/opt/app/config.yml")).toBe(true);
+  it("rejects host paths outside the application directory by default", () => {
+    for (const source of ["/tmp/app-data", "/opt/app/config.yml", "/mnt/shared"]) {
+      expect(isPermittedMountSource(source, "app_1")).toBe(false);
+    }
+  });
+
+  it("rejects the application directory itself and another app's subtree", () => {
+    expect(isPermittedMountSource("/data/enerthya/apps/app_1", "app_1")).toBe(false);
+    expect(isPermittedMountSource("/data/enerthya/apps/app_2/config.yml", "app_1")).toBe(false);
   });
 });
 
