@@ -121,12 +121,12 @@ machine, the same trade `install.md` already spells out for the local socket.
 
 Rules that must hold before the first remote deploy:
 
-- **No host bind mounts on a remote host, in v1.** `isPermittedMountSource` blocks `/etc`, `/var/run`,
-  `/home`, `/root` and the install root, and restricts `/data/enerthya` to the application's own
-  directory, but it still allows other host paths (and the worker resolves symlinks locally). On a
-  machine this install does not own, none of those paths is known. An application with `volumes` is
-  refused on a remote host with a message naming the volume; named volumes (Compose, databases) are
-  fine because Enerthya creates them on that daemon.
+- **No host bind mounts on a remote host, in v1.** `isPermittedMountSource` is default-deny: only
+  `/data/enerthya/apps/<application-id>/...` is allowed, so `/etc`, `/home`, `/mnt`, `/opt` and the
+  install root are refused, and the worker resolves symlinks locally and re-checks. On a machine this
+  install does not own, none of those paths is known. An application with `volumes` is refused on a
+  remote host with a message naming the volume; named volumes (Compose, databases) are fine because
+  Enerthya creates them on that daemon.
 - **No privileged, no host networking, no socket inside a tenant container.** None of these are in
   `CreateContainerSpec`; keep them out. `network_mode` stays a rejected Compose key.
 - **A host receives only its own routes.** Publishing host B's hostnames into host A's Caddy would
