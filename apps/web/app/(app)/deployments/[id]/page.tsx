@@ -122,7 +122,13 @@ export default async function DeploymentDetailsPage({
         {attempt.serverName ? (
           <div>
             <dt>Server</dt>
-            <dd>{attempt.serverName}</dd>
+            <dd>
+              {attempt.serverId ? (
+                <Link href={`/servers/${attempt.serverId}`}>{attempt.serverName}</Link>
+              ) : (
+                attempt.serverName
+              )}
+            </dd>
           </div>
         ) : null}
       </dl>
