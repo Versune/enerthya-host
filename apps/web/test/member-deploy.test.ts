@@ -24,6 +24,7 @@ const member = {
   },
   organization: { id: "org_1", name: "Acme", slug: "acme" },
   role: "member" as const,
+  canDeploy: true,
 };
 
 const params = (id: string) => ({ params: Promise.resolve({ id }) });
@@ -46,6 +47,17 @@ describe("a member may deploy and roll back, and the requester is recorded", () 
     );
     expect(response.status).toBe(202);
     expect(startDeployment).toHaveBeenCalledWith("org_1", "a1", "Member One <member@example.com>");
+  });
+
+  it("refuses a member without the permission", async () => {
+    context.mockResolvedValue({ ...member, canDeploy: false });
+    const { POST } = await import("@/app/api/applications/[id]/deploy/route");
+    const response = await POST(
+      new Request("http://panel.test/api/applications/a1/deploy", { method: "POST" }),
+      params("a1"),
+    );
+    expect(response.status).toBe(403);
+    expect(startDeployment).not.toHaveBeenCalled();
   });
 
   it("POST rollback queues it and records the member", async () => {
