@@ -143,6 +143,10 @@ that mounted volume, or update the volume too, or backups will not survive a reb
 `ENERTHYA_ORPHAN_GRACE_MS`, the grace period in milliseconds before an orphaned backup is removed
 (default `900000`, 15 minutes); and `LOG_LEVEL` (`info` by default).
 
+The orphan sweep runs in dry-run by default (`ENERTHYA_ORPHAN_SWEEP=dry-run`): it logs what it
+would remove and changes nothing. Set it to `on` only after watching a few days of that log, so a
+container or volume that is still in use is not deleted during a failed deploy.
+
 ## Back up and restore the panel
 
 The deploy worker copies the panel's own database every day and keeps the last 14 copies. Each one
@@ -189,8 +193,13 @@ The worker runs the same command — it has the Docker socket and runs as root, 
 on the host:
 
 ```sh
-docker exec -it enerthya-worker-1 node /app/apps/web/scripts/reset-password.mjs you@example.com
+docker compose --env-file /data/enerthya/.env -f /data/enerthya/compose.yml \
+  exec worker node /app/apps/web/scripts/reset-password.mjs you@example.com
 ```
+
+That works with whatever Compose project name the install chose, because the project name is in
+`.env`. From another directory, add `--project-name <name>` or use the container name from
+`docker ps`.
 
 Use the worker rather than the panel: only the worker has the socket. On the host the script needs
 Node 24 and the release tarball or checkout extracted.

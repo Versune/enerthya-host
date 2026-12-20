@@ -672,6 +672,17 @@ fi
 step ":dna: Applying migrations"
 "${COMPOSE[@]}" exec -T postgres psql -U enerthya -d enerthya -v ON_ERROR_STOP=1 </dev/null \
   -c "CREATE TABLE IF NOT EXISTS enerthya_migrations (filename text PRIMARY KEY, applied_at timestamptz NOT NULL DEFAULT now())" >/dev/null
+
+# Take a dump before the first schema change so a failed upgrade can put the
+# database back, not just the code. Kept on the host next to .env/compose.yml.
+PRE_MIGRATE_DUMP=""
+if [ "$(panel_sql "select to_regclass('public.\"user\"') is not null")" = "t" ]; then
+  PRE_MIGRATE_DUMP="$DATA_DIR/pre-migrate-$DATE.dump"
+  if ! "${COMPOSE[@]}" exec -T postgres pg_dump -U enerthya -d enerthya -Fc >"$PRE_MIGRATE_DUMP"; then
+    fail "Could not take a pre-migration dump at $PRE_MIGRATE_DUMP; nothing was changed."
+  fi
+  say "  Pre-migration dump: $PRE_MIGRATE_DUMP"
+fi
 for file in "$SOURCE"/drizzle/*.sql; do
   [ -f "$file" ] || continue
   base="$(basename "$file")"
@@ -787,6 +798,12 @@ if ! activate_version; then
   cp -p "$ENV_FILE.bak-$DATE" "$ENV_FILE" && cp -p "$PREVIOUS_COMPOSE" "$LIVE_COMPOSE" ||
     fail "could not restore the environment and Compose files for $PREVIOUS"
   COMPOSE=(docker compose --env-file "$ENV_FILE" -f "$LIVE_COMPOSE")
+  if [ -n "${PRE_MIGRATE_DUMP:-}" ] && [ -s "$PRE_MIGRATE_DUMP" ]; then
+    "${COMPOSE[@]}" exec -T postgres pg_restore -U enerthya -d enerthya \
+      --clean --if-exists --no-owner --no-acl --exit-on-error <"$PRE_MIGRATE_DUMP" ||
+      fail "could not restore $PRE_MIGRATE_DUMP; the database was left as the new version left it. Restore it manually before retrying."
+    say "  Restored the pre-migration dump; data written after it is gone."
+  fi
   "${COMPOSE[@]}" up -d postgres redis panel &&
     wait_for_panel "$PREVIOUS_BIND" "$PREVIOUS_PORT" 45 ||
     fail "restored the configuration for $PREVIOUS, but its panel did not become ready"
