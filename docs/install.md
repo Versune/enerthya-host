@@ -279,6 +279,27 @@ test but sends credentials over plain HTTP.
   removes the containers but keeps the volumes; add `-v` to delete the data. Remove
   `/data/enerthya` for a full reset.
 
+## Recovery checklist
+
+A backup you have not restored is a hope. Restore one on a scratch install and time it; that is
+the only test that counts.
+
+- **Before first use:** the worker copies the panel database daily (14 copies, each restored into
+  a throwaway server and checked). Those copies do not include application volumes or managed
+  databases, so back those up separately. Keep `ENCRYPTION_KEY` off the install and get copies
+  off the machine.
+- **Before every update:** the installer takes `/data/enerthya/pre-migrate-<timestamp>.dump` before
+  the first migration and restores it if the new panel fails to start. Keep the file; a rollback
+  loses anything written after the dump. If the update fails another way, restore the dump
+  manually.
+- **After an update:** open the panel and one application. If the new panel does not come up, the
+  installer rolls back the code/config and the dump; check both before changing anything else.
+- **Lost access:** reset the password through the worker (see "Recover access to the panel"). If
+  the panel or worker is down, start them from the install directory. If the database is damaged,
+  restore a dump into a scratch install rather than guessing on the live one.
+- **Disk:** `ENERTHYA_ORPHAN_SWEEP` is dry-run by default; watch the log for a few days before
+  switching it on, and watch the volume app backups fill.
+
 ## Troubleshooting
 
 | Symptom | Check |
