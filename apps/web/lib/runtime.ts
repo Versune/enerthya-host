@@ -1,7 +1,6 @@
 import { execFile } from "node:child_process";
 import { access } from "node:fs/promises";
 import os from "node:os";
-import path from "node:path";
 
 /**
  * Container runtime detection.
@@ -175,10 +174,6 @@ export async function detectRuntimes(): Promise<RuntimeReport> {
   const docker = runtimes.find((entry) => entry.name === "docker" && entry.usable);
 
   return { platform, runtimes, recommended: podman ? "podman" : docker ? "docker" : null };
-}
-
-export function stateDir(): string {
-  return path.resolve(process.env.ENERTHYA_STATE_DIR || ".enerthya-state");
 }
 
 /**

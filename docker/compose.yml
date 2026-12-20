@@ -104,6 +104,12 @@ services:
       # pointed at. These mirror the defaults in apps/worker/src.
       ENERTHYA_RESTORE_TTL_HOURS: ${ENERTHYA_RESTORE_TTL_HOURS:-168}
       ENERTHYA_TRIVY_IMAGE: ${ENERTHYA_TRIVY_IMAGE:-aquasec/trivy:0.58.2}
+      # Where application/database backups are written. Keep it inside the
+      # mounted /data/enerthya/backups, or update that volume as well.
+      ENERTHYA_BACKUP_DIR: ${ENERTHYA_BACKUP_DIR:-/data/enerthya/backups}
+      # Grace period before an orphaned backup is removed (milliseconds).
+      ENERTHYA_ORPHAN_GRACE_MS: ${ENERTHYA_ORPHAN_GRACE_MS:-900000}
+      LOG_LEVEL: ${LOG_LEVEL:-info}
       # The relay every email leaves through (notifications, invitations).
       # Empty means "not configured": the worker says so and sends nothing.
       ENERTHYA_SMTP_HOST: ${ENERTHYA_SMTP_HOST:-}
