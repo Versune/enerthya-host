@@ -22,6 +22,8 @@ vi.mock("@enerthya/db", () => ({
   updateBackup: (...args: unknown[]) => updateBackup(...args),
 }));
 vi.mock("@enerthya/core/crypto", () => ({
+  encryptBackup: (bytes: Buffer) => bytes,
+  decryptBackup: (bytes: Buffer) => bytes,
   decryptSecret: () =>
     JSON.stringify({ username: "postgres", password: "secret", database: "app" }),
 }));
