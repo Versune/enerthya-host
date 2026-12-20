@@ -318,6 +318,33 @@ describe("panel commands", () => {
     });
   });
 
+  it("12. resolves an application and lists its backups", async () => {
+    const backup = {
+      id: "b1",
+      applicationId: "a1",
+      status: "verified",
+      destination: "s3://bucket/app",
+      sizeBytes: 2048,
+      verifiedAt: "2026-12-17T10:00:00Z",
+      restoreState: null,
+      restoredAt: null,
+      restoreNote: null,
+      error: null,
+      createdAt: "2026-12-17T09:00:00Z",
+    };
+    const result = await run(["app-backups", "Example app", "--limit", "5"], {
+      list_applications: [{ id: "a1", name: "Example app" }],
+      list_application_backups: [backup],
+    });
+    expect(result.code).toBe(0);
+    expect(argsOf(result.seen, "list_application_backups")).toEqual({
+      application_id: "a1",
+      limit: 5,
+    });
+    expect(result.out).toContain("b1");
+    expect(result.out).toContain("verified");
+  });
+
   it("11. prints the help text", async () => {
     const result = await run(["help"], {});
     expect(result.code).toBe(0);
