@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.23.0](https://github.com/Versune/enerthya-host/compare/v1.22.0...v1.23.0) (2026-12-20)
+
+
+### Features
+
+* **db:** store a per-member deploy permission ([79039db](https://github.com/Versune/enerthya-host/commit/79039db08f24910288d879aca4ca72ed825347ab))
+* **members:** gate deploys on the member permission ([212eba2](https://github.com/Versune/enerthya-host/commit/212eba2c60254efeefc2d006916161d430e46ffa))
+
 ## [1.22.0](https://github.com/Versune/enerthya-host/compare/v1.21.1...v1.22.0) (2026-12-20)
 
 
