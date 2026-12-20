@@ -18,6 +18,42 @@ export async function getMemberRole(
   return rows[0]?.role ?? null;
 }
 
+export async function getMemberCanDeploy(
+  db: Database,
+  organizationId: string,
+  userId: string,
+): Promise<boolean> {
+  const rows = await db
+    .select({ canDeploy: members.canDeploy })
+    .from(members)
+    .where(and(eq(members.organizationId, organizationId), eq(members.userId, userId)))
+    .limit(1);
+  return rows[0]?.canDeploy ?? false;
+}
+
+export async function listMemberCanDeploy(
+  db: Database,
+  organizationId: string,
+): Promise<Map<string, boolean>> {
+  const rows = await db
+    .select({ id: members.id, canDeploy: members.canDeploy })
+    .from(members)
+    .where(eq(members.organizationId, organizationId));
+  return new Map(rows.map((row) => [row.id, row.canDeploy]));
+}
+
+export async function setMemberCanDeploy(
+  db: Database,
+  memberId: string,
+  organizationId: string,
+  canDeploy: boolean,
+): Promise<void> {
+  await db
+    .update(members)
+    .set({ canDeploy })
+    .where(and(eq(members.id, memberId), eq(members.organizationId, organizationId)));
+}
+
 export type InvitationView = {
   id: string;
   email: string;

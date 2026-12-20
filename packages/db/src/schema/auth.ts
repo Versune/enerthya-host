@@ -132,6 +132,7 @@ export const members = pgTable(
       .notNull()
       .references(() => users.id, { onDelete: "cascade" }),
     role: memberRole("role").notNull().default("member"),
+    canDeploy: boolean("can_deploy").notNull().default(false),
     createdAt,
   },
   (table) => [
