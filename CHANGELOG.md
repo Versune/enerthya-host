@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.20.0](https://github.com/Versune/enerthya-host/compare/v1.19.0...v1.20.0) (2026-12-20)
+
+
+### Features
+
+* **cli:** add app-backups for one application ([f375edf](https://github.com/Versune/enerthya-host/commit/f375edf4131f03d2441bccea8a985181a4a90c44))
+
 ## [1.19.0](https://github.com/Versune/enerthya-host/compare/v1.18.0...v1.19.0) (2026-12-20)
 
 
