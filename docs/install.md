@@ -135,9 +135,13 @@ ENERTHYA_SMTP_PASSWORD=the-relay-password
 ENERTHYA_SMTP_FROM=Enerthya Host <panel@example.com>
 ```
 
-Two worker knobs are settable the same way: `ENERTHYA_RESTORE_TTL_HOURS`, how long a restored
-database is kept before the sweep drops it (default `168`), and `ENERTHYA_TRIVY_IMAGE`, the scanner
-image (default `aquasec/trivy:0.58.2`, point it at a mirror).
+Five worker knobs are settable the same way: `ENERTHYA_RESTORE_TTL_HOURS`, how long a restored
+database is kept before the sweep drops it (default `168`); `ENERTHYA_TRIVY_IMAGE`, the scanner
+image (default `aquasec/trivy:0.58.2`, point it at a mirror); `ENERTHYA_BACKUP_DIR`, where
+application and database backups are written (default `/data/enerthya/backups` — keep it inside
+that mounted volume, or update the volume too, or backups will not survive a rebuild);
+`ENERTHYA_ORPHAN_GRACE_MS`, the grace period in milliseconds before an orphaned backup is removed
+(default `900000`, 15 minutes); and `LOG_LEVEL` (`info` by default).
 
 ## Back up and restore the panel
 
