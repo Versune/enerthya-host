@@ -113,7 +113,9 @@ refuses to start when another proxy already answers at `127.0.0.1:2019`.
 The worker container receives these values; a key left empty is a feature switched off, not a
 crash.
 
-With the five `ENERTHYA_S3_*` values set, a verified backup is uploaded and the local copy is
+Backups are sealed at rest with AES-256-GCM under `ENCRYPTION_KEY`, the same key that encrypts
+env vars. Keep that key: a sealed backup cannot be restored without it. Backups written before
+this release are stored as they were and still restore. With the five `ENERTHYA_S3_*` values set, a verified backup is uploaded and the local copy is
 removed; the row records `s3://<bucket>/<key>`. Without them the dump stays in the `backups`
 volume (`<project>_backups`), which survives recreating and upgrading the worker — but lives on
 the same host as the database it protects, so it covers a bad deploy, not a lost machine. Set the
