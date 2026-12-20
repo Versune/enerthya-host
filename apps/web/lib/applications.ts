@@ -183,7 +183,7 @@ export async function updateApplication(
     const refused = input.volumes.find((volume) => !isPermittedMountSource(volume.source, id));
     if (refused) {
       throw new SettingsError(
-        `${refused.source} cannot be mounted. Paths under /data/enerthya must be inside /data/enerthya/apps/${id}/.`,
+        `${refused.source} cannot be mounted. Only paths under /data/enerthya/apps/${id}/ are allowed; other host paths are denied by default.`,
       );
     }
     const remoteRefusal = bindMountRefusal(input.volumes, current.serverIsLocal === false);
