@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.27.0](https://github.com/Versune/enerthya-host/compare/v1.26.0...v1.27.0) (2026-12-20)
+
+
+### Features
+
+* **deployments:** filter the history by server ([e3f8070](https://github.com/Versune/enerthya-host/commit/e3f80702c3a1ef09b770d7c0016c2f5ff6254ed5))
+
 ## [1.26.0](https://github.com/Versune/enerthya-host/compare/v1.25.0...v1.26.0) (2026-12-20)
 
 
