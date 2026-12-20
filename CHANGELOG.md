@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.21.0](https://github.com/Versune/enerthya-host/compare/v1.20.0...v1.21.0) (2026-12-20)
+
+
+### Features
+
+* **cli:** add restore-backup for one backup ([2803640](https://github.com/Versune/enerthya-host/commit/2803640a9cac359338d35e77d2a159e7e48d2445))
+* **mcp:** queue an application backup restore ([38de40c](https://github.com/Versune/enerthya-host/commit/38de40ca5f129bf9c9528b618287c90e04b5f2fc))
+
 ## [1.20.0](https://github.com/Versune/enerthya-host/compare/v1.19.0...v1.20.0) (2026-12-20)
 
 
