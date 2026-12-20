@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.26.0](https://github.com/Versune/enerthya-host/compare/v1.25.0...v1.26.0) (2026-12-20)
+
+
+### Features
+
+* **console:** add a server page with its applications and deployments ([f199906](https://github.com/Versune/enerthya-host/commit/f1999067b6de9b03440247128b8e696c12db860f))
+* **console:** link servers to their detail page ([84184c8](https://github.com/Versune/enerthya-host/commit/84184c883402851d63dd818b260000404d6045b8))
+
 ## [1.25.0](https://github.com/Versune/enerthya-host/compare/v1.24.0...v1.25.0) (2026-12-20)
 
 
