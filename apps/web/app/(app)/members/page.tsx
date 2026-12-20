@@ -1,4 +1,5 @@
 import { roleAtLeast } from "@enerthya/core/roles";
+import { getDb, listMemberCanDeploy } from "@enerthya/db";
 import { Users } from "lucide-react";
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
@@ -20,6 +21,8 @@ export default async function MembersPage() {
   const view = await organizationView(context.organization.id);
   const canWrite = roleAtLeast(context.role, "admin");
 
+  const deployFlags = await listMemberCanDeploy(getDb(), context.organization.id);
+
   return (
     <>
       <PageHeader
@@ -32,7 +35,10 @@ export default async function MembersPage() {
       </PageHeader>
 
       <MembersManager
-        members={view.members ?? []}
+        members={(view.members ?? []).map((member) => ({
+          ...member,
+          canDeploy: deployFlags.get(member.id) ?? false,
+        }))}
         invitations={(canWrite ? (view.invitations ?? []) : [])
           .filter((invitation) => invitation.status === "pending")
           .map((invitation) => ({ ...invitation, link: invitationLink(invitation.id) }))}

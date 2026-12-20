@@ -1,4 +1,5 @@
 import { roleAtLeast } from "@enerthya/core/roles";
+import { getDb, setMemberCanDeploy } from "@enerthya/db";
 import { currentOrganization } from "@/lib/current-org";
 import { setMemberRole } from "@/lib/members";
 
@@ -11,13 +12,23 @@ export async function POST(request: Request) {
     return Response.json({ error: "Your role cannot change roles" }, { status: 403 });
   }
 
-  const body = (await request.json().catch(() => ({}))) as { memberId?: string; role?: string };
+  const body = (await request.json().catch(() => ({}))) as {
+    memberId?: string;
+    role?: string;
+    canDeploy?: unknown;
+  };
   if (!body.memberId || (body.role !== "admin" && body.role !== "member")) {
     return Response.json({ error: "memberId and role are required" }, { status: 400 });
+  }
+  if (body.canDeploy !== undefined && typeof body.canDeploy !== "boolean") {
+    return Response.json({ error: "canDeploy must be a boolean" }, { status: 400 });
   }
 
   try {
     await setMemberRole(body.memberId, body.role);
+    if (typeof body.canDeploy === "boolean") {
+      await setMemberCanDeploy(getDb(), body.memberId, context.organization.id, body.canDeploy);
+    }
     return Response.json({ ok: true });
   } catch (error) {
     return Response.json(

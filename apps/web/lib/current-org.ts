@@ -1,4 +1,4 @@
-import { getDb, getMemberRole, type Role } from "@enerthya/db";
+import { getDb, getMemberCanDeploy, getMemberRole, type Role } from "@enerthya/db";
 import { headers } from "next/headers";
 import { getAuth } from "@/lib/auth";
 
@@ -10,6 +10,7 @@ export async function currentOrganization(): Promise<{
   session: Awaited<ReturnType<ReturnType<typeof getAuth>["api"]["getSession"]>>;
   organization: { id: string; name: string; slug: string };
   role: Role;
+  canDeploy: boolean;
 } | null> {
   const requestHeaders = await headers();
   const session = await getAuth().api.getSession({ headers: requestHeaders });
@@ -24,5 +25,10 @@ export async function currentOrganization(): Promise<{
   const role = await getMemberRole(getDb(), organization.id, session.user.id);
   if (!role) return null;
 
-  return { session, organization, role };
+  const canDeploy =
+    role === "admin" || role === "owner"
+      ? true
+      : await getMemberCanDeploy(getDb(), organization.id, session.user.id);
+
+  return { session, organization, role, canDeploy };
 }
