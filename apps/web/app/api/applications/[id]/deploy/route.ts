@@ -1,4 +1,4 @@
-import { roleAtLeast } from "@enerthya/core/roles";
+import { canDeploy } from "@enerthya/core/roles";
 import { currentOrganization } from "@/lib/current-org";
 import {
   DeploymentQuotaError,
@@ -12,13 +12,15 @@ export const dynamic = "force-dynamic";
 export async function POST(_request: Request, { params }: { params: Promise<{ id: string }> }) {
   const context = await currentOrganization();
   if (!context) return Response.json({ error: "Not signed in" }, { status: 401 });
-  if (!roleAtLeast(context.role, "admin")) {
+  if (!canDeploy(context.role)) {
     return Response.json({ error: "Your role cannot start deployments" }, { status: 403 });
   }
 
   const { id } = await params;
   try {
-    const deploymentId = await startDeployment(context.organization.id, id);
+    const user = context.session!.user;
+    const requestedBy = user.name ? `${user.name} <${user.email}>` : user.email;
+    const deploymentId = await startDeployment(context.organization.id, id, requestedBy);
     return Response.json({ id: deploymentId, status: "queued" }, { status: 202 });
   } catch (error) {
     if (error instanceof DeploymentQuotaError) {
