@@ -3,6 +3,7 @@ import {
   getDb,
   listenToContainerLog,
   notifyChannel,
+  selectDeploymentServiceContainer,
   selectRunningContainer,
 } from "@enerthya/db";
 import { currentOrganization } from "@/lib/current-org";
@@ -40,8 +41,9 @@ function acquireStream(userId: string): (() => void) | null {
 }
 
 /**
- * The running container's output for one application, as server-sent events.
- * The worker tails the container and publishes; this stream only forwards.
+ * The running container's output for one application (or service), as
+ * server-sent events. The worker tails the container and publishes; this
+ * stream only forwards.
  */
 export async function GET(request: Request, { params }: { params: Promise<{ id: string }> }) {
   const context = await currentOrganization();
@@ -55,6 +57,18 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
 
   const running = await selectRunningContainer(db, context.organization.id, id);
   if (!running) return Response.json({ error: "Nothing is running." }, { status: 409 });
+
+  // Compose deployments have one container per service; the UI picks the
+  // service, single-container apps use the deployment container.
+  const requested = new URL(request.url).searchParams.get("service")?.trim() ?? "";
+  let containerId = running.containerId;
+  if (requested) {
+    containerId =
+      (await selectDeploymentServiceContainer(db, running.deploymentId, requested)) ?? "";
+    if (!containerId) {
+      return Response.json({ error: `Service "${requested}" is not running.` }, { status: 409 });
+    }
+  }
 
   const url = process.env.DATABASE_URL;
   if (!url) return Response.json({ error: "DATABASE_URL is not set" }, { status: 503 });
@@ -113,9 +127,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
             return;
           }
 
-          const nextListener = listenToContainerLog(url, running.deploymentId, (line) =>
-            send("line", line),
-          );
+          const nextListener = listenToContainerLog(url, containerId, (line) => send("line", line));
           listener = nextListener;
           await nextListener.ready;
           if (closed) {
@@ -123,7 +135,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
             return;
           }
 
-          await notifyChannel(db, "container_log_request", running.deploymentId);
+          await notifyChannel(db, "container_log_request", containerId);
           if (closed) return;
 
           heartbeat = setInterval(() => send("ping", ""), 15_000);
