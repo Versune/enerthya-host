@@ -21,9 +21,7 @@
       "image": "louislam/uptime-kuma:1",
       "port": 3001,
       "healthcheckPath": "/api/entry-page",
-      "dataPaths": [
-        "/app/data"
-      ],
+      "dataPaths": ["/app/data"],
       "docsUrl": "https://github.com/louislam/uptime-kuma/wiki",
       "caveat": "Its data is kept in a volume across deployments. It is backed up automatically.",
       "variables": []
@@ -36,9 +34,7 @@
       "image": "grafana/grafana:11.2.0",
       "port": 3000,
       "healthcheckPath": "/api/health",
-      "dataPaths": [
-        "/var/lib/grafana"
-      ],
+      "dataPaths": ["/var/lib/grafana"],
       "docsUrl": "https://grafana.com/docs/grafana/latest/setup-grafana/installation/docker/",
       "caveat": "Its data is kept in a volume across deployments. It is backed up automatically.",
       "variables": [
@@ -65,9 +61,7 @@
       "image": "gitea/gitea:1.22.6",
       "port": 3000,
       "healthcheckPath": "/api/healthz",
-      "dataPaths": [
-        "/data"
-      ],
+      "dataPaths": ["/data"],
       "docsUrl": "https://docs.gitea.com/installation/install-with-docker",
       "caveat": "Repositories and configuration are kept in a volume across deployments. It is backed up automatically.",
       "variables": []
@@ -92,9 +86,7 @@
       "image": "codeberg.org/forgejo/forgejo:9",
       "port": 3000,
       "healthcheckPath": "/api/healthz",
-      "dataPaths": [
-        "/data"
-      ],
+      "dataPaths": ["/data"],
       "docsUrl": "https://forgejo.org/docs/latest/admin/installation-docker/",
       "caveat": "Repositories and configuration are kept in a volume across deployments. It is backed up automatically.",
       "variables": []
@@ -131,9 +123,7 @@
       "image": "dpage/pgadmin4:8.14",
       "port": 80,
       "healthcheckPath": "/misc/ping",
-      "dataPaths": [
-        "/var/lib/pgadmin"
-      ],
+      "dataPaths": ["/var/lib/pgadmin"],
       "docsUrl": "https://www.pgadmin.org/docs/pgadmin4/latest/container_deployment.html",
       "caveat": "Saved servers and preferences are kept in a volume across deployments. It is backed up automatically.",
       "variables": [
@@ -160,9 +150,7 @@
       "image": "redis/redisinsight:2.64.0",
       "port": 5540,
       "healthcheckPath": "/api/health",
-      "dataPaths": [
-        "/data"
-      ],
+      "dataPaths": ["/data"],
       "docsUrl": "https://redis.io/docs/latest/operate/redisinsight/install/",
       "caveat": "Connection profiles and settings are kept in a volume across deployments. It is backed up automatically.",
       "variables": []
@@ -187,9 +175,7 @@
       "image": "n8nio/n8n:1.70.3",
       "port": 5678,
       "healthcheckPath": "/healthz",
-      "dataPaths": [
-        "/home/node/.n8n"
-      ],
+      "dataPaths": ["/home/node/.n8n"],
       "docsUrl": "https://docs.n8n.io/hosting/installation/docker/",
       "caveat": "Workflows and the encryption key are kept in a volume across deployments. It is backed up automatically.",
       "variables": [
