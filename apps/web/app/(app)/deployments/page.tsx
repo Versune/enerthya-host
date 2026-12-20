@@ -17,6 +17,7 @@ import {
 } from "@/lib/deployment-history";
 import { formatDeploymentTimestamp, listDeployments } from "@/lib/deployments";
 import { deploymentInProgress } from "@/lib/in-progress";
+import { listServers } from "@/lib/servers";
 import "./deployments.css";
 
 export const dynamic = "force-dynamic";
@@ -34,16 +35,18 @@ export default async function DeploymentsPage({
   if (!context) redirect("/sign-in");
 
   const filters = deploymentHistorySearch.parse(await searchParams);
-  const { application, environment, status, page } = filters;
-  const hasFilters = Boolean(application || environment || status);
-  const [attempts, applications] = await Promise.all([
+  const { application, environment, status, server, page } = filters;
+  const hasFilters = Boolean(application || environment || status || server);
+  const [attempts, applications, servers] = await Promise.all([
     listDeployments(context.organization.id, DEPLOYMENTS_PER_PAGE + 1, {
       applicationId: application || undefined,
       environment: environment || undefined,
       status: status || undefined,
+      serverId: server || undefined,
       offset: (page - 1) * DEPLOYMENTS_PER_PAGE,
     }),
     listApplications(context.organization.id),
+    listServers(context.organization.id),
   ]);
   const environments = [...new Set(applications.map((app) => app.environmentSlug))].sort();
   const deployments = attempts.slice(0, DEPLOYMENTS_PER_PAGE);
@@ -108,6 +111,20 @@ export default async function DeploymentsPage({
               {environments.map((slug) => (
                 <option key={slug} value={slug}>
                   {slug}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="deployment-history__filter">
+            <label htmlFor="deployment-server-filter">Server</label>
+            <select id="deployment-server-filter" name="server" defaultValue={server}>
+              <option value="">All servers</option>
+              {server && !servers.some((candidate) => candidate.id === server) ? (
+                <option value={server}>Unavailable server</option>
+              ) : null}
+              {servers.map((candidate) => (
+                <option key={candidate.id} value={candidate.id}>
+                  {candidate.name}
                 </option>
               ))}
             </select>

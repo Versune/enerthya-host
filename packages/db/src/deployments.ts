@@ -57,6 +57,7 @@ export type DeploymentFilters = {
   applicationId?: string;
   environment?: string;
   status?: DeploymentStatus;
+  serverId?: string;
 };
 
 const deploymentColumns = {
@@ -119,7 +120,13 @@ export async function selectDeployments(
   db: Database,
   organizationId: string,
   limit = 50,
-  { applicationId, environment, status, offset = 0 }: DeploymentFilters & { offset?: number } = {},
+  {
+    applicationId,
+    environment,
+    status,
+    serverId,
+    offset = 0,
+  }: DeploymentFilters & { offset?: number } = {},
 ): Promise<DeploymentSummary[]> {
   return db
     .select(deploymentColumns)
@@ -134,6 +141,7 @@ export async function selectDeployments(
         applicationId ? eq(deployments.applicationId, applicationId) : undefined,
         environment ? eq(environments.slug, environment) : undefined,
         status ? eq(deployments.status, status) : undefined,
+        serverId ? eq(deployments.serverId, serverId) : undefined,
       ),
     )
     .orderBy(desc(deployments.createdAt), desc(deployments.id))
