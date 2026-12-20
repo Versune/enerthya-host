@@ -68,8 +68,7 @@ export const SERVICE_TEMPLATES: readonly ServiceTemplate[] = [
     healthcheckPath: "/api/entry-page",
     dataPaths: ["/app/data"],
     docsUrl: "https://github.com/louislam/uptime-kuma/wiki",
-    caveat:
-      "Its data is kept in a volume across deployments. The panel does not back that volume up.",
+    caveat: "Its data is kept in a volume across deployments. It is backed up automatically.",
     variables: [],
   },
   {
@@ -83,8 +82,7 @@ export const SERVICE_TEMPLATES: readonly ServiceTemplate[] = [
     healthcheckPath: "/api/health",
     dataPaths: ["/var/lib/grafana"],
     docsUrl: "https://grafana.com/docs/grafana/latest/setup-grafana/installation/docker/",
-    caveat:
-      "Its data is kept in a volume across deployments. The panel does not back that volume up.",
+    caveat: "Its data is kept in a volume across deployments. It is backed up automatically.",
     variables: [
       {
         key: "GF_SECURITY_ADMIN_USER",
@@ -113,7 +111,7 @@ export const SERVICE_TEMPLATES: readonly ServiceTemplate[] = [
     dataPaths: ["/data"],
     docsUrl: "https://docs.gitea.com/installation/install-with-docker",
     caveat:
-      "Repositories and configuration are kept in a volume across deployments. The panel does not back that volume up.",
+      "Repositories and configuration are kept in a volume across deployments. It is backed up automatically.",
     variables: [],
   },
   {
@@ -141,7 +139,7 @@ export const SERVICE_TEMPLATES: readonly ServiceTemplate[] = [
     dataPaths: ["/data"],
     docsUrl: "https://forgejo.org/docs/latest/admin/installation-docker/",
     caveat:
-      "Repositories and configuration are kept in a volume across deployments. The panel does not back that volume up.",
+      "Repositories and configuration are kept in a volume across deployments. It is backed up automatically.",
     variables: [],
   },
   {
@@ -182,7 +180,7 @@ export const SERVICE_TEMPLATES: readonly ServiceTemplate[] = [
     dataPaths: ["/var/lib/pgadmin"],
     docsUrl: "https://www.pgadmin.org/docs/pgadmin4/latest/container_deployment.html",
     caveat:
-      "Saved servers and preferences are kept in a volume across deployments. The panel does not back that volume up.",
+      "Saved servers and preferences are kept in a volume across deployments. It is backed up automatically.",
     variables: [
       {
         key: "PGADMIN_DEFAULT_EMAIL",
@@ -211,7 +209,7 @@ export const SERVICE_TEMPLATES: readonly ServiceTemplate[] = [
     dataPaths: ["/data"],
     docsUrl: "https://redis.io/docs/latest/operate/redisinsight/install/",
     caveat:
-      "Connection profiles and settings are kept in a volume across deployments. The panel does not back that volume up.",
+      "Connection profiles and settings are kept in a volume across deployments. It is backed up automatically.",
     variables: [],
   },
   {
@@ -239,7 +237,7 @@ export const SERVICE_TEMPLATES: readonly ServiceTemplate[] = [
     dataPaths: ["/home/node/.n8n"],
     docsUrl: "https://docs.n8n.io/hosting/installation/docker/",
     caveat:
-      "Workflows and the encryption key are kept in a volume across deployments. The panel does not back that volume up.",
+      "Workflows and the encryption key are kept in a volume across deployments. It is backed up automatically.",
     variables: [
       {
         key: "N8N_SECURE_COOKIE",

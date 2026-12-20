@@ -69,6 +69,10 @@ export async function createApplication(
     volumes: { source: string; target: string }[];
     /** Folders in the container kept in a volume; absent means none. */
     dataPaths?: string[];
+    /** Automatic backup interval in hours; null/undefined means off. */
+    backupIntervalHours?: number | null;
+    /** How many automatic backups to keep. */
+    backupRetentionDays?: number | null;
     /** Absent means the defaults of core/resources. */
     memoryMb?: number;
     cpus?: number;
@@ -126,6 +130,8 @@ export async function createApplication(
     kind: input.kind,
     volumes: input.volumes.length > 0 ? input.volumes : null,
     dataPaths: input.dataPaths?.length ? input.dataPaths : null,
+    backupIntervalHours: input.backupIntervalHours ?? null,
+    backupRetentionDays: input.backupRetentionDays ?? null,
     memoryMb: input.memoryMb,
     cpuMillis: input.cpus === undefined ? undefined : Math.round(input.cpus * 1000),
     gitUrl: input.sourceType === "git" ? (input.gitUrl ?? null) : null,
