@@ -2,6 +2,7 @@ import { roleAtLeast } from "@enerthya/core/roles";
 import { formatDistanceToNow } from "date-fns";
 import { Plus, Server } from "lucide-react";
 import type { Metadata } from "next";
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import { ServerActions } from "@/components/servers/ServerActions";
 import { ServerForm } from "@/components/servers/ServerForm";
@@ -86,7 +87,9 @@ export default async function ServersPage() {
         {servers.map((server) => (
           <li className="server" key={server.id}>
             <div className="server__id">
-              <span className="server__name">{server.name}</span>
+              <Link className="server__name" href={`/servers/${server.id}`}>
+                {server.name}
+              </Link>
               <span className="server__addr">
                 {server.username}@{server.host}:{server.port}
               </span>
