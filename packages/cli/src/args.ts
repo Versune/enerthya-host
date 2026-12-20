@@ -15,6 +15,7 @@ export type Parsed =
   | { name: "domains"; json: boolean }
   | { name: "databases"; json: boolean }
   | { name: "backups"; target: string; limit?: number; json: boolean }
+  | { name: "app-backups"; target: string; limit?: number; json: boolean }
   | { name: "deploy"; target: string; json: boolean }
   | { name: "rollback"; target: string; json: boolean };
 
@@ -87,6 +88,12 @@ const specs: Record<string, Spec> = {
     positionals: 1,
     missing: "backups needs a target: a database name or id.",
     extra: "backups takes one target: a database name or id.",
+  },
+  "app-backups": {
+    options: { json: jsonOption, limit: limitOption },
+    positionals: 1,
+    missing: "app-backups needs a target: an application name or id.",
+    extra: "app-backups takes one target: an application name or id.",
   },
   deploy: {
     options: { json: jsonOption },
@@ -214,6 +221,13 @@ export function parseCommand(argv: string[]): Parsed {
     case "backups":
       return {
         name: "backups",
+        target: positionals[0],
+        ...(limit !== undefined ? { limit } : {}),
+        json,
+      };
+    case "app-backups":
+      return {
+        name: "app-backups",
         target: positionals[0],
         ...(limit !== undefined ? { limit } : {}),
         json,
