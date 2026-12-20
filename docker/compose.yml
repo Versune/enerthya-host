@@ -100,6 +100,10 @@ services:
       ENCRYPTION_KEY: ${ENCRYPTION_KEY:?set ENCRYPTION_KEY in .env}
       ENERTHYA_VERSION: ${ENERTHYA_VERSION:-}
       ENERTHYA_PANEL_BACKUP_DIR: /data/enerthya/panel-backups
+      # Restore cleanup window (hours) and the Trivy image, so a mirror can be
+      # pointed at. These mirror the defaults in apps/worker/src.
+      ENERTHYA_RESTORE_TTL_HOURS: ${ENERTHYA_RESTORE_TTL_HOURS:-168}
+      ENERTHYA_TRIVY_IMAGE: ${ENERTHYA_TRIVY_IMAGE:-aquasec/trivy:0.58.2}
       # The relay every email leaves through (notifications, invitations).
       # Empty means "not configured": the worker says so and sends nothing.
       ENERTHYA_SMTP_HOST: ${ENERTHYA_SMTP_HOST:-}
