@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.28.0](https://github.com/Versune/enerthya-host/compare/v1.27.0...v1.28.0) (2026-12-20)
+
+
+### Features
+
+* **cli:** require --confirm for restore-backup ([278368d](https://github.com/Versune/enerthya-host/commit/278368d6ad611f989d4166e929095ef279726cb7))
+* **mcp:** require confirm for restore_application_backup ([e556cba](https://github.com/Versune/enerthya-host/commit/e556cba64dcda9532602766839598140d9d9f5b5))
+
 ## [1.27.0](https://github.com/Versune/enerthya-host/compare/v1.26.0...v1.27.0) (2026-12-20)
 
 
