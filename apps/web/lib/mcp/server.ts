@@ -12,6 +12,7 @@ import {
   getDb,
   type LatestDeployment,
   selectApplication,
+  selectApplicationBackups,
   selectApplications,
   selectDatabaseBackups,
   selectDeploymentDetails,
@@ -432,6 +433,45 @@ export function createAssistantServer(
         }
         const backups = await selectDatabaseBackups(db, organization.id, database_id, wanted, 0);
         return data(backups.map(backupView));
+      }),
+  );
+
+  server.registerTool(
+    "list_application_backups",
+    {
+      title: "List application backups",
+      description:
+        "Backups of one application, newest first. restoreState/restoreNote describe a restore that was attempted.",
+      inputSchema: z.object({ application_id: id("application"), limit }),
+      annotations: READ_ONLY,
+    },
+    ({ application_id, limit: wanted }) =>
+      answer("list_application_backups", async () => {
+        if (!(await selectApplication(db, organization.id, application_id))) {
+          throw new RefusedError("There is no application with this id.");
+        }
+        const backups = await selectApplicationBackups(
+          db,
+          organization.id,
+          application_id,
+          wanted,
+          0,
+        );
+        return data(
+          backups.map((backup) => ({
+            id: backup.id,
+            applicationId: backup.applicationId,
+            status: backup.status,
+            destination: backup.destination,
+            sizeBytes: backup.sizeBytes,
+            verifiedAt: backup.verifiedAt?.toISOString() ?? null,
+            restoreState: backup.restoreState,
+            restoredAt: backup.restoredAt?.toISOString() ?? null,
+            restoreNote: backup.restoreNote,
+            error: backup.error,
+            createdAt: backup.createdAt.toISOString(),
+          })),
+        );
       }),
   );
 
