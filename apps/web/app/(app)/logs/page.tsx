@@ -96,6 +96,17 @@ export default async function LogsPage({
         </div>
         <div className="deployment-history__filter-actions">
           <Button type="submit">Search logs</Button>
+          {matches.length > 0 ? (
+            <a
+              className="btn btn--ghost"
+              href={`/api/logs/export?source=${encodeURIComponent(source)}${query ? `&q=${encodeURIComponent(query)}` : ""}${
+                applicationId ? `&application=${encodeURIComponent(applicationId)}` : ""
+              }`}
+              download
+            >
+              Download matches ({matches.length})
+            </a>
+          ) : null}
         </div>
       </form>
 

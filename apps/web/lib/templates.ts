@@ -39,6 +39,10 @@ export async function createApplicationFromTemplate(
     kind: "web",
     volumes: [],
     dataPaths: [...template.dataPaths],
+    // Templates that keep data in a volume ship with automatic backups on,
+    // so the first deploy is not the only copy.
+    backupIntervalHours: template.dataPaths.length > 0 ? 24 : undefined,
+    backupRetentionDays: template.dataPaths.length > 0 ? 7 : undefined,
     dockerImage: template.image,
     gitBranch: "main",
     buildType: "dockerfile",
