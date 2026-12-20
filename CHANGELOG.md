@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.25.0](https://github.com/Versune/enerthya-host/compare/v1.24.0...v1.25.0) (2026-12-20)
+
+
+### Features
+
+* **templates:** add the catalog generated for the CDN ([8fe545c](https://github.com/Versune/enerthya-host/commit/8fe545cd8f8c8520e584b33966ef284ae6d74094))
+
 ## [1.24.0](https://github.com/Versune/enerthya-host/compare/v1.23.0...v1.24.0) (2026-12-20)
 
 
