@@ -345,8 +345,8 @@ describe("panel commands", () => {
     expect(result.out).toContain("verified");
   });
 
-  it("13. queues a restore from a backup id", async () => {
-    const result = await run(["restore-backup", "b1", "--json"], {
+  it("13. queues a restore from a backup id with --confirm", async () => {
+    const result = await run(["restore-backup", "b1", "--confirm", "--json"], {
       restore_application_backup: {
         id: "b1",
         restoreState: "queued",
@@ -354,8 +354,30 @@ describe("panel commands", () => {
       },
     });
     expect(result.code).toBe(0);
-    expect(argsOf(result.seen, "restore_application_backup")).toEqual({ backup_id: "b1" });
+    expect(argsOf(result.seen, "restore_application_backup")).toEqual({
+      backup_id: "b1",
+      confirm: true,
+    });
     expect(JSON.parse(result.out)).toMatchObject({ id: "b1", restoreState: "queued" });
+  });
+
+  it("14. refuses a restore without --confirm", async () => {
+    const result = await run(["restore-backup", "b1"], {
+      restore_application_backup: {
+        id: "b1",
+        restoreState: "queued",
+      },
+    });
+    expect(result.code).toBe(1);
+    expect(result.err).toContain("--confirm");
+    expect(
+      result.seen.some(
+        (entry) =>
+          typeof entry === "object" &&
+          entry !== null &&
+          (entry as { name?: string }).name === "restore_application_backup",
+      ),
+    ).toBe(false);
   });
 
   it("11. prints the help text", async () => {

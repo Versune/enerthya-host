@@ -85,7 +85,7 @@ saved connection is the normal way.
 | `databases [--json]` | managed databases, their backup schedule and latest backup |
 | `backups <name\|id> [--limit N] [--json]` | backups of one database, with destination, size, verification time and any error |
 | `app-backups <name\|id> [--limit N] [--json]` | backups of one application, with destination, size, verification time, restore state and any error |
-| `restore-backup <backup-id> [--json]` | queues a restore of one finished application backup over its data folders (not managed databases) |
+| `restore-backup <backup-id> --confirm [--json]` | queues a restore of one finished application backup over its data folders (not managed databases); requires `--confirm` because it is destructive |
 | `deploy <name\|id> [--json]` | starts a deployment with the application's settings in the panel |
 | `rollback <name\|id> [--json]` | goes back to the previous version that reached running |
 | `help` | the command list |
@@ -121,7 +121,7 @@ enerthya-host domains --json
 enerthya-host databases
 enerthya-host backups "main-db"
 enerthya-host app-backups "Example app"
-enerthya-host restore-backup b1
+enerthya-host restore-backup b1 --confirm
 enerthya-host deploy "Example app"
 enerthya-host deployment <id>
 ```

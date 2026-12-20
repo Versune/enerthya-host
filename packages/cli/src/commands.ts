@@ -467,7 +467,16 @@ async function restoreBackup(
   parsed: Extract<Parsed, { name: "restore-backup" }>,
   client: McpClient,
 ): Promise<string> {
-  const outcome = await call(client, "restore_application_backup", { backup_id: parsed.backup });
+  if (!parsed.confirm) {
+    throw new CliError(
+      "Refusing to queue a restore. Re-run with --confirm after checking the backup and its data folders.",
+      "Run: enerthya-host restore-backup <backup-id> --confirm",
+    );
+  }
+  const outcome = await call(client, "restore_application_backup", {
+    backup_id: parsed.backup,
+    confirm: true,
+  });
   const data = parseData(restoreBackupSchema, outcome.data);
   if (parsed.json) return renderJson(outcome.data);
   return [`Restore ${data.id} queued.`, "", data.next ?? ""]
