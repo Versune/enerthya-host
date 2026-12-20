@@ -161,6 +161,25 @@ application needs a new deployment.
 Not in the copy: the volumes of applications, and the data of managed databases. Those databases come
 back as entries without a server behind them; create a new one and restore its own backup into it.
 
+## Recover access to the panel
+
+A local install has no mail server, so there is no "forgot password" link. If the administrator's
+password is lost, reset it from the host that runs Docker, with the release tarball or checkout
+extracted and Node 24 available:
+
+```sh
+node apps/web/scripts/reset-password.mjs you@example.com
+```
+
+It asks for the new password twice (never echoed), hashes it with the same function the panel uses,
+and updates that account's credential row. It prints the sign-in address, `8420` by default; set
+`ENERTHYA_URL` when the panel is bound elsewhere.
+
+It changes nothing and exits non-zero when the email has no account or the two entries differ.
+
+The script runs on the host, not inside a container: the panel image does not ship the Docker CLI,
+and the panel container has no access to the Docker socket.
+
 ## Opening the panel from another machine
 
 The installer binds the panel to loopback by default. From your workstation, open a tunnel to the
