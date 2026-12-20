@@ -84,6 +84,7 @@ saved connection is the normal way.
 | `domains [--json]` | every address, its status, what is wrong with it and when its certificate expires |
 | `databases [--json]` | managed databases, their backup schedule and latest backup |
 | `backups <name\|id> [--limit N] [--json]` | backups of one database, with destination, size, verification time and any error |
+| `app-backups <name\|id> [--limit N] [--json]` | backups of one application, with destination, size, verification time, restore state and any error |
 | `deploy <name\|id> [--json]` | starts a deployment with the application's settings in the panel |
 | `rollback <name\|id> [--json]` | goes back to the previous version that reached running |
 | `help` | the command list |
@@ -118,6 +119,7 @@ enerthya-host logs "Example app" --lines 20
 enerthya-host domains --json
 enerthya-host databases
 enerthya-host backups "main-db"
+enerthya-host app-backups "Example app"
 enerthya-host deploy "Example app"
 enerthya-host deployment <id>
 ```
