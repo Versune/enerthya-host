@@ -35,6 +35,12 @@ const S3 = {
   secretAccessKey: "test",
 };
 
+vi.mock("@enerthya/core/crypto", () => ({
+  encryptBackup: (bytes: Buffer) => bytes,
+  decryptBackup: (bytes: Buffer) => bytes,
+  decryptSecret: (value: string) => value,
+}));
+
 vi.mock("@enerthya/db", () => ({
   getDb: () => ({ $client: (...args: unknown[]) => claim(...args) }),
   selectApplicationBackupJob: (db: unknown, id: string) => selectJob(db, id),
