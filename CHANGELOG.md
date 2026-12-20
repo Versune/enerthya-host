@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.17.0](https://github.com/Versune/enerthya-host/compare/v1.16.2...v1.17.0) (2026-12-20)
+
+
+### Features
+
+* back up template data by default and export log matches ([#355](https://github.com/Versune/enerthya-host/issues/355)) ([6d604b2](https://github.com/Versune/enerthya-host/commit/6d604b272f0cf9f6ec053570aa26696d7318cd2b))
+
 ## [1.16.2](https://github.com/Versune/enerthya-host/compare/v1.16.1...v1.16.2) (2026-12-20)
 
 
