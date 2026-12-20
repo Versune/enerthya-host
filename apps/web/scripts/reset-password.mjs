@@ -84,6 +84,8 @@ const sql = [
 const container = process.env.ENERTHYA_DB_CONTAINER ?? "enerthya-postgres-1";
 const dbUser = process.env.ENERTHYA_DB_USER ?? "enerthya";
 const dbName = process.env.ENERTHYA_DB_NAME ?? "enerthya";
+// The panel listens on 8420 under Docker Compose; override when it is bound elsewhere.
+const panelUrl = process.env.ENERTHYA_URL ?? "http://127.0.0.1:8420";
 
 const output = execFileSync(
   "docker",
@@ -92,7 +94,7 @@ const output = execFileSync(
 );
 
 if (output.trim().startsWith("UPDATE 1")) {
-  console.log(`Password updated for ${email}. Sign in at http://127.0.0.1:3000/sign-in`);
+  console.log(`Password updated for ${email}. Sign in at ${panelUrl}/sign-in`);
 } else {
   console.error(`No credential account for ${email}; nothing changed.`);
   process.exit(1);
