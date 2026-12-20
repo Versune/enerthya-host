@@ -171,6 +171,12 @@ const queuedSchema = z.object({
   next: z.string().nullable().optional(),
 });
 
+const restoreBackupSchema = z.object({
+  id: z.string(),
+  restoreState: z.string(),
+  next: z.string().nullable().optional(),
+});
+
 export async function resolveApplicationId(
   client: McpClient,
   target: string,
@@ -457,6 +463,18 @@ async function queue(
   return lines.join("\n");
 }
 
+async function restoreBackup(
+  parsed: Extract<Parsed, { name: "restore-backup" }>,
+  client: McpClient,
+): Promise<string> {
+  const outcome = await call(client, "restore_application_backup", { backup_id: parsed.backup });
+  const data = parseData(restoreBackupSchema, outcome.data);
+  if (parsed.json) return renderJson(outcome.data);
+  return [`Restore ${data.id} queued.`, "", data.next ?? ""]
+    .filter((line) => line !== "")
+    .join("\n");
+}
+
 export async function execute(
   parsed: Exclude<Parsed, { name: "help" } | { name: "connect" } | { name: "login" }>,
   client: McpClient,
@@ -480,6 +498,8 @@ export async function execute(
       return backups(parsed, client);
     case "app-backups":
       return appBackups(parsed, client);
+    case "restore-backup":
+      return restoreBackup(parsed, client);
     case "deploy":
       return queue("deploy_application", parsed, client);
     case "rollback":
