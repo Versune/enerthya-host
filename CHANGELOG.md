@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.19.0](https://github.com/Versune/enerthya-host/compare/v1.18.0...v1.19.0) (2026-12-20)
+
+
+### Features
+
+* **mcp:** list application backups and document the recovery checklist ([#359](https://github.com/Versune/enerthya-host/issues/359)) ([0550cf7](https://github.com/Versune/enerthya-host/commit/0550cf761b032a9a7fdacb29b3ad3e9c8a4182dd))
+
 ## [1.18.0](https://github.com/Versune/enerthya-host/compare/v1.17.0...v1.18.0) (2026-12-20)
 
 
