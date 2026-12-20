@@ -111,8 +111,7 @@ release PR with the next version and the changelog; merging that PR tags `vX.Y.Z
 server and the container image, then attaches `enerthya-host-vX.Y.Z.tar.gz`, `SHA256SUMS` and
 `IMAGE`, the digest of the image published to GHCR. The installer verifies the archive and pulls
 the image by digest, with a local build as the fallback. After the assets are attached, the workflow
-starts the CDN sync when `CDN_SYNC_TOKEN` is configured; the CDN also checks for releases every ten
-minutes.
+starts the CDN sync when `CDN_SYNC_TOKEN` is configured; the CDN also lags behind GitHub by up to about an hour.
 
 Nothing is published by hand, and `./install.sh --version vX.Y.Z` pins an older release.
 
