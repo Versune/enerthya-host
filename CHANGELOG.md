@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.21.1](https://github.com/Versune/enerthya-host/compare/v1.21.0...v1.21.1) (2026-12-20)
+
+
+### Bug Fixes
+
+* **security:** default-deny host bind mounts outside the app directory ([c07781e](https://github.com/Versune/enerthya-host/commit/c07781efb9386aed837a267889f4ed4cda0815c4))
+* **security:** update the mount error and remote-host rules ([7f24342](https://github.com/Versune/enerthya-host/commit/7f24342070280203862feb31a47ca3d0f7f68afc))
+
 ## [1.21.0](https://github.com/Versune/enerthya-host/compare/v1.20.0...v1.21.0) (2026-12-20)
 
 
