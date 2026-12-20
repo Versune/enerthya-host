@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.24.0](https://github.com/Versune/enerthya-host/compare/v1.23.0...v1.24.0) (2026-12-20)
+
+
+### Features
+
+* **security:** seal application and database backups at rest ([971a3a4](https://github.com/Versune/enerthya-host/commit/971a3a4bdcc16b22aa1b16b994693f131cb3846b))
+
 ## [1.23.0](https://github.com/Versune/enerthya-host/compare/v1.22.0...v1.23.0) (2026-12-20)
 
 
