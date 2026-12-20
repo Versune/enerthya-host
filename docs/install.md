@@ -191,6 +191,10 @@ docker exec -it enerthya-worker-1 node /app/apps/web/scripts/reset-password.mjs 
 Use the worker rather than the panel: only the worker has the socket. On the host the script needs
 Node 24 and the release tarball or checkout extracted.
 
+When the install has a relay configured, the sign-in page's **Forgot password?** link emails a
+single-use link instead; updating the password ends the install's other sessions. Without SMTP
+there is nothing to send, so use one of the commands above.
+
 ## Opening the panel from another machine
 
 The installer binds the panel to loopback by default. From your workstation, open a tunnel to the

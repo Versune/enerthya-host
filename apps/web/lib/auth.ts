@@ -65,6 +65,26 @@ function createAuth() {
       // The first account claims the install; after that only an invitation
       // link for the address opens the door (enforced in databaseHooks below).
       disableSignUp: false,
+      // With a relay the link goes through it like every other message. The
+      // URL better-auth builds points at its own callback, so this sends the
+      // panel's page, which posts the token to the same endpoint. Without a
+      // relay there is nothing to send to; the install docs cover the script.
+      sendResetPassword: async ({ user, token, url }) => {
+        if (!smtpConfigured) return;
+        const link = `${new URL(url).origin}/reset-password?token=${encodeURIComponent(token)}`;
+        await notifyChannel(
+          getDb(),
+          "email_send",
+          JSON.stringify({
+            to: user.email,
+            subject: "Reset your Enerthya Host password",
+            text: `Reset your password: ${link}`,
+            html: `<p>Reset your password: <a href="${link}">${link}</a></p>`,
+          }),
+        ).catch(() => undefined);
+      },
+      // A new password means the old sessions are not the ones anymore.
+      revokeSessionsOnPasswordReset: true,
     },
     emailVerification: {
       sendOnSignUp: smtpConfigured,
