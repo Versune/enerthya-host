@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.18.0](https://github.com/Versune/enerthya-host/compare/v1.17.0...v1.18.0) (2026-12-20)
+
+
+### Features
+
+* **logs:** stream one Compose service at a time ([#357](https://github.com/Versune/enerthya-host/issues/357)) ([66232f0](https://github.com/Versune/enerthya-host/commit/66232f0f3fb3b54abbd07ac58aa161c31c76a48f))
+
 ## [1.17.0](https://github.com/Versune/enerthya-host/compare/v1.16.2...v1.17.0) (2026-12-20)
 
 
