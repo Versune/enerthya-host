@@ -1,6 +1,6 @@
 {
   "name": "enerthya",
-  "version": "1.24.0",
+  "version": "1.25.0",
   "private": true,
   "license": "Apache-2.0",
   "description": "Self-hosted deployment platform: servers, projects, deployments, domains, backups.",
