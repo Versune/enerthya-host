@@ -149,6 +149,22 @@ const backupSchema = z.object({
 
 const backupListSchema = z.array(backupSchema);
 
+const applicationBackupSchema = z.object({
+  id: z.string(),
+  applicationId: z.string(),
+  status: z.string(),
+  destination: z.string().optional(),
+  sizeBytes: z.number().nullable().optional(),
+  verifiedAt: z.string().nullable().optional(),
+  restoreState: z.string().nullable().optional(),
+  restoredAt: z.string().nullable().optional(),
+  restoreNote: z.string().nullable().optional(),
+  error: z.string().nullable().optional(),
+  createdAt: z.string(),
+});
+
+const applicationBackupListSchema = z.array(applicationBackupSchema);
+
 const queuedSchema = z.object({
   deployment: z.string(),
   status: z.string(),
@@ -403,6 +419,30 @@ async function backups(
   );
 }
 
+async function appBackups(
+  parsed: Extract<Parsed, { name: "app-backups" }>,
+  client: McpClient,
+): Promise<string> {
+  const application = await resolveApplicationId(client, parsed.target);
+  const args: Record<string, unknown> = { application_id: application.id };
+  if (parsed.limit !== undefined) args.limit = parsed.limit;
+  const outcome = await call(client, "list_application_backups", args);
+  const list = parseData(applicationBackupListSchema, outcome.data);
+  if (parsed.json) return renderJson(outcome.data);
+  if (list.length === 0) return `No backups for ${application.name}.`;
+  return table(
+    ["ID", "STATUS", "SIZE (BYTES)", "VERIFIED", "CREATED", "ERROR"],
+    list.map((backup) => [
+      backup.id,
+      backup.status,
+      String(backup.sizeBytes ?? ""),
+      backup.verifiedAt ?? "",
+      backup.createdAt,
+      backup.error ?? "",
+    ]),
+  );
+}
+
 async function queue(
   tool: "deploy_application" | "roll_back_application",
   parsed: { target: string; json: boolean },
@@ -438,6 +478,8 @@ export async function execute(
       return databases(parsed, client);
     case "backups":
       return backups(parsed, client);
+    case "app-backups":
+      return appBackups(parsed, client);
     case "deploy":
       return queue("deploy_application", parsed, client);
     case "rollback":
