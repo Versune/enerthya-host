@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.22.0](https://github.com/Versune/enerthya-host/compare/v1.21.1...v1.22.0) (2026-12-20)
+
+
+### Features
+
+* **members:** allow members to deploy and roll back ([11e3e19](https://github.com/Versune/enerthya-host/commit/11e3e191dcb1a1ff9842eee8b715cda8b638b1e6))
+
 ## [1.21.1](https://github.com/Versune/enerthya-host/compare/v1.21.0...v1.21.1) (2026-12-20)
 
 
