@@ -48,6 +48,7 @@ gets two more tools:
 |---|---|
 | `deploy_application` | starts a deployment with the settings the application has in the panel |
 | `roll_back_application` | goes back to the previous version that reached running |
+| `restore_application_backup` | queues a restore of a finished application backup over its data folders (not managed databases); needs a key that can deploy/rollback |
 
 They are the same two buttons the panel has, with the same checks: one deployment at a time in the
 organization, and the new version has to answer before the old one stops. On top of that:
