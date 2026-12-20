@@ -32,7 +32,10 @@ RUN set -eu; \
   }; \
   fetch nixpacks v1.41.0 "$(uname -m)" "$nixpacks"; \
   fetch railpack v0.46.1 "$railpack_arch" "$railpack"; \
-  apk add --no-cache docker-cli-buildx; \
+  # docker-cli lets the worker run the panel's reset script (docker exec psql)
+  # through the mounted socket; the panel image itself has no other way to reach
+  # the database from a one-off command.
+  apk add --no-cache docker-cli docker-cli-buildx; \
   ln -s /usr/libexec/docker/cli-plugins/docker-buildx /usr/local/bin/docker-buildx
 
 WORKDIR /app

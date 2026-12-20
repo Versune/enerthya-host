@@ -135,6 +135,10 @@ ENERTHYA_SMTP_PASSWORD=the-relay-password
 ENERTHYA_SMTP_FROM=Enerthya Host <panel@example.com>
 ```
 
+Two worker knobs are settable the same way: `ENERTHYA_RESTORE_TTL_HOURS`, how long a restored
+database is kept before the sweep drops it (default `168`), and `ENERTHYA_TRIVY_IMAGE`, the scanner
+image (default `aquasec/trivy:0.58.2`, point it at a mirror).
+
 ## Back up and restore the panel
 
 The deploy worker copies the panel's own database every day and keeps the last 14 copies. Each one
@@ -177,8 +181,15 @@ and updates that account's credential row. It prints the sign-in address, `8420`
 
 It changes nothing and exits non-zero when the email has no account or the two entries differ.
 
-The script runs on the host, not inside a container: the panel image does not ship the Docker CLI,
-and the panel container has no access to the Docker socket.
+The worker runs the same command — it has the Docker socket and runs as root, so no Node is needed
+on the host:
+
+```sh
+docker exec -it enerthya-worker-1 node /app/apps/web/scripts/reset-password.mjs you@example.com
+```
+
+Use the worker rather than the panel: only the worker has the socket. On the host the script needs
+Node 24 and the release tarball or checkout extracted.
 
 ## Opening the panel from another machine
 
