@@ -345,6 +345,19 @@ describe("panel commands", () => {
     expect(result.out).toContain("verified");
   });
 
+  it("13. queues a restore from a backup id", async () => {
+    const result = await run(["restore-backup", "b1", "--json"], {
+      restore_application_backup: {
+        id: "b1",
+        restoreState: "queued",
+        next: "Read it with app-backups --json.",
+      },
+    });
+    expect(result.code).toBe(0);
+    expect(argsOf(result.seen, "restore_application_backup")).toEqual({ backup_id: "b1" });
+    expect(JSON.parse(result.out)).toMatchObject({ id: "b1", restoreState: "queued" });
+  });
+
   it("11. prints the help text", async () => {
     const result = await run(["help"], {});
     expect(result.code).toBe(0);

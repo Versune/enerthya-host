@@ -18,6 +18,13 @@ const state = vi.hoisted(() => ({
   refusal: null as Error | null,
 }));
 
+vi.mock("@/lib/application-backups", () => ({
+  requestApplicationRestore: async (...args: unknown[]) => {
+    state.started.push(["restore", ...args]);
+    return "b1";
+  },
+}));
+
 vi.mock("@/lib/deployments", async (original) => {
   const start =
     (what: string) =>
@@ -201,13 +208,14 @@ describe("the address an assistant reads from", () => {
     const names = async () =>
       (await body(await send("tools/list", {}))).result.tools.map((tool) => tool.name);
 
-    it("gets two more tools, marked as replacing what runs", async () => {
+    it("gets three more tools, marked as replacing what runs", async () => {
       allow();
       const { tools } = (await body(await send("tools/list", {}))).result;
       const acts = tools.filter((tool) => !tool.annotations.readOnlyHint);
       expect(acts.map((tool) => tool.name)).toEqual([
         "deploy_application",
         "roll_back_application",
+        "restore_application_backup",
       ]);
       for (const tool of acts) expect(tool.annotations.destructiveHint).toBe(true);
     });
@@ -222,7 +230,18 @@ describe("the address an assistant reads from", () => {
     it("cannot be called by a key that only reads", async () => {
       await call("deploy_application", { application_id: "a1" });
       await call("roll_back_application", { application_id: "a1" });
+      await call("restore_application_backup", { backup_id: "b1" });
       expect(state.started).toEqual([]);
+    });
+
+    it("queues a restore in the key's organization", async () => {
+      allow();
+      const answer = await call("restore_application_backup", { backup_id: "b1" });
+      expect(JSON.parse(answer.content[0]?.text ?? "{}")).toMatchObject({
+        id: "b1",
+        restoreState: "queued",
+      });
+      expect(state.started).toContainEqual(["restore", "org_1", "b1"]);
     });
 
     it("starts in the key's organization, and says who asked", async () => {
