@@ -1,5 +1,18 @@
 # Changelog
 
+## [1.16.0](https://github.com/Versune/enerthya-host/compare/v1.15.3...v1.16.0) (2026-12-20)
+
+
+### Features
+
+* **auth:** email a password reset link when a relay is configured ([#348](https://github.com/Versune/enerthya-host/issues/348)) ([f08b4c7](https://github.com/Versune/enerthya-host/commit/f08b4c709841557847c4888a33f8a279ce52d7ef))
+* **install:** reset the admin password from the worker, and pass two worker knobs ([#346](https://github.com/Versune/enerthya-host/issues/346)) ([665b3a8](https://github.com/Versune/enerthya-host/commit/665b3a8d68ba0943eba4db14f1dc3e381925aa28))
+
+
+### Bug Fixes
+
+* **auth:** show recovery instructions when the install has no mail relay ([#349](https://github.com/Versune/enerthya-host/issues/349)) ([960e968](https://github.com/Versune/enerthya-host/commit/960e968cead0a0c8b454599b978eda9b8429f576))
+
 ## [1.15.3](https://github.com/Versune/enerthya-host/compare/v1.15.2...v1.15.3) (2026-12-19)
 
 
