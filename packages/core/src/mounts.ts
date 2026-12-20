@@ -17,7 +17,6 @@ const FORBIDDEN_MOUNT_ROOTS = [
   "/home",
 ] as const;
 
-const STATE_ROOT = "/data/enerthya";
 const STATE_APPS_ROOT = "/data/enerthya/apps";
 
 /**
@@ -65,14 +64,15 @@ export function isPermittedMountSource(source: string, applicationId?: string): 
     return false;
   }
 
-  if (normalized === STATE_ROOT) return false;
-  if (normalized.startsWith(`${STATE_ROOT}/`)) {
-    if (!normalized.startsWith(`${STATE_APPS_ROOT}/`)) return false;
-    const rest = normalized.slice(STATE_APPS_ROOT.length + 1);
-    const [owner] = rest.split("/");
-    if (!owner) return false;
-    if (applicationId !== undefined && owner !== applicationId) return false;
-  }
+  // Default-deny: the only bind mount a tenant may have is inside its own
+  // directory under the install state root. Anything else — /mnt, /opt, the
+  // install .env, another application — is refused, even when it looks harmless.
+  if (!normalized.startsWith(`${STATE_APPS_ROOT}/`)) return false;
+
+  const rest = normalized.slice(STATE_APPS_ROOT.length + 1);
+  const [owner, ...tail] = rest.split("/");
+  if (!owner || tail.length === 0) return false; // the app directory itself is not mountable
+  if (applicationId !== undefined && owner !== applicationId) return false;
 
   return true;
 }
