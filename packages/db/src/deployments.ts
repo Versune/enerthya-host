@@ -756,6 +756,25 @@ export async function selectDeploymentContainer(
   return row ?? null;
 }
 
+/** Container id for one service of a deployment, or null. */
+export async function selectDeploymentServiceContainer(
+  db: Database,
+  deploymentId: string,
+  service: string,
+): Promise<string | null> {
+  const [row] = await db
+    .select({ containerId: deploymentServices.containerId })
+    .from(deploymentServices)
+    .where(
+      and(
+        eq(deploymentServices.deploymentId, deploymentId),
+        eq(deploymentServices.service, service),
+      ),
+    )
+    .limit(1);
+  return row?.containerId ?? null;
+}
+
 /** The newest running deployment of an application, with its container. */
 export async function selectRunningContainer(
   db: Database,
@@ -812,13 +831,13 @@ export function listenToDeploymentLog(
 /** Container output for one deployment, published by the worker. */
 export function listenToContainerLog(
   databaseUrl: string,
-  deploymentId: string,
+  streamId: string,
   onLine: (line: string) => void,
 ): ChannelListener {
   return listenToChannel(databaseUrl, "container_log", (payload) => {
     try {
       const message = JSON.parse(payload) as { id?: string; line?: string };
-      if (message.id === deploymentId && typeof message.line === "string") onLine(message.line);
+      if (message.id === streamId && typeof message.line === "string") onLine(message.line);
     } catch {
       // Anything that is not one of our messages is ignored.
     }

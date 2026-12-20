@@ -127,7 +127,14 @@ export default async function ApplicationPage({ params }: { params: Promise<{ id
         </p>
         <div className="page__card">
           <ContainerStats applicationId={application.id} />
-          <ContainerLogs applicationId={application.id} />
+          <ContainerLogs
+            applicationId={application.id}
+            services={
+              services.length > 0
+                ? services.map((entry) => ({ service: entry.service }))
+                : undefined
+            }
+          />
           {canWrite ? <TerminalPanel applicationId={application.id} /> : null}
         </div>
       </section>

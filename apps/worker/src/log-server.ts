@@ -1,10 +1,5 @@
 import { boundLogLine, streamContainerLogs } from "@enerthya/core/runtime";
-import {
-  type ChannelListener,
-  getDb,
-  listenToChannel,
-  selectDeploymentContainer,
-} from "@enerthya/db";
+import { type ChannelListener, getDb, listenToChannel } from "@enerthya/db";
 import { createOrderedNotifier } from "./ordered-notifier";
 import { connectContainerHost } from "./server-runtime";
 
@@ -21,27 +16,26 @@ const MAX_WAITING_LINES = 1000;
  */
 export function startLogServer(databaseUrl: string): ChannelListener {
   const db = getDb();
-  // One follower per deployment: a reopened tab or a retried request reuses
+  // One follower per container: a reopened tab or a retried request reuses
   // the stream instead of starting another Docker follower. The cap bounds how
-  // many deployments are tailed at once.
+  // many containers are tailed at once.
   const followers = new Map<string, ReturnType<typeof setTimeout>>();
   const starting = new Set<string>();
 
-  return listenToChannel(databaseUrl, "container_log_request", (deploymentId) => {
+  return listenToChannel(databaseUrl, "container_log_request", (containerId) => {
     void (async () => {
       const output = createOrderedNotifier(db, "container_log");
-      const say = (line: string) => output.send({ id: deploymentId, line });
+      const say = (line: string) => output.send({ id: containerId, line });
 
-      if (followers.has(deploymentId) || starting.has(deploymentId)) return;
-      starting.add(deploymentId);
+      if (followers.has(containerId) || starting.has(containerId)) return;
+      starting.add(containerId);
       try {
-        const row = await selectDeploymentContainer(db, deploymentId).catch(() => null);
-        if (!row?.containerId) return await say("[enerthya] No container to read.");
+        if (!containerId) return await say("[enerthya] No container to read.");
 
-        const runtime = await connectContainerHost(row.containerId).catch((error: Error) => error);
+        const runtime = await connectContainerHost(containerId).catch((error: Error) => error);
         if (runtime instanceof Error) return await say(`[enerthya] ${runtime.message}`);
 
-        if (followers.has(deploymentId)) return;
+        if (followers.has(containerId)) return;
         if (followers.size >= MAX_FOLLOWERS) return await say("[enerthya] Too many log viewers.");
 
         let skipped = 0;
@@ -51,11 +45,11 @@ export function startLogServer(databaseUrl: string): ChannelListener {
           if (finished) return;
           finished = true;
           if (timer) clearTimeout(timer);
-          followers.delete(deploymentId);
+          followers.delete(containerId);
         };
         const stop = streamContainerLogs(
           runtime.client,
-          row.containerId,
+          containerId,
           (line) => {
             if (skipped === 0 && output.waiting() < MAX_WAITING_LINES) {
               void say(boundLogLine(line));
@@ -81,9 +75,9 @@ export function startLogServer(databaseUrl: string): ChannelListener {
           cleanup();
         }, MAX_FOLLOW_MS);
         timer.unref();
-        followers.set(deploymentId, timer);
+        followers.set(containerId, timer);
       } finally {
-        starting.delete(deploymentId);
+        starting.delete(containerId);
       }
     })();
   });
