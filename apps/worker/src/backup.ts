@@ -7,7 +7,7 @@ import {
   restoreDatabaseName,
   type TableRows,
 } from "@enerthya/core/backup-note";
-import { decryptSecret } from "@enerthya/core/crypto";
+import { decryptBackup, decryptSecret, encryptBackup } from "@enerthya/core/crypto";
 import { DATABASE_ENGINES, databaseImage, isManagedEngine } from "@enerthya/core/database-engines";
 import {
   connectRuntime,
@@ -198,7 +198,6 @@ export async function runBackup(backupId: string): Promise<void> {
       dumpOutput = dumped.output;
     }
 
-    const checksum = createHash("sha256").update(dumpOutput).digest("hex");
     await mkdir(BACKUP_DIR, { recursive: true });
     dumpPath = join(BACKUP_DIR, `${backupId}.dump`);
     await writeFile(dumpPath, dumpOutput);
@@ -239,6 +238,13 @@ export async function runBackup(backupId: string): Promise<void> {
       });
     }
 
+    // Seal the dump after it verified, before it touches disk or the bucket.
+    // The row records the hash of the sealed bytes, which is what a restore
+    // reads back; older plaintext backups still restore through the fallback.
+    const sealed = encryptBackup(dumpOutput);
+    const storedChecksum = createHash("sha256").update(sealed).digest("hex");
+    await writeFile(dumpPath, sealed);
+
     // The dump is only worth keeping where losing this host cannot take it.
     // With a bucket configured it is uploaded and the local copy removed;
     // without one it stays here, and the row says so.
@@ -247,7 +253,7 @@ export async function runBackup(backupId: string): Promise<void> {
     let destination: "local" | "s3" = "local";
     if (s3) {
       const key = `backups/${backup.databaseId}/${backupId}.dump`;
-      await putObject(s3, key, dumpOutput);
+      await putObject(s3, key, sealed);
       uploadedObject = { config: s3, key };
       storagePath = `s3://${s3.bucket}/${key}`;
       destination = "s3";
@@ -259,12 +265,12 @@ export async function runBackup(backupId: string): Promise<void> {
       status: "succeeded",
       destination,
       storagePath,
-      sizeBytes: dumpOutput.length,
+      sizeBytes: sealed.length,
       verifiedAt: new Date(),
       tableCounts: sourceRows,
       ...(contentDigest ? { contentDigest } : {}),
       finishedAt: new Date(),
-      error: `sha256 ${checksum}; ${describeVerifiedRestore(sourceRows)}`,
+      error: `sha256 ${storedChecksum}; ${describeVerifiedRestore(sourceRows)}`,
     });
     // The database row now owns the remote object. Do not delete it if a
     // later notification fails.
@@ -487,7 +493,7 @@ async function readStoredDump(
   destination: BackupJobRow["destination"],
   organizationId: string,
 ): Promise<Buffer> {
-  if (destination === "local") return readFile(storagePath);
+  if (destination === "local") return decryptBackup(await readFile(storagePath));
 
   const config = await resolveS3Config(getDb(), organizationId);
   if (!config) {
@@ -498,7 +504,7 @@ async function readStoredDump(
   const key = storagePath.startsWith(`s3://${config.bucket}/`)
     ? storagePath.slice(`s3://${config.bucket}/`.length)
     : storagePath.replace(/^s3:\/\/[^/]+\//, "");
-  return getObject(config, key);
+  return decryptBackup(await getObject(config, key));
 }
 
 /** How long a restore database stays before the sweep drops it. */
