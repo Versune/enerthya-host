@@ -12,6 +12,7 @@ import {
   manifestHash,
   parseManifest,
 } from "@enerthya/core/application-backup";
+import { decryptBackup, encryptBackup } from "@enerthya/core/crypto";
 import { dataVolumeName } from "@enerthya/core/data-paths";
 import {
   createAndStart,
@@ -355,7 +356,6 @@ export async function runApplicationBackup(backupId: string): Promise<void> {
         throw new Error(`tar failed: ${tarred.output.toString().slice(-300)}`);
       }
       const archive = await downloadArchive(runtime, helperId, "/tmp/backup.tar");
-      const checksum = createHash("sha256").update(archive).digest("hex");
 
       const inspected = await inspectArchive(archive, plan);
       const folders: ApplicationBackupFolder[] = plan.map((folder) => {
@@ -372,16 +372,20 @@ export async function runApplicationBackup(backupId: string): Promise<void> {
 
       await verifyArchive(runtime, backupId, plan, archive, folders);
 
+      // Seal the archive before it touches disk or the bucket. The row records
+      // the hash of the sealed bytes, which is what a restore reads back.
+      const sealed = encryptBackup(archive);
+      const storedChecksum = createHash("sha256").update(sealed).digest("hex");
       await mkdir(BACKUP_DIR, { recursive: true });
       archivePath = join(BACKUP_DIR, `${backupId}.tar`);
-      await writeFile(archivePath, archive);
+      await writeFile(archivePath, sealed);
 
       const s3 = await resolveS3Config(db, backup.organizationId);
       let storagePath = archivePath;
       let destination: "local" | "s3" = "local";
       if (s3) {
         const key = `backups/application-${backup.applicationId}/${backupId}.tar`;
-        await putObject(s3, key, archive);
+        await putObject(s3, key, sealed);
         uploadedObject = { config: s3, key };
         storagePath = `s3://${s3.bucket}/${key}`;
         destination = "s3";
@@ -393,11 +397,11 @@ export async function runApplicationBackup(backupId: string): Promise<void> {
         status: "succeeded",
         destination,
         storagePath,
-        sizeBytes: archive.length,
+        sizeBytes: sealed.length,
         folders,
         verifiedAt: new Date(),
         finishedAt: new Date(),
-        error: `sha256 ${checksum}; ${describeApplicationBackup(folders)}`,
+        error: `sha256 ${storedChecksum}; ${describeApplicationBackup(folders)}`,
       });
       // The database row now owns the remote object. Do not delete it if a
       // later notification fails.
@@ -437,7 +441,7 @@ async function readStoredArchive(
   destination: ApplicationBackupJobRow["destination"],
   organizationId: string,
 ): Promise<Buffer> {
-  if (destination === "local") return readFile(storagePath);
+  if (destination === "local") return decryptBackup(await readFile(storagePath));
   const config = await resolveS3Config(getDb(), organizationId);
   if (!config) {
     throw new Error(
@@ -447,7 +451,7 @@ async function readStoredArchive(
   const key = storagePath.startsWith(`s3://${config.bucket}/`)
     ? storagePath.slice(`s3://${config.bucket}/`.length)
     : storagePath.replace(/^s3:\/\/[^/]+\//, "");
-  return getObject(config, key);
+  return decryptBackup(await getObject(config, key));
 }
 
 /**

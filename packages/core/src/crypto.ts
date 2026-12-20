@@ -74,3 +74,33 @@ export function decryptSecret(payload: string): string {
     decipher.final(),
   ]).toString("utf8");
 }
+
+const BACKUP_MAGIC = Buffer.from("b1v2");
+
+/**
+ * AES-256-GCM for backup bytes (application archives, database dumps). The
+ * format is magic || iv || tag || ciphertext. Backups written before this
+ * existed have no magic and are returned as-is, so old restores keep working.
+ */
+export function encryptBackup(plaintext: Buffer): Buffer {
+  const iv = randomBytes(12);
+  const cipher = createCipheriv(ALGORITHM, key(), iv);
+  const ciphertext = Buffer.concat([cipher.update(plaintext), cipher.final()]);
+  return Buffer.concat([BACKUP_MAGIC, iv, cipher.getAuthTag(), ciphertext]);
+}
+
+export function decryptBackup(payload: Buffer): Buffer {
+  if (
+    payload.length < BACKUP_MAGIC.length + 12 + 16 ||
+    !payload.subarray(0, BACKUP_MAGIC.length).equals(BACKUP_MAGIC)
+  ) {
+    return payload;
+  }
+  const offset = BACKUP_MAGIC.length;
+  const iv = payload.subarray(offset, offset + 12);
+  const tag = payload.subarray(offset + 12, offset + 28);
+  const ciphertext = payload.subarray(offset + 28);
+  const decipher = createDecipheriv(ALGORITHM, key(), iv);
+  decipher.setAuthTag(tag);
+  return Buffer.concat([decipher.update(ciphertext), decipher.final()]);
+}
