@@ -52,6 +52,12 @@ describe("parseCommand", () => {
       limit: 5,
       json: false,
     });
+    expect(parseCommand(["app-backups", "a1", "--limit", "5"])).toEqual({
+      name: "app-backups",
+      target: "a1",
+      limit: 5,
+      json: false,
+    });
     expect(parseCommand(["deployment", "d1", "--lines", "40"])).toEqual({
       name: "deployment",
       id: "d1",
@@ -96,6 +102,9 @@ describe("parseCommand", () => {
     );
     expect(() => parseCommand(["backups"])).toThrow(
       "backups needs a target: a database name or id.",
+    );
+    expect(() => parseCommand(["app-backups"])).toThrow(
+      "app-backups needs a target: an application name or id.",
     );
     expect(() => parseCommand(["deployment"])).toThrow("deployment needs a deployment id.");
     expect(() => parseCommand(["connect", "http://x"])).toThrow(
