@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.29.0](https://github.com/Versune/enerthya-host/compare/v1.28.0...v1.29.0) (2026-12-20)
+
+
+### Features
+
+* **console:** link the server on deployment details ([f601fd1](https://github.com/Versune/enerthya-host/commit/f601fd1736b0a79f5f1565d9152d7dbee8107e4e))
+
 ## [1.28.0](https://github.com/Versune/enerthya-host/compare/v1.27.0...v1.28.0) (2026-12-20)
 
 
