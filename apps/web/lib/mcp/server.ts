@@ -515,8 +515,8 @@ export function createAssistantServer(
     {
       title: "Restore an application backup",
       description:
-        "Queues a restore of a finished application backup over the application's data folders. It refuses a backup that is not finished, that belongs to another organization, or whose data folders changed; it does not restore managed databases. Only when the person asked for it.",
-      inputSchema: z.object({ backup_id: id("backup") }),
+        "Queues a restore of a finished application backup over the application's data folders. It refuses a backup that is not finished, that belongs to another organization, or whose data folders changed; it does not restore managed databases. Only when the person asked for it; pass confirm: true.",
+      inputSchema: z.object({ backup_id: id("backup"), confirm: z.literal(true) }),
       annotations: ACTS,
     },
     ({ backup_id }) =>

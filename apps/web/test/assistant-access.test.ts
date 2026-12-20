@@ -234,9 +234,16 @@ describe("the address an assistant reads from", () => {
       expect(state.started).toEqual([]);
     });
 
-    it("queues a restore in the key's organization", async () => {
+    it("refuses a restore without explicit confirmation", async () => {
       allow();
       const answer = await call("restore_application_backup", { backup_id: "b1" });
+      expect(answer.isError).toBe(true);
+      expect(state.started).toEqual([]);
+    });
+
+    it("queues a restore in the key's organization", async () => {
+      allow();
+      const answer = await call("restore_application_backup", { backup_id: "b1", confirm: true });
       expect(JSON.parse(answer.content[0]?.text ?? "{}")).toMatchObject({
         id: "b1",
         restoreState: "queued",
