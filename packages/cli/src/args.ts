@@ -15,7 +15,7 @@ export type Parsed =
   | { name: "domains"; json: boolean }
   | { name: "databases"; json: boolean }
   | { name: "backups"; target: string; limit?: number; json: boolean }
-  | { name: "restore-backup"; backup: string; json: boolean }
+  | { name: "restore-backup"; backup: string; json: boolean; confirm: boolean }
   | { name: "app-backups"; target: string; limit?: number; json: boolean }
   | { name: "deploy"; target: string; json: boolean }
   | { name: "rollback"; target: string; json: boolean };
@@ -24,6 +24,7 @@ const HELP_HINT = "Run: enerthya-host help";
 const MAX_LIMIT = 50;
 
 const jsonOption = { type: "boolean" } as const;
+const confirmOption = { type: "boolean" } as const;
 const linesOption = { type: "string" } as const;
 const limitOption = { type: "string" } as const;
 const appOption = { type: "string" } as const;
@@ -91,7 +92,7 @@ const specs: Record<string, Spec> = {
     extra: "backups takes one target: a database name or id.",
   },
   "restore-backup": {
-    options: { json: jsonOption },
+    options: { json: jsonOption, confirm: confirmOption },
     positionals: 1,
     missing: "restore-backup needs a backup id.",
     extra: "restore-backup takes one backup id.",
@@ -183,6 +184,7 @@ export function parseCommand(argv: string[]): Parsed {
   }
 
   const json = values.json === true;
+  const confirm = values.confirm === true;
   const lines =
     typeof values.lines === "string"
       ? wholeNumber(values.lines, "--lines", MAX_OUTPUT_LINES)
@@ -233,7 +235,12 @@ export function parseCommand(argv: string[]): Parsed {
         json,
       };
     case "restore-backup":
-      return { name: "restore-backup", backup: positionals[0], json };
+      return {
+        name: "restore-backup",
+        backup: positionals[0],
+        json,
+        confirm,
+      };
     case "app-backups":
       return {
         name: "app-backups",

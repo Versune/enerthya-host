@@ -20,7 +20,7 @@ Usage:
   enerthya-host databases [--json]             Managed databases and latest backups
   enerthya-host backups <name|id> [--limit N] [--json]  Backups of one database
   enerthya-host app-backups <name|id> [--limit N] [--json]  Backups of one application
-  enerthya-host restore-backup <backup-id> [--json]   Queue a restore of one finished backup
+  enerthya-host restore-backup <backup-id> --confirm [--json]   Queue a restore (destructive; requires --confirm)
   enerthya-host deploy <name|id> [--json]      Start a deployment (needs Can deploy and roll back)
   enerthya-host rollback <name|id> [--json]    Roll back to the previous running version
   enerthya-host help                           This text

@@ -62,6 +62,13 @@ describe("parseCommand", () => {
       name: "restore-backup",
       backup: "b1",
       json: true,
+      confirm: false,
+    });
+    expect(parseCommand(["restore-backup", "b1", "--confirm", "--json"])).toEqual({
+      name: "restore-backup",
+      backup: "b1",
+      json: true,
+      confirm: true,
     });
     expect(parseCommand(["deployment", "d1", "--lines", "40"])).toEqual({
       name: "deployment",
