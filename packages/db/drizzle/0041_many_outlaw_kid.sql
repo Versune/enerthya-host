@@ -1,0 +1,1 @@
+ALTER TABLE "member" ADD COLUMN "can_deploy" boolean DEFAULT false NOT NULL;
