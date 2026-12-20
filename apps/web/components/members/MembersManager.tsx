@@ -3,7 +3,13 @@
 import { useRouter } from "next/navigation";
 import { useId, useState } from "react";
 
-type Member = { id: string; userId: string; role: string; user: { name: string; email: string } };
+type Member = {
+  id: string;
+  userId: string;
+  role: string;
+  canDeploy: boolean;
+  user: { name: string; email: string };
+};
 type Invitation = {
   id: string;
   email: string;
@@ -158,6 +164,29 @@ export function MembersManager({
                   <option value="member">member</option>
                   <option value="admin">admin</option>
                 </select>
+                <label className="field__hint">
+                  <input
+                    type="checkbox"
+                    checked={member.canDeploy}
+                    disabled={pending}
+                    onChange={(event) =>
+                      void call(
+                        "/api/members/role",
+                        {
+                          method: "POST",
+                          headers: { "content-type": "application/json" },
+                          body: JSON.stringify({
+                            memberId: member.id,
+                            role: member.role,
+                            canDeploy: event.target.checked,
+                          }),
+                        },
+                        "Deploy permission updated.",
+                      )
+                    }
+                  />
+                  Can deploy
+                </label>
                 <button
                   className="btn btn--quiet"
                   type="button"
