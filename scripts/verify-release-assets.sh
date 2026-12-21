@@ -21,6 +21,7 @@ if [ ! -f "$assets" ]; then
   exit 1
 fi
 
+# The set is the contract; order and extras do not matter.
 expected="IMAGE
 SHA256SUMS
 enerthya-host-${tag}.tar.gz"
