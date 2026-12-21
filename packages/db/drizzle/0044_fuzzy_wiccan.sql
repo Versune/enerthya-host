@@ -1,0 +1,1 @@
+ALTER TABLE "application_backup" ADD COLUMN "drill_server_id" text;

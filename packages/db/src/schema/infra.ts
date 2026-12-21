@@ -471,6 +471,12 @@ export const applicationBackups = pgTable(
     drillState: text("drill_state"),
     drilledAt: timestamp("drilled_at", { withTimezone: true }),
     drillNote: text("drill_note"),
+    /**
+     * The host the last drill ran on: a server id, or "host" for this machine.
+     * A backup that only ever been drilled on its own server is a candidate
+     * for a cross-host drill.
+     */
+    drillServerId: text("drill_server_id"),
     error: text("error"),
     startedAt: timestamp("started_at", { withTimezone: true }),
     finishedAt: timestamp("finished_at", { withTimezone: true }),
