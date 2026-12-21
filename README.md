@@ -67,7 +67,9 @@ server and another exists, a scheduled drill restores the archive there instead,
 that only restores where it was taken does not pass unnoticed. When the application has an image
 and no host bind mounts, the drill also starts its containers on the restored volumes with its
 own env vars and waits for them to come up, so the check covers the application running from the
-backup, not just the files. Each backup is checked on another host once, then at most every 90
+backup, not just the files. A container that exits because it cannot reach something the backup
+never took — an external database, say — is recorded as "not started, needs an external dependency"
+rather than as a failed drill, since that is not what the backup was supposed to carry. Each backup is checked on another host once, then at most every 90
 days.
 
 The same rule applies to a deploy: a container is moved into service only after its health check
