@@ -526,8 +526,19 @@ export const panelBackups = pgTable(
     keyFingerprint: text("key_fingerprint"),
     /** The release that wrote it: restoring needs this one or a later one. */
     version: text("version"),
-    /** Set only after the copy was restored into a throwaway server. */
+    /** The image the copy came from: a restore needs that major version or later. */
+    sourceImage: text("source_image"),
+    /** Set only after the copy was restored into a throwaway server on this host. */
     verifiedAt: timestamp("verified_at", { withTimezone: true }),
+    /**
+     * Per-table row counts taken at dump time. A later drill compares the
+     * off-site copy against these, because the source has moved on by then.
+     */
+    tableCounts: jsonb("table_counts").$type<{ table: string; rows: number }[]>(),
+    /** Set only after a cross-host drill restored this copy from off-site storage. */
+    drilledAt: timestamp("drilled_at", { withTimezone: true }),
+    drillState: text("drill_state"),
+    drillNote: text("drill_note"),
     note: text("note"),
     error: text("error"),
     startedAt: timestamp("started_at", { withTimezone: true }),

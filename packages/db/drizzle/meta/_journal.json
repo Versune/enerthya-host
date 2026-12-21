@@ -302,6 +302,13 @@
       "when": 1797829749927,
       "tag": "0042_brown_black_cat",
       "breakpoints": true
+    },
+    {
+      "idx": 43,
+      "version": "7",
+      "when": 1797839149572,
+      "tag": "0043_public_invisible_woman",
+      "breakpoints": true
     }
   ]
 }
