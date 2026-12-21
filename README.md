@@ -15,7 +15,7 @@ isolated database and each table's row count compared.
 [![Latest release](https://img.shields.io/github/v/release/Versune/enerthya-host?label=release)](https://github.com/Versune/enerthya-host/releases/latest)
 [![License](https://img.shields.io/badge/license-Apache--2.0-blue)](LICENSE)
 
-[Quick start](#quick-start) · [How verification works](#how-verification-works) · [Installation guide](docs/install.md)
+[Quick start](#quick-start) · [How verification works](#how-verification-works) · [Installation guide](docs/install.md) · [Releases](docs/releases.md)
 
 ## Quick start
 
@@ -36,10 +36,11 @@ sudo bash install.sh
 
 For an earlier release, [create the example app manually](docs/install.md#create-an-app-manually).
 
-See the [installation guide](docs/install.md) for panel-only setup and upgrades, and the
-[releases page](https://github.com/Versune/enerthya-host/releases) for available versions. If your
-first install stalls, [open an issue](https://github.com/Versune/enerthya-host/issues/new) with the
-version, platform, step and a relevant log excerpt with credentials removed.
+See the [installation guide](docs/install.md) for panel-only setup and upgrades, the
+[releases page](https://github.com/Versune/enerthya-host/releases) for available versions, and
+[docs/releases.md](docs/releases.md) for how releases, changelogs and artifacts are built.
+If your first install stalls, [open an issue](https://github.com/Versune/enerthya-host/issues/new)
+with the version, platform, step and a relevant log excerpt with credentials removed.
 
 ## How verification works
 
