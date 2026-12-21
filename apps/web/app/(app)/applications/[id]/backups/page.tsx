@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { z } from "zod";
+import { ApplicationDrillAction } from "@/components/applications/ApplicationDrillAction";
 import { ApplicationRestoreAction } from "@/components/applications/ApplicationRestoreAction";
 import { PageHeader } from "@/components/shell/PageHeader";
 import { RefreshWhileWaiting } from "@/components/shell/RefreshWhileWaiting";
@@ -62,7 +63,8 @@ export default async function ApplicationBackupsPage({
         title={history.application.name}
         icon={<HardDriveDownload size={22} strokeWidth={1.75} aria-hidden />}
       >
-        Every verified backup was restored into throwaway volumes and compared file by file.
+        Backups are verified when they finish. A drill restores a finished backup into throwaway
+        volumes and compares every folder, without touching the application.
       </PageHeader>
 
       <p className="page__back">
@@ -110,9 +112,33 @@ export default async function ApplicationBackupsPage({
                     {backup.restoreNote ? ` · ${backup.restoreNote}` : null}
                   </span>
                 ) : null}
+                {backup.drillState ? (
+                  <span className="deployment__meta backup-history__note">
+                    {backup.drillState === "succeeded"
+                      ? "Drill succeeded"
+                      : backup.drillState === "failed"
+                        ? "Drill failed"
+                        : `Drill ${backup.drillState}`}
+                    {backup.drillNote ? ` · ${backup.drillNote}` : ""}
+                    {backup.drilledAt ? ` · ${dateTime.format(backup.drilledAt)} UTC` : ""}
+                  </span>
+                ) : null}
               </div>
               {backup.status === "succeeded" ? (
-                <ApplicationRestoreAction backupId={backup.id} />
+                <div className="project__actions">
+                  <ApplicationDrillAction
+                    backupId={backup.id}
+                    disabled={backup.drillState === "queued" || backup.drillState === "running"}
+                    label={
+                      backup.drillState === "queued"
+                        ? "Drill queued"
+                        : backup.drillState === "running"
+                          ? "Drill running"
+                          : "Drill backup"
+                    }
+                  />
+                  <ApplicationRestoreAction backupId={backup.id} />
+                </div>
               ) : null}
               <span
                 className={`env-chip backup-history__status${
