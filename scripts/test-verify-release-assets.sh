@@ -76,4 +76,13 @@ if bash scripts/verify-release-assets.sh v1.2.3 "$root/malformed.json" >/dev/nul
   exit 1
 fi
 
+cat >"$root/empty.json" <<'JSON'
+{ "assets": [] }
+JSON
+
+if bash scripts/verify-release-assets.sh v1.2.3 "$root/empty.json" >/dev/null 2>&1; then
+  echo "expected a failure for an empty asset list" >&2
+  exit 1
+fi
+
 echo "verify-release-assets: ok"
