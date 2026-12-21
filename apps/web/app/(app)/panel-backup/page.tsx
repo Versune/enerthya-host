@@ -54,8 +54,10 @@ export default async function PanelBackupPage() {
         icon={<ShieldCheck size={22} strokeWidth={1.75} aria-hidden />}
       >
         Accounts, projects, settings and encrypted secrets, copied every day. Each copy is restored
-        into a throwaway server and compared table by table before it counts. It does not contain
-        the data of your applications or of the databases you created.
+        into a throwaway server and compared table by table before it counts. A copy kept in a
+        bucket is restored again later, out of the bucket, on its own schedule: that proves the copy
+        in storage is the database it was made from. It does not contain the data of your
+        applications or of the databases you created.
       </PageHeader>
 
       <section className="page__section">
@@ -108,6 +110,15 @@ export default async function PanelBackupPage() {
                   {backup.status === "succeeded" ? (
                     <span className="deployment__meta backup-history__note">
                       {backup.destination === "local" ? "On this server only" : backup.storagePath}
+                    </span>
+                  ) : null}
+                  {backup.status === "succeeded" && backup.destination === "s3" ? (
+                    <span className="deployment__meta backup-history__note">
+                      {backup.drillState === "succeeded" && backup.drilledAt
+                        ? `Bucket copy restored in a drill on ${dateTime.format(backup.drilledAt)} UTC`
+                        : backup.drillState === "failed"
+                          ? `Bucket copy drill failed: ${backup.drillNote}`
+                          : "Bucket copy not drilled yet"}
                     </span>
                   ) : null}
                   {backup.error ? <span className="deployment__error">{backup.error}</span> : null}
