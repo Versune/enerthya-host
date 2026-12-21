@@ -155,6 +155,12 @@ The deploy worker copies the panel's own database every day and keeps the last 1
 is restored into a throwaway server and compared table by table before it counts. The account that
 set up the install finds them under **Panel backup**.
 
+A copy that is sent to a bucket is restored again from the bucket on its own schedule: the oldest
+copy that has not been yet, once it is at least a day old. The page says which copies were restored
+that way and when, and which are waiting or failed; a failed drill is reported once a day until a
+later one succeeds. That is what proves the copy in the bucket is still the database it was made
+from, since the database itself has moved on by then.
+
 A copy does not help alone:
 
 - **Store `ENCRYPTION_KEY` somewhere else**, such as a password manager. It is in the `.env` of the
