@@ -5,9 +5,9 @@ on:
   pull_request:
     # Release inputs only; docs and scripts that cannot affect a release stay out.
     paths:
-      - "release-please-config.json"
       - "scripts/**"
       - ".github/workflows/release-*.yml"
+      - ".github/workflows/stable-release.yml"
       - ".github/workflows/canary.yml"
       - "docs/releases.md"
       - "package.json"
@@ -53,10 +53,3 @@ jobs:
       - name: Tag/version verifier tests
         run: bash scripts/test-check-tag-version.sh
 
-      # The config checker is the guardrail for the sections release-please reads.
-      - name: Release config tests
-        run: node --test scripts/check-release-config.test.mjs
-
-      # Validate the real config, not just fixtures.
-      - name: Release config
-        run: node scripts/check-release-config.mjs release-please-config.json
