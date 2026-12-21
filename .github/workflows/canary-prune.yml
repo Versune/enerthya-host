@@ -24,17 +24,19 @@ jobs:
       - name: Prune old canaries and stale drafts
         env:
           GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
           DRY_RUN: ${{ inputs.dry_run || false }}
         run: |
           set -euo pipefail
           KEEP_CANARIES=10
           STALE_DRAFT_DAYS=7
 
-          mapfile -t CANARIES < <(
-            gh release list --limit 100 --json tagName,createdAt \
-              --jq '.[] | select(.tagName | startswith("canary-")) | [.createdAt, .tagName] | @tsv' \
-              | sort -r
-          )
+          CANARIES_FILE="$RUNNER_TEMP/canaries.tsv"
+          gh release list --limit 100 --json tagName,createdAt \
+            --jq '.[] | select(.tagName | startswith("canary-")) | [.createdAt, .tagName] | @tsv' \
+            > "$CANARIES_FILE"
+          mapfile -t CANARIES < <(sort -r "$CANARIES_FILE")
+          echo "canaries: ${#CANARIES[@]} (keeping $KEEP_CANARIES newest)"
           if [ "${#CANARIES[@]}" -gt "$KEEP_CANARIES" ]; then
             for row in "${CANARIES[@]:KEEP_CANARIES}"; do
               tag="$(printf '%s' "$row" | cut -f2)"
@@ -48,11 +50,12 @@ jobs:
           fi
 
           cutoff="$(date -u -d "$STALE_DRAFT_DAYS days ago" +%Y-%m-%dT%H:%M:%SZ)"
-          mapfile -t DRAFTS < <(
-            gh release list --limit 100 --json tagName,isDraft,createdAt \
-              --jq '.[] | select(.isDraft) | [.createdAt, .tagName] | @tsv' \
-              | sort -r
-          )
+          DRAFTS_FILE="$RUNNER_TEMP/drafts.tsv"
+          gh release list --limit 100 --json tagName,isDraft,createdAt \
+            --jq '.[] | select(.isDraft) | [.createdAt, .tagName] | @tsv' \
+            > "$DRAFTS_FILE"
+          mapfile -t DRAFTS < <(sort -r "$DRAFTS_FILE")
+          echo "drafts: ${#DRAFTS[@]} (stale after ${STALE_DRAFT_DAYS} days)"
           for row in "${DRAFTS[@]}"; do
             created="$(printf '%s' "$row" | cut -f1)"
             tag="$(printf '%s' "$row" | cut -f2)"
