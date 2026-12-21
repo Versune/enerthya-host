@@ -33,14 +33,10 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1, GitHub API verified
         with:
           persist-credentials: false
-      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-        with:
-          version: 12.21.0
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.1.0, GitHub API verified
+      - uses: ./.github/actions/setup
         with:
           node-version: "24"
-          cache: pnpm
-      - run: pnpm install --frozen-lockfile
+          pnpm-version: 12.21.0
       - run: pnpm lint
       - run: pnpm typecheck
       - run: pnpm test
@@ -61,23 +57,16 @@ jobs:
           persist-credentials: false
           ref: ${{ github.event.release.tag_name || inputs.tag }}
 
-      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-        with:
-          version: 12.21.0
-
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.1.0, GitHub API verified
+      - uses: ./.github/actions/setup
         with:
           node-version: "24"
-          cache: pnpm
+          pnpm-version: 12.21.0
 
       # A tag that does not match the package version produces an installer
       # pointing at the wrong code, so stop before building anything.
       # The tag is the contract with package.json and the release notes.
       - name: Check tag matches package version
         run: bash scripts/check-tag-version.sh "$TAG" package.json
-
-      - name: Install
-        run: pnpm install --frozen-lockfile
 
       - name: Build and package
         run: bash scripts/package-release.sh
