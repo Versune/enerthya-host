@@ -101,3 +101,15 @@ checker, and the config itself.
   `Versune/enerthya-cdn`; without `CDN_SYNC_TOKEN` the schedule still picks the release up.
 - **No release PR:** check that the commits are conventional and that the release-please
   workflow/permission is intact; a `test:`/`docs:` commit still counts for the changelog now.
+
+## Quick verification
+
+For a local check of an unpacked release:
+
+```sh
+sha256sum -c SHA256SUMS
+tar -tzf enerthya-host-vX.Y.Z.tar.gz | sed -n "1,20p"
+```
+
+For a published release, download the archive and checksum from the release page, verify the
+checksum, then compare the image digest in `IMAGE` with the one shown by `docker pull`/GHCR.
