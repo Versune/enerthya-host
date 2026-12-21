@@ -25,6 +25,16 @@ const ensureVolume = vi.fn(async (_client: unknown, _name: string, _labels?: unk
 const removeVolume = vi.fn(async (_client: unknown, _name: string) => undefined);
 const notifyFailure = vi.fn(async (_id: string, _error?: string) => undefined);
 const notifyRecovery = vi.fn(async (_id: string) => undefined);
+const notifyDrillFailure = vi.fn(async (_id: string, _error?: string) => undefined);
+const notifyDrillRecovery = vi.fn(async (_id: string) => undefined);
+const selectApplicationServers = vi.fn(async (_db: unknown, _applicationId: string) => []);
+const selectCrossHostCandidate = vi.fn(
+  async (
+    _db: unknown,
+    _now: Date,
+  ): Promise<{ id: string; applicationId: string; serverId: string | null } | null> => null,
+);
+const claimDrill = vi.fn(async (_db: unknown, _id: string) => false);
 const putObject = vi.fn(async () => undefined);
 const deleteObject = vi.fn(async () => undefined);
 const S3 = {
@@ -48,6 +58,10 @@ vi.mock("@enerthya/db", () => ({
   applicationHasActiveDeployment: (db: unknown, id: string) => hasActiveDeployment(db, id),
   selectApplicationBackupFiles: vi.fn(async () => []),
   selectStorageProviderForOrganization: vi.fn(async () => null),
+  selectApplicationServers: (db: unknown, applicationId: string) =>
+    selectApplicationServers(db, applicationId),
+  selectCrossHostDrillCandidate: (db: unknown, now: Date) => selectCrossHostCandidate(db, now),
+  claimApplicationBackupDrill: (db: unknown, id: string) => claimDrill(db, id),
 }));
 
 vi.mock("@enerthya/core/runtime", () => ({
@@ -69,6 +83,8 @@ vi.mock("../src/server-runtime", () => ({
 vi.mock("../src/notify", () => ({
   notifyApplicationBackupFailure: (id: string, error: string) => notifyFailure(id, error),
   notifyApplicationBackupRecovery: (id: string) => notifyRecovery(id),
+  notifyApplicationBackupDrillFailure: (id: string, error: string) => notifyDrillFailure(id, error),
+  notifyApplicationBackupDrillRecovery: (id: string) => notifyDrillRecovery(id),
 }));
 vi.mock("../src/log", () => ({ logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn() } }));
 vi.mock("../src/storage-provider", () => ({
@@ -80,9 +96,12 @@ vi.mock("@enerthya/core/s3", () => ({
 }));
 
 process.env.ENERTHYA_BACKUP_DIR = "/tmp/enerthya-application-backup-test";
-const { runApplicationBackup, runApplicationBackupDrill, runApplicationRestore } = await import(
-  "../src/application-backup"
-);
+const {
+  runApplicationBackup,
+  runApplicationBackupDrill,
+  runApplicationRestore,
+  runCrossHostApplicationBackupDrill,
+} = await import("../src/application-backup");
 const { manifestEntry, manifestHash } = await import("@enerthya/core/application-backup");
 
 const DIGEST = "a".repeat(64);
@@ -411,7 +430,9 @@ describe("runApplicationBackupDrill", () => {
         "b1",
         expect.objectContaining({
           drillState: "succeeded",
-          drillNote: "1 file (5 B) across 1 data folder",
+          drillNote: "1 file (5 B) across 1 data folder on this host",
+          drillServerId: "host",
+          drilledAt: expect.any(Date),
         }),
       );
       expect(listApplicationContainers).not.toHaveBeenCalled();
@@ -420,5 +441,144 @@ describe("runApplicationBackupDrill", () => {
     } finally {
       await rm(dir, { recursive: true, force: true });
     }
+  });
+});
+
+describe("runCrossHostApplicationBackupDrill", () => {
+  const putArchive = vi.fn(
+    async (stream: NodeJS.ReadableStream) =>
+      await new Promise<void>((resolve, reject) => {
+        stream.on("data", () => undefined);
+        stream.on("end", () => resolve());
+        stream.on("error", reject);
+      }),
+  );
+  const docker = {
+    getContainer: vi.fn(() => ({ stop: vi.fn(), start: vi.fn(), putArchive })),
+  };
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    updateBackup.mockResolvedValue(undefined);
+    selectApplicationServers.mockResolvedValue([]);
+    selectCrossHostCandidate.mockResolvedValue(null);
+    claimDrill.mockResolvedValue(false);
+    notifyDrillFailure.mockResolvedValue(undefined);
+    notifyDrillRecovery.mockResolvedValue(undefined);
+    imageExists.mockResolvedValue(true);
+    pullImage.mockResolvedValue(undefined);
+    inspectVolume.mockResolvedValue({ labels: {} });
+    ensureVolume.mockResolvedValue(undefined);
+    removeVolume.mockResolvedValue(undefined);
+    stopAndRemove.mockResolvedValue(undefined);
+    connectServer.mockResolvedValue({ client: docker } as never);
+    createAndStart.mockResolvedValue({ id: "helper-1", hostPort: 0 });
+  });
+
+  it("restores the backup on another server and records where", async () => {
+    const dir = await mkdtemp(join(tmpdir(), "enerthya-cross-host-drill-"));
+    const archivePath = join(dir, "drill.tar");
+    await writeFile(archivePath, "archive bytes");
+    try {
+      selectJob.mockResolvedValue({ ...storedJob, storagePath: archivePath });
+      selectCrossHostCandidate.mockResolvedValue({
+        id: "b1",
+        applicationId: "app-1",
+        serverId: "app-1",
+      });
+      selectApplicationServers.mockResolvedValue([
+        { id: "app-1", name: "Grafana host" },
+        { id: "app-2", name: "Other host" },
+      ] as never);
+      claimDrill.mockResolvedValue(true);
+      execCapture.mockImplementation(
+        async (_client: unknown, _container: string, command: string[]) => {
+          if (command.includes("/tmp/manifest.sh")) {
+            return { code: 0, output: Buffer.from(`${FILE_LINE}\n`) };
+          }
+          return { code: 0, output: Buffer.alloc(0) };
+        },
+      );
+
+      await runCrossHostApplicationBackupDrill();
+
+      expect(claimDrill).toHaveBeenCalledWith(expect.anything(), "b1");
+      expect(connectServer).toHaveBeenCalledWith("app-2");
+      expect(updateBackup).toHaveBeenCalledWith(
+        expect.anything(),
+        "b1",
+        expect.objectContaining({
+          drillState: "succeeded",
+          drillServerId: "app-2",
+          drillNote: expect.stringContaining("on Other host"),
+        }),
+      );
+      expect(notifyDrillRecovery).toHaveBeenCalledWith("b1");
+      expect(notifyDrillFailure).not.toHaveBeenCalled();
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("falls back to this host when the application is remote and nothing else exists", async () => {
+    const dir = await mkdtemp(join(tmpdir(), "enerthya-cross-host-drill-"));
+    const archivePath = join(dir, "drill.tar");
+    await writeFile(archivePath, "archive bytes");
+    try {
+      selectJob.mockResolvedValue({ ...storedJob, storagePath: archivePath });
+      selectCrossHostCandidate.mockResolvedValue({
+        id: "b1",
+        applicationId: "app-1",
+        serverId: "app-1",
+      });
+      selectApplicationServers.mockResolvedValue([null] as never);
+      claimDrill.mockResolvedValue(true);
+      execCapture.mockImplementation(
+        async (_client: unknown, _container: string, _command: string[]) => ({
+          code: 0,
+          output: Buffer.from(`${FILE_LINE}\n`),
+        }),
+      );
+
+      await runCrossHostApplicationBackupDrill();
+
+      expect(connectServer).toHaveBeenCalledWith(null);
+      expect(updateBackup).toHaveBeenCalledWith(
+        expect.anything(),
+        "b1",
+        expect.objectContaining({ drillServerId: "host" }),
+      );
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("leaves the backup alone when the application only runs on this host", async () => {
+    selectCrossHostCandidate.mockResolvedValue({
+      id: "b1",
+      applicationId: "app-1",
+      serverId: null,
+    });
+    selectApplicationServers.mockResolvedValue([null] as never);
+
+    await runCrossHostApplicationBackupDrill();
+
+    expect(claimDrill).not.toHaveBeenCalled();
+    expect(connectServer).not.toHaveBeenCalled();
+  });
+
+  it("does not start a drill another worker already holds", async () => {
+    selectCrossHostCandidate.mockResolvedValue({
+      id: "b1",
+      applicationId: "app-1",
+      serverId: "app-1",
+    });
+    selectApplicationServers.mockResolvedValue([{ id: "app-2", name: "Other host" }] as never);
+    claimDrill.mockResolvedValue(false);
+
+    await runCrossHostApplicationBackupDrill();
+
+    expect(connectServer).not.toHaveBeenCalled();
+    expect(notifyDrillFailure).not.toHaveBeenCalled();
   });
 });
