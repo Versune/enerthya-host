@@ -69,14 +69,7 @@ jobs:
       # A tag that does not match the package version produces an installer
       # pointing at the wrong code, so stop before building anything.
       - name: Check tag matches package version
-        run: |
-          set -euo pipefail
-          WANT="v$(node -p "require('./package.json').version")"
-          if [ "$WANT" != "$TAG" ]; then
-            echo "::error::tag $TAG does not match package.json ($WANT)"
-            exit 1
-          fi
-          echo "tag $TAG matches package.json"
+        run: bash scripts/check-tag-version.sh "$TAG" package.json
 
       - name: Install
         run: pnpm install --frozen-lockfile
@@ -200,14 +193,14 @@ jobs:
       - name: Verify the release carries every asset
         run: |
           set -euo pipefail
-          ASSETS="$(gh release view "$TAG" --json assets --jq '[.assets[].name] | sort | join(",")')"
-          EXPECTED="IMAGE,SHA256SUMS,enerthya-host-${TAG}.tar.gz"
-          if [ "$ASSETS" != "$EXPECTED" ]; then
-            echo "::error::release $TAG has [$ASSETS], expected [$EXPECTED]"
-            exit 1
-          fi
+          gh release view "$TAG" --json assets > "$RUNNER_TEMP/assets.json"
+          bash scripts/verify-release-assets.sh "$TAG" "$RUNNER_TEMP/assets.json"
           {
             echo "## Released $TAG"
+            echo
+            echo "- commit: \`$(git rev-parse HEAD)\`"
+            echo "- version: \`$(node -p "require('./package.json').version")\`"
+            echo "- archive: $(du -h "dist/enerthya-host-${TAG}.tar.gz" | cut -f1)"
             echo
             echo '```'
             cat dist/SHA256SUMS
