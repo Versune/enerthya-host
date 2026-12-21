@@ -62,7 +62,10 @@ archive into throwaway volumes and compares a sha256 manifest of every file befo
 `verified`. A verified archive can replace the folders on the running application — its containers
 stop during the swap and start again afterwards — and the schedule and retention window are set per
 application. The archive is taken while the application runs, so a file written at that instant can
-land mid-write.
+land mid-write. A drill is not necessarily where the data lives: when an application runs on one
+server and another exists, a scheduled drill restores the archive there instead, so an archive
+that only restores where it was taken does not pass unnoticed. Each backup is checked on another
+host once, then at most every 90 days.
 
 The same rule applies to a deploy: a container is moved into service only after its health check
 answers 2xx. A release that fails leaves the previous container running. An application that keeps data
