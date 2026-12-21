@@ -145,3 +145,10 @@ The project prefers small, logical commits: one coherent change per commit, with
 clear reason when a change is not testable. Release PRs can therefore contain many commits;
 release-please groups them by type in the changelog. A PR that is one logical change can be
 smaller; the rule is about reviewability, not a minimum for every diff.
+
+## Release checklist
+
+- [ ] Commits are conventional and the intended bump is clear.
+- [ ] The release PR changelog includes the sections you expect.
+- [ ] The artifact job passes verification before the release is treated as ready.
+- [ ] The CDN shows the new stable version (or the sync is running).
