@@ -26,4 +26,13 @@ if bash scripts/check-tag-version.sh >/dev/null 2>&1; then
   exit 1
 fi
 
+cat >"$root/no-version.json" <<'JSON'
+{}
+JSON
+
+if bash scripts/check-tag-version.sh v1.2.3 "$root/no-version.json" >/dev/null 2>&1; then
+  echo "expected a failure for a package without a version" >&2
+  exit 1
+fi
+
 echo "check-tag-version: ok"
