@@ -31,15 +31,23 @@ import {
   type ApplicationBackupFolder,
   type ApplicationBackupJobRow,
   applicationHasActiveDeployment,
+  claimApplicationBackupDrill,
   type Database,
   getDb,
   selectApplicationBackupFiles,
   selectApplicationBackupJob,
+  selectApplicationServers,
+  selectCrossHostDrillCandidate,
   updateApplicationBackup,
 } from "@enerthya/db";
 import tar from "tar-fs";
 import { logger } from "./log";
-import { notifyApplicationBackupFailure, notifyApplicationBackupRecovery } from "./notify";
+import {
+  notifyApplicationBackupDrillFailure,
+  notifyApplicationBackupDrillRecovery,
+  notifyApplicationBackupFailure,
+  notifyApplicationBackupRecovery,
+} from "./notify";
 import { connectServerById } from "./server-runtime";
 import { resolveS3Config } from "./storage-provider";
 
@@ -590,10 +598,24 @@ export async function runApplicationRestore(backupId: string): Promise<void> {
  * volumes and comparing every folder. It does not stop the application or touch
  * its volumes; the result is recorded on the backup row for the next run.
  */
-export async function runApplicationBackupDrill(backupId: string): Promise<void> {
+export type BackupDrillTarget = { id: string | null; name: string };
+
+/**
+ * Restores a finished backup somewhere and compares every folder. Without a
+ * target it uses the server the application is on; with one, it proves the
+ * archive restores on a different host. The target is recorded on the row.
+ */
+export async function runApplicationBackupDrill(
+  backupId: string,
+  target?: BackupDrillTarget | null,
+): Promise<void> {
   const db = getDb();
   const backup = await selectApplicationBackupJob(db, backupId);
   if (!backup) return;
+  const targetServer: BackupDrillTarget = target ?? {
+    id: backup.serverId,
+    name: backup.serverName ?? "this host",
+  };
 
   const fail = async (note: string): Promise<never> => {
     await updateApplicationBackup(db, backupId, {
@@ -627,10 +649,11 @@ export async function runApplicationBackupDrill(backupId: string): Promise<void>
     drillState: "running",
     drilledAt: new Date(),
     drillNote: "Running…",
+    drillServerId: targetServer.id ?? "host",
   });
 
   try {
-    const runtime = await connectServerById(backup.serverId);
+    const runtime = await connectServerById(targetServer.id);
     await ensureHelperImage(runtime);
     const archive = await readStoredArchive(
       backup.storagePath,
@@ -642,18 +665,69 @@ export async function runApplicationBackupDrill(backupId: string): Promise<void>
     await updateApplicationBackup(db, backupId, {
       drillState: "succeeded",
       drilledAt: new Date(),
-      drillNote: describeApplicationBackup(folders),
+      drillNote: `${describeApplicationBackup(folders)} on ${targetServer.name}`,
+      drillServerId: targetServer.id ?? "host",
     });
-    logger.info({ backupId }, "application backup drill verified");
+    logger.info({ backupId, target: targetServer.name }, "application backup drill verified");
+    await notifyApplicationBackupDrillRecovery(backupId);
   } catch (error) {
     const note = error instanceof Error ? error.message : "The drill failed.";
     await updateApplicationBackup(db, backupId, {
       drillState: "failed",
       drilledAt: new Date(),
       drillNote: note,
+      drillServerId: targetServer.id ?? "host",
     });
+    logger.error(
+      { backupId, target: targetServer.name, error: note },
+      "application backup drill failed",
+    );
+    await notifyApplicationBackupDrillFailure(backupId, note);
     throw error;
   }
+}
+
+/**
+ * Restores the oldest backup that has only ever been drilled on its own server
+ * onto a different host, when the application has one. This is the check that
+ * catches an archive that only restores where it was taken: the panel can be
+ * rebuilt from a copy that no other machine could read.
+ */
+export async function runCrossHostApplicationBackupDrill(now = new Date()): Promise<void> {
+  const db = getDb();
+  const candidate = await selectCrossHostDrillCandidate(db, now);
+  if (!candidate) return;
+
+  const servers = await selectApplicationServers(db, candidate.applicationId);
+  const other =
+    servers.find((server) => server !== null && server.id !== candidate.serverId) ?? null;
+  if (!other && !candidate.serverId) return; // the only host is the one the app runs on
+
+  const target = other ?? { id: null, name: "this host" };
+  if (!(await claimApplicationBackupDrill(db, candidate.id))) return;
+
+  try {
+    await runApplicationBackupDrill(candidate.id, target);
+  } catch {
+    // The row already says why; the tick moves on to the next backup.
+    logger.warn({ backupId: candidate.id, target: target.name }, "cross-host drill failed");
+  }
+}
+
+const DRILL_TICK_MS = 10 * 60_000;
+
+/** Tries one cross-host drill every ten minutes. */
+export function startApplicationBackupDrills(): void {
+  const run = () =>
+    void runCrossHostApplicationBackupDrill().catch((error: unknown) =>
+      logger.error(
+        { error: error instanceof Error ? error.message : String(error) },
+        "could not run a cross-host drill",
+      ),
+    );
+  run();
+  const timer = setInterval(run, DRILL_TICK_MS);
+  timer.unref();
 }
 
 /** Removes every stored archive of an application, before its row is deleted. */

@@ -26,6 +26,7 @@ import {
   transitionDeployment,
 } from "@enerthya/db";
 import { Worker } from "bullmq";
+import { startApplicationBackupDrills } from "./application-backup";
 import { startApplicationWatch } from "./application-watch";
 import { startApplicationWorker } from "./application-worker";
 import { expireRestores, sweepVerificationContainers } from "./backup";
@@ -219,6 +220,7 @@ if (redisUrl) {
     startEnvironmentNetworks();
     startBackupScheduler(redisUrl);
     startTaskScheduler(redisUrl);
+    startApplicationBackupDrills();
     startPanelBackups(databaseUrl);
     logger.info({ intervalMs: 300_000 }, "backup scheduler running");
     startEmailServer(databaseUrl);
