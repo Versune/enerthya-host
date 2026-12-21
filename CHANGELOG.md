@@ -1,5 +1,64 @@
 # Changelog
 
+## [1.30.0](https://github.com/Versune/enerthya-host/compare/v1.29.0...v1.30.0) (2026-12-21)
+
+
+### Features
+
+* **release:** add the release asset verifier ([74cbbf8](https://github.com/Versune/enerthya-host/commit/74cbbf8f871a8808fc5ebbff2173ca66047ab391))
+* **release:** add the release config checker ([4afc73a](https://github.com/Versune/enerthya-host/commit/4afc73a2de04f93e60f9828f171e739855ab5228))
+* **release:** add the tag/version verifier ([9c17970](https://github.com/Versune/enerthya-host/commit/9c179701d3c35c9d8b1b326b6d59883558e88c47))
+
+
+### Tests
+
+* **release:** cover a package without a version ([59a0be5](https://github.com/Versune/enerthya-host/commit/59a0be59a50d8eb70d70fb3386fb4557bcde6540))
+* **release:** cover a section without a type ([231ce62](https://github.com/Versune/enerthya-host/commit/231ce62c5e04cb48e4f810485df733e66553f7c2))
+* **release:** cover a tag without the v prefix ([90d1452](https://github.com/Versune/enerthya-host/commit/90d14528d6f7cd6f01c971a0198cf330d60e6da9))
+* **release:** cover an empty asset list ([925d58f](https://github.com/Versune/enerthya-host/commit/925d58fa2211c9c7969a88bf7b7bd16774a0ea17))
+* **release:** cover an empty section type ([bec7593](https://github.com/Versune/enerthya-host/commit/bec759396d52dca94e94a92fad32359085018710))
+* **release:** cover duplicate asset names ([a03ca69](https://github.com/Versune/enerthya-host/commit/a03ca6998eec1634bd933caeef234d3db4158432))
+* **release:** cover invalid hidden flags and sections ([8b71d1b](https://github.com/Versune/enerthya-host/commit/8b71d1bad9693dcdadc456e802fda0c0b7cabc0d))
+* **release:** cover malformed asset JSON ([3097610](https://github.com/Versune/enerthya-host/commit/30976101b31fe3534224c5527dfd317f7188d125))
+* **release:** cover release config validation ([fc4e4df](https://github.com/Versune/enerthya-host/commit/fc4e4df6d4904db8d1778ddda1144c2a53103d70))
+* **release:** cover tag/version mismatches ([2ace3fd](https://github.com/Versune/enerthya-host/commit/2ace3fd15610dbd54a1d9ccdc673fa45eb80d192))
+* **release:** cover the release asset set ([4a90055](https://github.com/Versune/enerthya-host/commit/4a90055ce038140ce18ccfed04c618cb13ed3afb))
+
+
+### Documentation
+
+* **readme:** link the releases guide ([f17eb1f](https://github.com/Versune/enerthya-host/commit/f17eb1fab4f44278f3ff37eb746fca15190e593e))
+* **release:** add a release checklist ([1e54380](https://github.com/Versune/enerthya-host/commit/1e54380fc90fb409a40e9355667822f58821adb1))
+* **release:** add troubleshooting entries ([096cc63](https://github.com/Versune/enerthya-host/commit/096cc637888aeed801ed9e8bcdc1ca11f64f73ce))
+* **release:** add verification examples ([ad2ef01](https://github.com/Versune/enerthya-host/commit/ad2ef01a3a59e9a4a41f249543aa59b831757a37))
+* **release:** document canary prereleases ([233eef3](https://github.com/Versune/enerthya-host/commit/233eef3fac47e193d75f7fa39032f906a4ea5a04))
+* **release:** document the 30-commit preference ([94bbd66](https://github.com/Versune/enerthya-host/commit/94bbd66a6f5a5376e21f6f9879a4306c9e39dabe))
+* **release:** document the release path and artifacts ([c3997fb](https://github.com/Versune/enerthya-host/commit/c3997fb4ecd9660da690ceab3a142f571dbe1478))
+* **release:** document the release-check workflow ([bb0c6a8](https://github.com/Versune/enerthya-host/commit/bb0c6a8acbe02a4c34b1be1b89e991be92026854))
+
+
+### Chores
+
+* **release:** add a note to the release-check trigger ([bd65f30](https://github.com/Versune/enerthya-host/commit/bd65f30c79570be6a68f4fa94a53b7569fc8cd3b))
+* **release:** comment the artifact verifiers ([4cc379d](https://github.com/Versune/enerthya-host/commit/4cc379d12bbbd7f320ee475069cee324a30cdef0))
+* **release:** comment the release-check jobs ([8c51238](https://github.com/Versune/enerthya-host/commit/8c512385d4d960dfc32af647f5f38f6ef20b8ba8))
+* **release:** include every commit type in the changelog ([3010e6f](https://github.com/Versune/enerthya-host/commit/3010e6f7d56b3a0f8d87c1f37cfdfbcd7238baf7))
+* **release:** note the asset set contract ([dae6cde](https://github.com/Versune/enerthya-host/commit/dae6cde47301eb4da4eb38fc21f00b53b848b53b))
+* **release:** organize the release-check paths ([7290c8a](https://github.com/Versune/enerthya-host/commit/7290c8add4294b83b52a1a898d9b63b2ccd4330d))
+* **repo:** add a release check script ([ec9c179](https://github.com/Versune/enerthya-host/commit/ec9c179857e02c449038a408e81994a6f3e1c584))
+
+
+### Code Refactoring
+
+* **release:** use the verifiers in the release artifact ([ffcc9b9](https://github.com/Versune/enerthya-host/commit/ffcc9b9318e3aa03ea25d93ab9cd045e9f2960fd))
+
+
+### Continuous Integration
+
+* **release:** add a daily canary prerelease workflow ([7a48c4e](https://github.com/Versune/enerthya-host/commit/7a48c4e7ebf7d5f3fced8103801349dd0c1c743c))
+* **release:** add the release-check workflow ([bcc257d](https://github.com/Versune/enerthya-host/commit/bcc257ddd96746ed4725b83255d90bbb09969857))
+* **release:** silence shellcheck warnings in release scripts ([c000cbc](https://github.com/Versune/enerthya-host/commit/c000cbc6b2d260033ce7f950a0f03e075cead7b9))
+
 ## [1.29.0](https://github.com/Versune/enerthya-host/compare/v1.28.0...v1.29.0) (2026-12-20)
 
 
