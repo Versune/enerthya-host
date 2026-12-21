@@ -28,9 +28,11 @@ jobs:
         with:
           persist-credentials: false
 
+      # Fail fast on syntax errors before shellcheck touches the scripts.
       - name: Shell syntax
         run: bash -n scripts/*.sh
 
+      # shellcheck catches quoting and portability mistakes.
       - name: Shellcheck
         run: |
           set -euo pipefail
@@ -40,14 +42,18 @@ jobs:
           fi
           shellcheck scripts/*.sh
 
+      # The verifiers are pure functions over fixtures; no network needed.
       - name: Asset verifier tests
         run: bash scripts/test-verify-release-assets.sh
 
+      # Same idea for the tag/package.json comparison.
       - name: Tag/version verifier tests
         run: bash scripts/test-check-tag-version.sh
 
+      # The config checker is the guardrail for the sections release-please reads.
       - name: Release config tests
         run: node --test scripts/check-release-config.test.mjs
 
+      # Validate the real config, not just fixtures.
       - name: Release config
         run: node scripts/check-release-config.mjs release-please-config.json
