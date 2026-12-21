@@ -82,6 +82,20 @@ test("rejects a config without the root package", () => {
   assert.throws(() => run(config({ packages: {} })), /must define a "." package/);
 });
 
+test("rejects an invalid hidden flag", () => {
+  const sections = required.map((type) => ({ type, section: type, hidden: "false" }));
+  assert.throws(
+    () => run(config({ "changelog-sections": sections })),
+    /hidden must be true or false/,
+  );
+});
+
+test("rejects a non-object section", () => {
+  const sections = required.map((type) => ({ type, section: type, hidden: false }));
+  sections.push(null);
+  assert.throws(() => run(config({ "changelog-sections": sections })), /must be an object/);
+});
+
 test("rejects invalid JSON", () => {
   assert.throws(() => run("{ not json"), /cannot read/);
 });
