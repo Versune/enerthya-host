@@ -141,26 +141,15 @@ Each stage ships working. A placeholder is not a stage.
 ## CI and repository
 
 - `main` is the default branch; work happens on feature branches and lands through PRs.
+- **Commit standard:** Conventional Commits are mandatory.
+- **PR standard:** Every PR must contain at least 30 commits to ensure granular, rebase-merged history. Fixups/squashes are not allowed at the end; preserve the commit history.
 - `CI` runs install, lint, typecheck, unit tests, build and the Playwright suite.
-- Stable releases are cut from a `vX.Y.Z` tag (or dispatch) by `stable-release.yml`: it checks
-  the tag, creates a **draft** with the commits since the previous stable tag + Full Changelog,
-  then triggers `release-artifact.yml` with `publish=true`. The artifact verifies the exact three
-  assets (`enerthya-host-vX.Y.Z.tar.gz`, `SHA256SUMS`, `IMAGE`), publishes the draft and starts
-  the CDN sync. A failed run leaves a draft, never a public release without assets. Do not create
-  releases or assets by hand.
-- `canary.yml` runs daily at 06:41 UTC and on manual dispatch; it publishes a GitHub prerelease
-  (`canary-...`) with the same assets, does not touch `latest`, and does not update the CDN.
-- `canary-prune.yml` keeps the ten newest canaries and deletes older releases/tags; it also
-  deletes drafts older than seven days. Manual runs default to a dry run; the schedule prunes.
-- The artifact workflow pushes the tested image to GHCR and attaches its digest as `IMAGE`, then
-  starts the sync of `Versune/enerthya-cdn` with `CDN_SYNC_TOKEN` (a fine-grained PAT with
-  **Actions: write** on that repository). Without it the CDN still finds the release within ten
-  minutes on its own schedule.
-- Commit messages are Conventional Commits; stable notes list all commits since the previous tag.
-  The version is cut by a tag/dispatch, not by commit volume; a release can contain many small
-  commits. A tag is cut when a slice is worth shipping, not after every merge.
-- CodeQL uses **GitHub's default setup**. Do not add `.github/workflows/codeql.yml`: an advanced
-  configuration cannot upload alongside the default setup.
+- Stable releases are cut from a `vX.Y.Z` tag (or dispatch) by `stable-release.yml`. It lists **all** commits since the previous release in the changelog (all types, not just feat/fix), providing a comprehensive history similar to Hermes release notes.
+- A failed release leaves a draft, never a public release without assets.
+- `canary.yml` runs daily; it publishes a GitHub prerelease (`canary-...`) without touching `latest` or the CDN.
+- `canary-prune.yml` keeps the ten newest canaries and deletes older releases/tags/drafts.
+- The artifact workflow pushes the tested image to GHCR and attaches its digest as `IMAGE`, then starts the sync of `Versune/enerthya-cdn`.
+- CodeQL uses **GitHub's default setup**.
 - Dependabot updates npm and Actions weekly and groups dev minors.
 - Do not push before the user has reviewed the branch.
 - `.impeccable/` is tooling state and must never be committed.
