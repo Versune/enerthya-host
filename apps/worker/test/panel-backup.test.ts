@@ -12,8 +12,17 @@ const remove = vi.fn();
 const verify = vi.fn();
 const exec = vi.fn();
 const interrupted = vi.fn(async (): Promise<{ id: string }[]> => []);
+const drillSelect = vi.fn();
+const drillClaim = vi.fn();
+const drillFinish = vi.fn();
+const getObject = vi.fn();
 const failed = vi.fn();
 const recovered = vi.fn();
+const drillFailed = vi.fn();
+const drillRecovered = vi.fn();
+const s3Config = vi.fn();
+const putObject = vi.fn();
+const deleteObject = vi.fn();
 
 vi.mock("@enerthya/db", () => ({
   getDb: () => ({}),
@@ -27,13 +36,25 @@ vi.mock("@enerthya/db", () => ({
   selectScheduledPanelBackup: async () => scheduled(),
   claimPanelBackup: async () => true,
   finishPanelBackup: async (_db: unknown, id: string, values: unknown) => finish(id, values),
+  selectPanelBackupNeedingDrill: async () => drillSelect(),
+  claimPanelBackupDrill: async (_db: unknown, id: string) => drillClaim(id),
+  finishPanelBackupDrill: async (_db: unknown, id: string, values: unknown) =>
+    drillFinish(id, values),
   selectExpiredPanelBackups: async () => expired(),
   deletePanelBackup: async (_db: unknown, id: string) => remove(id),
   listenToChannel: vi.fn(),
 }));
+vi.mock("@enerthya/core/s3", () => ({
+  s3ConfigFromEnv: () => s3Config(),
+  getObject: async (...args: unknown[]) => getObject(...args),
+  putObject: async (...args: unknown[]) => putObject(...args),
+  deleteObject: async (...args: unknown[]) => deleteObject(...args),
+}));
 vi.mock("../src/notify", () => ({
   notifyPanelBackupFailure: async (id: string, error: string) => failed(id, error),
   notifyPanelBackupRecovery: async () => recovered(),
+  notifyPanelBackupDrillFailure: async (id: string, error: string) => drillFailed(id, error),
+  notifyPanelBackupDrillRecovery: async (id: string) => drillRecovered(id),
 }));
 vi.mock("@enerthya/core/runtime", () => ({
   connectRuntime: async () => ({
@@ -64,10 +85,9 @@ vi.mock("../src/database-snapshot", () => ({
 vi.mock("../src/dump-verification", () => ({
   verifyDump: async (...args: unknown[]) => verify(...args),
 }));
-vi.mock("@enerthya/core/s3", () => ({ s3ConfigFromEnv: () => null }));
 vi.mock("../src/log", () => ({ logger: { info: vi.fn(), error: vi.fn(), warn: vi.fn() } }));
 
-const { runPanelBackups } = await import("../src/panel-backup");
+const { runPanelBackups, runPanelBackupDrill } = await import("../src/panel-backup");
 
 describe("runPanelBackups", () => {
   let directory = "";
@@ -79,7 +99,14 @@ describe("runPanelBackups", () => {
     expired.mockReset().mockResolvedValue([]);
     ask.mockReset().mockResolvedValue(true);
     exec.mockReset().mockResolvedValue({ code: 0, output: Buffer.from("PGDMP") });
-    for (const mock of [finish, remove, verify, failed, recovered])
+    s3Config.mockReset().mockReturnValue(null);
+    getObject.mockReset();
+    putObject.mockReset();
+    deleteObject.mockReset();
+    drillSelect.mockReset().mockResolvedValue(null);
+    drillClaim.mockReset().mockResolvedValue(true);
+    drillFinish.mockReset().mockResolvedValue(undefined);
+    for (const mock of [finish, remove, verify, failed, recovered, drillFailed, drillRecovered])
       mock.mockReset().mockResolvedValue(undefined);
   });
   afterEach(async () => {
@@ -151,5 +178,119 @@ describe("runPanelBackups", () => {
     await runPanelBackups(directory);
     expect(await readdir(directory)).toEqual(["copy-1.dump"]);
     expect(remove.mock.calls).toEqual([["old"]]);
+  });
+
+  describe("runPanelBackupDrill", () => {
+    const old = (hours: number): Date => new Date(Date.now() - hours * 3_600_000);
+    const offsite = (overrides: Partial<Record<string, unknown>> = {}) => ({
+      id: "offsite-1",
+      status: "succeeded",
+      destination: "s3",
+      storagePath: "s3://backups/panel-backups/offsite.dump",
+      sourceImage: "postgres:17-alpine",
+      tableCounts: [{ table: "user", rows: 2 }],
+      createdAt: old(48),
+      ...overrides,
+    });
+
+    it("downloads an off-site copy and restores it, comparing the stored counts", async () => {
+      const row = offsite();
+      drillSelect.mockResolvedValue(row);
+      drillClaim.mockResolvedValue(true);
+      getObject.mockResolvedValue(Buffer.from("PGDMP"));
+      s3Config.mockReturnValue({
+        endpoint: "https://s3.example.com",
+        bucket: "backups",
+        region: "auto",
+        accessKeyId: "access",
+        secretAccessKey: "secret",
+      });
+
+      await runPanelBackupDrill();
+
+      expect(getObject).toHaveBeenCalledWith(
+        expect.objectContaining({ bucket: "backups" }),
+        "panel-backups/offsite.dump",
+      );
+      expect(verify.mock.calls.at(-1)?.[1]).toMatchObject({
+        id: "offsite-1",
+        fileName: "offsite-1.dump",
+        image: "postgres:17-alpine",
+        expected: [{ table: "user", rows: 2 }],
+      });
+      expect(drillFinish).toHaveBeenCalledWith("offsite-1", {
+        drillState: "succeeded",
+        drillNote: "1 table, 2 rows matched",
+      });
+      expect(drillRecovered).toHaveBeenCalledWith("offsite-1");
+      expect(drillFailed).not.toHaveBeenCalled();
+    });
+
+    it("leaves a copy that is still new alone", async () => {
+      drillSelect.mockResolvedValue(offsite({ createdAt: new Date() }));
+
+      await runPanelBackupDrill();
+
+      expect(drillClaim).not.toHaveBeenCalled();
+      expect(getObject).not.toHaveBeenCalled();
+      expect(drillFinish).not.toHaveBeenCalled();
+    });
+
+    it("does not start a drill another worker already holds", async () => {
+      drillSelect.mockResolvedValue(offsite());
+      drillClaim.mockResolvedValue(false);
+
+      await runPanelBackupDrill();
+
+      expect(getObject).not.toHaveBeenCalled();
+      expect(drillFinish).not.toHaveBeenCalled();
+    });
+
+    it("records a failed drill and says so", async () => {
+      drillSelect.mockResolvedValue(offsite());
+      drillClaim.mockResolvedValue(true);
+      getObject.mockResolvedValue(Buffer.from("PGDMP"));
+      s3Config.mockReturnValue({
+        endpoint: "https://s3.example.com",
+        bucket: "backups",
+        region: "auto",
+        accessKeyId: "access",
+        secretAccessKey: "secret",
+      });
+      verify.mockRejectedValue(
+        new Error(
+          'Restore verification failed: the table "user" has 2 rows in the source and 1 in the restored copy',
+        ),
+      );
+
+      await runPanelBackupDrill();
+
+      expect(drillFinish).toHaveBeenCalledWith(
+        "offsite-1",
+        expect.objectContaining({ drillState: "failed" }),
+      );
+      expect(drillFailed).toHaveBeenCalledExactlyOnceWith(
+        "offsite-1",
+        expect.stringMatching(/Restore verification failed/),
+      );
+      expect(drillRecovered).not.toHaveBeenCalled();
+    });
+
+    it("refuses a copy whose bucket is not configured", async () => {
+      drillSelect.mockResolvedValue(offsite());
+      s3Config.mockReturnValue(null);
+
+      await runPanelBackupDrill();
+
+      expect(drillFinish).toHaveBeenCalledWith("offsite-1", {
+        drillState: "failed",
+        drillNote: "The bucket that holds this copy is not configured.",
+      });
+      expect(getObject).not.toHaveBeenCalled();
+      expect(drillFailed).toHaveBeenCalledExactlyOnceWith(
+        "offsite-1",
+        "The bucket that holds this copy is not configured.",
+      );
+    });
   });
 });
