@@ -8,6 +8,10 @@ on:
       tag:
         description: Existing release tag to attach the build to
         required: true
+      publish:
+        description: Publish the release after the assets are attached (draft releases)
+        type: boolean
+        default: false
 
 # Least privilege at the top; the one job that writes the release asks for it.
 permissions:
@@ -209,6 +213,11 @@ jobs:
             cat dist/IMAGE
             echo '```'
           } >>"$GITHUB_STEP_SUMMARY"
+
+      # A draft stays off the CDN until the stable workflow publishes it.
+      - name: Publish a draft, if requested
+        if: ${{ inputs.publish == true }}
+        run: gh release edit "$TAG" --draft=false
 
       # The CDN copies a release only once both files are attached, which is
       # now. Starting its sync here puts the release on cdn.enerthya.website in
