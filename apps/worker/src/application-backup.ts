@@ -12,8 +12,9 @@ import {
   manifestHash,
   parseManifest,
 } from "@enerthya/core/application-backup";
-import { decryptBackup, encryptBackup } from "@enerthya/core/crypto";
+import { decryptBackup, decryptSecret, encryptBackup } from "@enerthya/core/crypto";
 import { dataVolumeName } from "@enerthya/core/data-paths";
+import { registryServerAddress } from "@enerthya/core/registry";
 import {
   createAndStart,
   ensureVolume,
@@ -27,8 +28,6 @@ import {
   stopAndRemove,
 } from "@enerthya/core/runtime";
 import { deleteObject, getObject, putObject } from "@enerthya/core/s3";
-import { decryptSecret } from "@enerthya/core/crypto";
-import { registryServerAddress } from "@enerthya/core/registry";
 import {
   type ApplicationBackupFolder,
   type ApplicationBackupJobRow,
@@ -39,8 +38,8 @@ import {
   selectApplicationBackupFiles,
   selectApplicationBackupJob,
   selectApplicationServers,
-  selectEncryptedEnvVars,
   selectCrossHostDrillCandidate,
+  selectEncryptedEnvVars,
   updateApplicationBackup,
 } from "@enerthya/db";
 import tar from "tar-fs";
@@ -244,10 +243,7 @@ async function containerManifests(
 type DrillVolume = { source: string; target: string };
 
 /** Volumes a drill restores into, named per backup so two runs cannot collide. */
-export function drillVolumes(
-  backupId: string,
-  folders: ApplicationBackupFolder[],
-): DrillVolume[] {
+export function drillVolumes(backupId: string, folders: ApplicationBackupFolder[]): DrillVolume[] {
   return folders.map((folder, index) => ({
     source: `enerthya-verify-${backupId.slice(0, 8)}-${index}`,
     target: folder.path,
@@ -262,7 +258,6 @@ export function drillVolumes(
 async function restoreIntoVolumes(
   runtime: RuntimeConnection,
   backupId: string,
-  folders: FolderPlan[],
   archive: Buffer,
   expected: ApplicationBackupFolder[],
   volumes: DrillVolume[],
@@ -309,13 +304,12 @@ async function restoreIntoVolumes(
 async function verifyArchive(
   runtime: RuntimeConnection,
   backupId: string,
-  folders: FolderPlan[],
   archive: Buffer,
   expected: ApplicationBackupFolder[],
 ): Promise<void> {
   const volumes = drillVolumes(backupId, expected);
   try {
-    await restoreIntoVolumes(runtime, backupId, folders, archive, expected, volumes);
+    await restoreIntoVolumes(runtime, backupId, archive, expected, volumes);
   } finally {
     for (const volume of volumes) {
       await removeVolume(runtime.client, volume.source).catch(() => undefined);
@@ -348,6 +342,7 @@ async function recreateContainers(
   volumes: DrillVolume[],
 ): Promise<string> {
   if (!backup.dockerImage) throw new Error(whyNotRecreated(backup));
+  const image = backup.dockerImage;
 
   const env = (await selectEncryptedEnvVars(db, backup.applicationId)).map(
     (row) => `${row.key}=${decryptSecret(row.valueEncrypted)}`,
@@ -357,11 +352,11 @@ async function recreateContainers(
       ? {
           username: backup.registryUsername,
           password: decryptSecret(backup.registryTokenEncrypted),
-          serveraddress: registryServerAddress(backup.dockerImage!),
+          serveraddress: registryServerAddress(image),
         }
       : undefined;
 
-  await pullImage(runtime.client, backup.dockerImage, auth);
+  await pullImage(runtime.client, image, auth);
 
   const containers: string[] = [];
   const replicas = Math.max(1, backup.replicas ?? 1);
@@ -369,7 +364,7 @@ async function recreateContainers(
     for (let index = 0; index < replicas; index += 1) {
       const created = await runtime.client.createContainer({
         name: `enerthya-drill-${backup.id.slice(0, 8)}-${index}`,
-        Image: backup.dockerImage,
+        Image: image,
         Env: env,
         Volumes: Object.fromEntries(volumes.map((volume) => [volume.source, {}])),
         HostConfig: { Binds: volumes.map((volume) => `${volume.source}:${volume.target}`) },
@@ -393,9 +388,7 @@ async function recreateContainers(
           .getContainer(exited.Id)
           .logs({ stdout: true, stderr: true, tail: 50 })
           .catch(() => Buffer.alloc(0));
-        throw new Error(
-          `The recreated container exited: ${logs.toString().slice(-500).trim()}`,
-        );
+        throw new Error(`The recreated container exited: ${logs.toString().slice(-500).trim()}`);
       }
       if (inspected.every((info) => info.State.Running && !info.State.Restarting)) {
         return `${inspected.length} container(s) running`;
@@ -405,8 +398,14 @@ async function recreateContainers(
     throw new Error("The recreated containers did not all start in 30 seconds.");
   } finally {
     for (const id of containers) {
-      await runtime.client.getContainer(id).stop({ t: 5 }).catch(() => undefined);
-      await runtime.client.getContainer(id).remove({ force: true }).catch(() => undefined);
+      await runtime.client
+        .getContainer(id)
+        .stop({ t: 5 })
+        .catch(() => undefined);
+      await runtime.client
+        .getContainer(id)
+        .remove({ force: true })
+        .catch(() => undefined);
     }
   }
 }
@@ -499,7 +498,7 @@ export async function runApplicationBackup(backupId: string): Promise<void> {
         };
       });
 
-      await verifyArchive(runtime, backupId, plan, archive, folders);
+      await verifyArchive(runtime, backupId, archive, folders);
 
       // Seal the archive before it touches disk or the bucket. The row records
       // the hash of the sealed bytes, which is what a restore reads back.
@@ -783,13 +782,12 @@ export async function runApplicationBackupDrill(
       backup.destination,
       backup.organizationId,
     );
-    const plan = folders.map((folder) => ({ path: folder.path, volume: folder.volume }));
     for (const volume of volumes) {
       await ensureVolume(runtime.client, volume.source, {
         "enerthya.verification": backupId,
       });
     }
-    await restoreIntoVolumes(runtime, backupId, plan, archive, folders, volumes);
+    await restoreIntoVolumes(runtime, backupId, archive, folders, volumes);
 
     const description = describeApplicationBackup(folders);
     const drillNote = canRecreateContainers(backup)
@@ -801,7 +799,10 @@ export async function runApplicationBackupDrill(
       drillNote,
       drillServerId: targetServer.id ?? "host",
     });
-    logger.info({ backupId, target: targetServer.name, drillNote }, "application backup drill verified");
+    logger.info(
+      { backupId, target: targetServer.name, drillNote },
+      "application backup drill verified",
+    );
     await notifyApplicationBackupDrillRecovery(backupId);
   } catch (error) {
     const note = error instanceof Error ? error.message : "The drill failed.";
