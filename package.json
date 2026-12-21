@@ -23,7 +23,8 @@
     "test": "pnpm -r --workspace-concurrency=1 --if-present test",
     "db:generate": "pnpm --filter @enerthya/db generate",
     "db:migrate": "pnpm --filter @enerthya/db migrate",
-    "db:studio": "pnpm --filter @enerthya/db studio"
+    "db:studio": "pnpm --filter @enerthya/db studio",
+    "release:check": "bash scripts/test-verify-release-assets.sh && bash scripts/test-check-tag-version.sh && node --test scripts/check-release-config.test.mjs && node scripts/check-release-config.mjs release-please-config.json"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.11",
