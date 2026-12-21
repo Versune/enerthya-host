@@ -328,6 +328,36 @@ function canRecreateContainers(backup: ApplicationBackupJobRow): boolean {
   return Boolean(backup.dockerImage) && !backup.volumes?.length;
 }
 
+/** The container came up but the application cannot run without something else. */
+class ExternalDependencyError extends Error {
+  constructor(readonly reason: string) {
+    super(reason);
+    this.name = "ExternalDependencyError";
+  }
+}
+
+/**
+ * Signs that the app exited because it cannot reach something the backup never
+ * took (a database, a queue, another host), not that the backup or the image
+ * is wrong. Those are reported as "not started", never as a failed drill.
+ */
+const DEPENDENCY_SIGNS = [
+  /ECONNREFUSED/i,
+  /getaddrinfo ENOTFOUND/i,
+  /connect\s+ECONNREFUSED/i,
+  /could not connect/i,
+  /failed to connect/i,
+  /connection timed out/i,
+  /dial tcp.*connect: connection refused/i,
+];
+
+function externalDependencyReason(logs: string): string | null {
+  for (const line of logs.split("\n")) {
+    if (DEPENDENCY_SIGNS.some((pattern) => pattern.test(line))) return line.trim().slice(0, 300);
+  }
+  return null;
+}
+
 /**
  * Starts the application on the restored volumes with its image, registry
  * credentials and runtime env vars, and waits until every container stays
@@ -378,19 +408,22 @@ async function recreateContainers(
     const deadline = Date.now() + 30_000;
     while (Date.now() < deadline) {
       const inspected = await Promise.all(
-        containers.map(async (id) => runtime.client.getContainer(id).inspect()),
+        containers.map(async (id) => ({ id, info: await runtime.client.getContainer(id).inspect() })),
       );
       const exited = inspected.find(
-        (info) => info.State.Status !== "running" || info.State.ExitCode !== 0,
+        ({ info }) => info.State.Status !== "running" || info.State.ExitCode !== 0,
       );
       if (exited) {
         const logs = await runtime.client
-          .getContainer(exited.Id)
+          .getContainer(exited.id)
           .logs({ stdout: true, stderr: true, tail: 50 })
           .catch(() => Buffer.alloc(0));
-        throw new Error(`The recreated container exited: ${logs.toString().slice(-500).trim()}`);
+        const text = logs.toString().slice(-500).trim();
+        const reason = externalDependencyReason(text);
+        if (reason) throw new ExternalDependencyError(reason);
+        throw new Error(`The recreated container exited: ${text}`);
       }
-      if (inspected.every((info) => info.State.Running && !info.State.Restarting)) {
+      if (inspected.every(({ info }) => info.State.Running && !info.State.Restarting)) {
         return `${inspected.length} container(s) running`;
       }
       await new Promise((resolve) => setTimeout(resolve, 2_000));
@@ -790,9 +823,17 @@ export async function runApplicationBackupDrill(
     await restoreIntoVolumes(runtime, backupId, archive, folders, volumes);
 
     const description = describeApplicationBackup(folders);
-    const drillNote = canRecreateContainers(backup)
-      ? `${description} on ${targetServer.name} (${await recreateContainers(runtime, db, backup, volumes)})`
-      : `${description} on ${targetServer.name} (containers not recreated: ${whyNotRecreated(backup)})`;
+    let drillNote: string;
+    try {
+      drillNote = canRecreateContainers(backup)
+        ? `${description} on ${targetServer.name} (${await recreateContainers(runtime, db, backup, volumes)})`
+        : `${description} on ${targetServer.name} (containers not recreated: ${whyNotRecreated(backup)})`;
+    } catch (error) {
+      if (!(error instanceof ExternalDependencyError)) throw error;
+      // The archive is fine; the application needs something the backup never
+      // took. That is "not started", not "the backup is bad".
+      drillNote = `${description} on ${targetServer.name} (containers not started: needs an external dependency — ${error.reason})`;
+    }
     await updateApplicationBackup(db, backupId, {
       drillState: "succeeded",
       drilledAt: new Date(),

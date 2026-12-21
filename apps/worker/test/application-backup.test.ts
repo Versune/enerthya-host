@@ -381,6 +381,8 @@ describe("runApplicationBackupDrill", () => {
       }),
   );
   const containers = new Map<string, Record<string, ReturnType<typeof vi.fn>>>();
+  /** When set, the recreated containers are exited and these are their logs. */
+  let exitText: string | null = null;
   const container = (id: string) => {
     let entry = containers.get(id);
     if (!entry) {
@@ -388,10 +390,12 @@ describe("runApplicationBackupDrill", () => {
         start: vi.fn(async () => undefined),
         stop: vi.fn(async () => undefined),
         remove: vi.fn(async () => undefined),
-        inspect: vi.fn(async () => ({
-          State: { Status: "running", Running: true, ExitCode: 0, Restarting: false },
-        })),
-        logs: vi.fn(async () => Buffer.alloc(0)),
+        inspect: vi.fn(async () =>
+          exitText
+            ? { State: { Status: "exited", Running: false, ExitCode: 1, Restarting: false } }
+            : { State: { Status: "running", Running: true, ExitCode: 0, Restarting: false } },
+        ),
+        logs: vi.fn(async () => (exitText ? Buffer.from(exitText) : Buffer.alloc(0))),
         putArchive,
       };
       containers.set(id, entry);
@@ -416,6 +420,7 @@ describe("runApplicationBackupDrill", () => {
     stopAndRemove.mockResolvedValue(undefined);
     connectServer.mockResolvedValue({ client: docker } as never);
     createAndStart.mockResolvedValue({ id: "helper-1", hostPort: 0 });
+    exitText = null;
   });
 
   it("refuses a backup that did not finish without starting a helper", async () => {
@@ -523,6 +528,80 @@ describe("runApplicationBackupDrill", () => {
         }),
       );
       expect(removeVolume).toHaveBeenCalled();
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("records a container that waits on an external database as not started, not a failure", async () => {
+    const dir = await mkdtemp(join(tmpdir(), "enerthya-drill-external-"));
+    const archivePath = join(dir, "drill.tar");
+    await writeFile(archivePath, "archive bytes");
+    try {
+      selectJob.mockResolvedValue({
+        ...storedJob,
+        storagePath: archivePath,
+        dockerImage: "ghcr.io/example/app:latest",
+        volumes: null,
+      });
+      exitText = "Error: connect ECONNREFUSED 10.0.0.5:5432\n";
+      execCapture.mockImplementation(
+        async (_client: unknown, _container: string, command: string[]) => ({
+          code: 0,
+          output: Buffer.from(`${FILE_LINE}\n`),
+        }),
+      );
+
+      await runApplicationBackupDrill("b1");
+
+      expect(updateBackup).toHaveBeenCalledWith(
+        expect.anything(),
+        "b1",
+        expect.objectContaining({
+          drillState: "succeeded",
+          drillNote: expect.stringContaining("containers not started: needs an external dependency"),
+        }),
+      );
+      expect(notifyDrillFailure).not.toHaveBeenCalled();
+      expect(notifyDrillRecovery).toHaveBeenCalledWith("b1");
+      const recreated = [...containers.entries()].filter(([id]) =>
+        id.startsWith("container-enerthya-drill-"),
+      );
+      expect(recreated[0][1].remove.mock.calls.length).toBe(1);
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("still fails when the container exits for its own reasons", async () => {
+    const dir = await mkdtemp(join(tmpdir(), "enerthya-drill-broken-"));
+    const archivePath = join(dir, "drill.tar");
+    await writeFile(archivePath, "archive bytes");
+    try {
+      selectJob.mockResolvedValue({
+        ...storedJob,
+        storagePath: archivePath,
+        dockerImage: "ghcr.io/example/app:latest",
+        volumes: null,
+      });
+      exitText = "Error: Cannot find module '/app/dist/index.js'\n";
+      execCapture.mockImplementation(
+        async (_client: unknown, _container: string, command: string[]) => ({
+          code: 0,
+          output: Buffer.from(`${FILE_LINE}\n`),
+        }),
+      );
+
+      await expect(runApplicationBackupDrill("b1")).rejects.toThrow(/exited/);
+      expect(updateBackup).toHaveBeenCalledWith(
+        expect.anything(),
+        "b1",
+        expect.objectContaining({ drillState: "failed" }),
+      );
+      expect(notifyDrillFailure).toHaveBeenCalledWith(
+        "b1",
+        expect.stringContaining("Cannot find module"),
+      );
     } finally {
       await rm(dir, { recursive: true, force: true });
     }
