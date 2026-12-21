@@ -309,6 +309,13 @@
       "when": 1797839149572,
       "tag": "0043_public_invisible_woman",
       "breakpoints": true
+    },
+    {
+      "idx": 44,
+      "version": "7",
+      "when": 1797877237446,
+      "tag": "0044_fuzzy_wiccan",
+      "breakpoints": true
     }
   ]
 }
