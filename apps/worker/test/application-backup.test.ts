@@ -80,7 +80,7 @@ vi.mock("@enerthya/core/s3", () => ({
 }));
 
 process.env.ENERTHYA_BACKUP_DIR = "/tmp/enerthya-application-backup-test";
-const { runApplicationBackup, runApplicationRestore } = await import("../src/application-backup");
+const { runApplicationBackup, runApplicationBackupDrill, runApplicationRestore } = await import("../src/application-backup");
 const { manifestEntry, manifestHash } = await import("@enerthya/core/application-backup");
 
 const DIGEST = "a".repeat(64);
@@ -330,6 +330,91 @@ describe("runApplicationRestore", () => {
       );
       expect(stopAndRemove).toHaveBeenCalledWith(docker, "helper-1");
       expect(putArchive).toHaveBeenCalled();
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
+});
+
+describe("runApplicationBackupDrill", () => {
+  const putArchive = vi.fn(
+    async (stream: NodeJS.ReadableStream) =>
+      await new Promise<void>((resolve, reject) => {
+        stream.on("data", () => undefined);
+        stream.on("end", () => resolve());
+        stream.on("error", reject);
+      }),
+  );
+  const docker = {
+    getContainer: vi.fn(() => ({
+      stop: vi.fn(async () => undefined),
+      start: vi.fn(async () => undefined),
+      putArchive,
+    })),
+  };
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    updateBackup.mockResolvedValue(undefined);
+    imageExists.mockResolvedValue(true);
+    pullImage.mockResolvedValue(undefined);
+    inspectVolume.mockResolvedValue({ labels: {} });
+    ensureVolume.mockResolvedValue(undefined);
+    removeVolume.mockResolvedValue(undefined);
+    stopAndRemove.mockResolvedValue(undefined);
+    connectServer.mockResolvedValue({ client: docker } as never);
+    createAndStart.mockResolvedValue({ id: "helper-1", hostPort: 0 });
+  });
+
+  it("refuses a backup that did not finish without starting a helper", async () => {
+    selectJob.mockResolvedValue({ ...storedJob, status: "running" });
+
+    await expect(runApplicationBackupDrill("b1")).rejects.toThrow(
+      "Only a finished backup with a stored archive can be drilled.",
+    );
+    expect(updateBackup).toHaveBeenCalledWith(
+      expect.anything(),
+      "b1",
+      expect.objectContaining({ drillState: "failed" }),
+    );
+    expect(connectServer).not.toHaveBeenCalled();
+  });
+
+  it("refuses when the application's data folders changed", async () => {
+    selectJob.mockResolvedValue({ ...storedJob, dataPaths: ["/other"] });
+
+    await expect(runApplicationBackupDrill("b1")).rejects.toThrow(/folders changed/);
+    expect(connectServer).not.toHaveBeenCalled();
+  });
+
+  it("restores the stored archive into throwaway volumes and verifies it", async () => {
+    const dir = await mkdtemp(join(tmpdir(), "enerthya-drill-test-"));
+    const archivePath = join(dir, "drill.tar");
+    await writeFile(archivePath, "archive bytes");
+    try {
+      selectJob.mockResolvedValue({ ...storedJob, storagePath: archivePath });
+      execCapture.mockImplementation(
+        async (_client: unknown, _container: string, command: string[]) => {
+          if (command.includes("/tmp/manifest.sh")) {
+            return { code: 0, output: Buffer.from(`${FILE_LINE}\n`) };
+          }
+          return { code: 0, output: Buffer.alloc(0) };
+        },
+      );
+
+      await runApplicationBackupDrill("b1");
+
+      expect(updateBackup).toHaveBeenCalledWith(
+        expect.anything(),
+        "b1",
+        expect.objectContaining({
+          drillState: "succeeded",
+          drillNote: "1 file (5 B) across 1 data folder",
+        }),
+      );
+      expect(listApplicationContainers).not.toHaveBeenCalled();
+      expect(stopAndRemove).toHaveBeenCalledWith(docker, "helper-1");
+      expect(removeVolume).toHaveBeenCalled();
     } finally {
       await rm(dir, { recursive: true, force: true });
     }
