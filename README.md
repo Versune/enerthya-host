@@ -195,7 +195,9 @@ procedure.
   databases created in one step and reachable by name from the applications of the same
   environment, scheduled backups to S3-compatible storage, each one verified by an actual
   restore, with an interval and a retention window per database.
-- Also works: a daily copy of the panel's own database, verified by a restore like any other backup.
+- Also works: a daily copy of the panel's own database, verified by a restore like any other
+  backup. A copy sent to an S3-compatible bucket is restored again from the bucket on its own
+  schedule, and the panel says which copies have been restored that way and which have not.
   `install.sh --restore` brings a lost panel back on a new server, given the copy and the
   `ENCRYPTION_KEY`. See [Back up and restore the panel](docs/install.md#back-up-and-restore-the-panel).
 - Also works: host metrics (CPU, memory, disk, uptime) and per-container CPU and memory, live and over
