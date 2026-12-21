@@ -1,4 +1,4 @@
-import { and, desc, eq, isNotNull, lt } from "drizzle-orm";
+import { and, asc, desc, eq, isNotNull, isNull, lt, ne, or } from "drizzle-orm";
 import type { Database } from "./client";
 import {
   type ApplicationBackupFolder,
@@ -6,6 +6,7 @@ import {
   applications,
   environments,
   projects,
+  servers,
 } from "./schema";
 
 export type ApplicationBackupSummary = {
@@ -32,6 +33,8 @@ export type ApplicationBackupJobRow = {
   organizationId: string;
   /** Where the application runs; null is this machine. */
   serverId: string | null;
+  /** Its name, for a drill that says where it restored. */
+  serverName: string | null;
   /** The folders the application keeps today. */
   dataPaths: string[] | null;
   status: (typeof applicationBackups.$inferSelect)["status"];
@@ -43,6 +46,8 @@ export type ApplicationBackupJobRow = {
   drillState: string | null;
   drilledAt: Date | null;
   drillNote: string | null;
+  /** The host the last drill ran on: a server id, or "host" for this machine. */
+  drillServerId: string | null;
 };
 
 const summary = {
@@ -129,6 +134,7 @@ export async function updateApplicationBackup(
     drillState?: string;
     drilledAt?: Date;
     drillNote?: string;
+    drillServerId?: string;
     error?: string;
     startedAt?: Date;
     finishedAt?: Date;
@@ -148,6 +154,7 @@ export async function selectApplicationBackupJob(
       applicationName: applications.name,
       organizationId: projects.organizationId,
       serverId: applications.serverId,
+      serverName: servers.name,
       dataPaths: applications.dataPaths,
       status: applicationBackups.status,
       destination: applicationBackups.destination,
@@ -158,14 +165,72 @@ export async function selectApplicationBackupJob(
       drillState: applicationBackups.drillState,
       drilledAt: applicationBackups.drilledAt,
       drillNote: applicationBackups.drillNote,
+      drillServerId: applicationBackups.drillServerId,
     })
     .from(applicationBackups)
     .innerJoin(applications, eq(applicationBackups.applicationId, applications.id))
     .innerJoin(environments, eq(applications.environmentId, environments.id))
     .innerJoin(projects, eq(environments.projectId, projects.id))
+    .leftJoin(servers, eq(applications.serverId, servers.id))
     .where(eq(applicationBackups.id, backupId))
     .limit(1);
   return row ?? null;
+}
+
+/**
+ * The oldest finished backup that has only ever been drilled on its own server
+ * (or not at all), and is old enough to be worth taking a host away for. A
+ * backup drilled elsewhere has already been proved restorable there.
+ */
+const CROSS_HOST_DRILL_MIN_AGE_MS = 24 * 3_600_000;
+/** How long a cross-host drill is still the answer to "can this be restored elsewhere?". */
+const CROSS_HOST_RECHECK_MS = 90 * 24 * 3_600_000;
+
+export async function selectCrossHostDrillCandidate(
+  db: Database,
+  now: Date,
+): Promise<{ id: string; applicationId: string; serverId: string | null } | null> {
+  const [row] = await db
+    .select({
+      id: applicationBackups.id,
+      applicationId: applicationBackups.applicationId,
+      serverId: applications.serverId,
+    })
+    .from(applicationBackups)
+    .innerJoin(applications, eq(applicationBackups.applicationId, applications.id))
+    .where(
+      and(
+        eq(applicationBackups.status, "succeeded"),
+        isNotNull(applicationBackups.storagePath),
+        isNotNull(applicationBackups.folders),
+        or(isNull(applicationBackups.drillState), ne(applicationBackups.drillState, "queued")),
+        or(isNull(applicationBackups.drillState), ne(applicationBackups.drillState, "running")),
+        or(
+          isNull(applicationBackups.drillServerId),
+          eq(applicationBackups.drillServerId, applications.serverId),
+          lt(applicationBackups.drilledAt, new Date(now.getTime() - CROSS_HOST_RECHECK_MS)),
+        ),
+        lt(applicationBackups.createdAt, new Date(now.getTime() - CROSS_HOST_DRILL_MIN_AGE_MS)),
+      ),
+    )
+    .orderBy(asc(applicationBackups.createdAt))
+    .limit(1);
+  return row ?? null;
+}
+
+/** Moves a backup to a running drill; false when another worker holds it. */
+export async function claimApplicationBackupDrill(db: Database, id: string): Promise<boolean> {
+  const rows = await db
+    .update(applicationBackups)
+    .set({ drillState: "running", drilledAt: new Date() })
+    .where(
+      and(
+        eq(applicationBackups.id, id),
+        or(isNull(applicationBackups.drillState), ne(applicationBackups.drillState, "running")),
+      ),
+    )
+    .returning({ id: applicationBackups.id });
+  return rows.length > 0;
 }
 
 /** Every archive recorded for an application, so its removal can delete the files. */
