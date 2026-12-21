@@ -138,3 +138,10 @@ panel; the full CI and the artifact job cover that.
 
 A failure here means a release script or the release policy is broken before a tag is built,
 not after.
+
+## Commit granularity
+
+The project prefers small, logical commits: one coherent change per commit, with tests or a
+clear reason when a change is not testable. Release PRs can therefore contain many commits;
+release-please groups them by type in the changelog. A PR that is one logical change can be
+smaller; the rule is about reviewability, not a minimum for every diff.
