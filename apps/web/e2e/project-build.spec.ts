@@ -71,3 +71,82 @@ for (const buildType of ["railpack", "nixpacks"] as const) {
     );
   });
 }
+
+test("a data app can be backed up and drilled without touching it", async ({ page, request }) => {
+  test.setTimeout(8 * 60_000);
+  await signInToInstall(page);
+  const db = createDb(DATABASE_URL);
+
+  const project = await page.request.post("/api/projects", {
+    data: { name: `Drill ${Date.now().toString(36)}` },
+  });
+  expect(project.status()).toBe(201);
+  const { id: projectId } = (await project.json()) as { id: string };
+  const environment = await db.query.environments.findFirst({
+    where: (table, { and, eq }) =>
+      and(eq(table.projectId, projectId), eq(table.slug, "production")),
+  });
+
+  const application = await page.request.post("/api/applications", {
+    data: {
+      name: "Drill App",
+      environmentId: environment?.id,
+      sourceType: "git",
+      kind: "web",
+      gitUrl: REPOSITORY,
+      buildType: "railpack",
+      port: 8080,
+      dataPaths: ["/data"],
+    },
+  });
+  expect(application.status()).toBe(201);
+  const { id: applicationId } = (await application.json()) as { id: string };
+
+  const queued = await page.request.post(`/api/applications/${applicationId}/deploy`);
+  expect(queued.status()).toBe(202);
+  const { id: deploymentId } = (await queued.json()) as { id: string };
+  const deployment = () =>
+    db.query.deployments.findFirst({ where: (table, { eq }) => eq(table.id, deploymentId) });
+  await expect
+    .poll(async () => (await deployment())?.status, { timeout: 420_000, intervals: [2_000] })
+    .toMatch(/^(running|failed)$/);
+  const finished = await deployment();
+  expect(finished?.status, `${finished?.error}\n${finished?.log}`).toBe("running");
+
+  const proof = () => request.get(`http://127.0.0.1:${finished?.hostPort}/proof`);
+  expect((await proof()).status()).toBe(200);
+  expect(await (await proof()).text()).toBe("drill proof");
+
+  // Create a real backup, wait for it, and drill it without stopping the app.
+  const created = await page.request.post(`/api/applications/${applicationId}/backups`);
+  expect(created.status()).toBe(202);
+  const { id: backupId } = (await created.json()) as { id: string };
+  const backupRow = () =>
+    db.query.applicationBackups.findFirst({
+      where: (table, { eq }) => eq(table.id, backupId),
+    });
+
+  await expect
+    .poll(async () => (await backupRow())?.status, { timeout: 180_000, intervals: [2_000] })
+    .toBe("succeeded");
+  const finishedBackup = await backupRow();
+  expect(finishedBackup?.storagePath).toBeTruthy();
+  expect(finishedBackup?.folders?.length ?? 0).toBeGreaterThan(0);
+
+  const drilled = await page.request.post(`/api/application-backups/${backupId}/drill`);
+  expect(drilled.status()).toBe(202);
+  expect((await drilled.json()).drillState).toBe("queued");
+  await expect
+    .poll(async () => (await backupRow())?.drillState, { timeout: 180_000, intervals: [2_000] })
+    .toBe("succeeded");
+  expect((await backupRow())?.drillNote).toBeTruthy();
+
+  // The drill used throwaway volumes; the app still serves its data.
+  const after = await proof();
+  expect(after.status()).toBe(200);
+  expect(await after.text()).toBe("drill proof");
+
+  await page.goto(`/applications/${applicationId}/backups`);
+  await expect(page.getByText(/Drill succeeded/)).toBeVisible({ timeout: 30_000 });
+  await db.$client.end();
+});
