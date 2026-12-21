@@ -1,0 +1,190 @@
+name: Canary release
+
+# A canary is a GitHub prerelease, never a stable release and never a CDN
+# release: the CDN sync skips drafts/prereleases. It builds the same staged
+# tree, boots it, publishes a canary image and attaches the archive/checksum.
+# Run daily, or on demand with a ref/required-green input.
+on:
+  schedule:
+    - cron: "41 6 * * *" # daily, 06:41 UTC
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: Branch, tag or commit to canary
+        required: false
+        default: main
+      require_green:
+        description: Fail unless lint/typecheck/tests pass
+        type: boolean
+        default: true
+
+permissions:
+  contents: write
+  packages: write
+
+concurrency:
+  group: canary-release
+  cancel-in-progress: false
+
+jobs:
+  canary:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1, GitHub API verified
+        with:
+          ref: ${{ inputs.ref || 'main' }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          version: 12.21.0
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.1.0, GitHub API verified
+        with:
+          node-version: "24"
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      - name: Checks
+        run: |
+          set -euo pipefail
+          pnpm lint
+          pnpm typecheck
+          pnpm test
+
+      - name: Build and stage
+        run: bash scripts/package-release.sh
+
+      # An installer downloads this and runs it as root; it must contain what
+      # the Dockerfile and install.sh expect, or fail here instead of on a host.
+      - name: Check the staged tree
+        run: |
+          set -euo pipefail
+          for path in Dockerfile compose.yml drizzle apps/web/server.js \
+                      apps/web/.next/static apps/web/public apps/worker/dist/index.cjs \
+                      enerthya-host.mjs; do
+            if [ ! -e "dist/stage/$path" ]; then
+              echo "::error::missing $path in the staged artifact"
+              exit 1
+            fi
+          done
+          node dist/stage/enerthya-host.mjs help | grep -q 'companion CLI for an Enerthya Host panel'
+          if [ -L dist/stage/apps/web/.next/static ]; then
+            echo "::error::the staged static directory must contain real assets"
+            exit 1
+          fi
+          if find dist/stage -type f \( -name '.env' -o -name '.env.*' \) | grep -q .; then
+            echo "::error::an env file slipped into the staged artifact"
+            exit 1
+          fi
+          echo "staged tree has every path the installer needs"
+
+      # The installer runs this on a customer's host. Boot it here first, with
+      # nothing but dummy env, so a missing static asset or bad standalone
+      # path fails CI instead of the install.
+      - name: Boot the staged server
+        run: |
+          set -euo pipefail
+          cd dist/stage
+          PORT=8399 HOSTNAME=127.0.0.1 \
+          BETTER_AUTH_SECRET="$(openssl rand -hex 32)" \
+          BETTER_AUTH_URL=http://127.0.0.1:8399 \
+          ENCRYPTION_KEY="$(openssl rand -hex 32)" \
+          DATABASE_URL=postgres://user:***@127.0.0.1:1/enerthya \
+            node apps/web/server.js > "$RUNNER_TEMP/server.log" 2>&1 &
+          pid=$!
+          code=000
+          for _ in $(seq 1 30); do
+            code="$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8399/api/health || true)"
+            [ "$code" = "200" ] && break
+            sleep 1
+          done
+          kill "$pid" 2>/dev/null || true
+          if [ "$code" != "200" ]; then
+            echo "::error::the staged server answered /api/health with $code"
+            tail -40 "$RUNNER_TEMP/server.log"
+            exit 1
+          fi
+          echo "staged server answers /api/health"
+
+      - name: Publish the canary image
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          TAG="canary-$(date -u +%Y%m%dT%H%M%SZ)-${GITHUB_RUN_ID}"
+          echo "TAG=$TAG" >> "$GITHUB_ENV"
+          IMAGE="ghcr.io/${GITHUB_REPOSITORY,,}"
+          echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          docker build --tag "$IMAGE:$TAG" \
+            --label "org.opencontainers.image.source=https://github.com/${GITHUB_REPOSITORY}" \
+            --label "org.opencontainers.image.version=$TAG" \
+            dist/stage
+          docker push "$IMAGE:$TAG"
+          DIGEST="$(docker inspect --format '{{index .RepoDigests 0}}' "$IMAGE:$TAG")"
+          case "$DIGEST" in
+            "${IMAGE}@sha256:"*) ;;
+            *) echo "::error::unexpected digest reference: $DIGEST"; exit 1 ;;
+          esac
+          mkdir -p dist
+          echo "$DIGEST" > dist/IMAGE
+          echo "published $DIGEST"
+
+      - name: Archive
+        run: |
+          set -euo pipefail
+          OUT="dist/enerthya-host-${TAG}.tar.gz"
+          tar --sort=name --mtime=@0 --owner=0 --group=0 --numeric-owner \
+              -cf - -C dist/stage . | gzip -n >"$OUT"
+          ( cd dist && sha256sum "$(basename "$OUT")" > SHA256SUMS )
+          tar -tzf "$OUT" | sed -n '1,15p'
+          echo "size: $(du -h "$OUT" | cut -f1)"
+          cat dist/SHA256SUMS
+
+      - name: Publish the prerelease
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          LAST_STABLE="$(git describe --tags --abbrev=0)"
+          {
+            echo "Canary build \`$TAG\`"
+            echo
+            echo "- commit: \`$GITHUB_SHA\`"
+            echo "- ref: \`${{ inputs.ref || 'main' }}\`"
+            echo "- since $LAST_STABLE: $(git rev-list --count "$LAST_STABLE..HEAD") commits"
+            echo
+            echo "## Commits"
+            echo
+            git log --oneline "$LAST_STABLE..HEAD"
+            echo
+            echo "**Full Changelog:** [compare](https://github.com/${GITHUB_REPOSITORY}/compare/${LAST_STABLE}...${TAG})"
+          } > "$RUNNER_TEMP/canary.md"
+
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" \
+              "dist/enerthya-host-${TAG}.tar.gz" dist/SHA256SUMS dist/IMAGE --clobber
+            gh release edit "$TAG" --notes-file "$RUNNER_TEMP/canary.md"
+          else
+            gh release create "$TAG" \
+              --target "${{ inputs.ref || 'main' }}" \
+              --title "Canary $TAG" \
+              --notes-file "$RUNNER_TEMP/canary.md" \
+              --prerelease \
+              "dist/enerthya-host-${TAG}.tar.gz" dist/SHA256SUMS dist/IMAGE
+          fi
+          gh release view "$TAG" --json assets --jq '.assets | length'
+
+      - name: Summary
+        run: |
+          {
+            echo "## Canary $TAG"
+            echo
+            echo '```'
+            cat dist/SHA256SUMS
+            cat dist/IMAGE
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
