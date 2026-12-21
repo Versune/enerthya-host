@@ -23,7 +23,6 @@ set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 ENV_FILE="$ROOT/.env.swap-test"
-IMAGE="enerthya-host:swap-test"
 # Docker, or Podman through the same CLI: rootless Podman exposes a Docker
 # compatible socket and `docker compose` drives it unchanged.
 if ! docker info >/dev/null 2>&1; then

@@ -37,10 +37,12 @@ PY
 
 if [ "$actual" != "$expected" ]; then
   echo "::error::release $tag has unexpected assets:"
-  echo "$actual" | sed 's/^/  - /'
+  while IFS= read -r line; do echo "  - $line"; done <<< "$actual"
   echo "expected:" >&2
-  echo "$expected" | sed 's/^/  - /' >&2
+  while IFS= read -r line; do echo "  - $line" >&2; done <<< "$expected"
   exit 1
 fi
 
-echo "release $tag carries exactly: $(echo "$expected" | tr '\n' ',' | sed 's/,$//')"
+summary=""
+while IFS= read -r line; do summary="${summary:+$summary,}$line"; done <<< "$expected"
+echo "release $tag carries exactly: $summary"
