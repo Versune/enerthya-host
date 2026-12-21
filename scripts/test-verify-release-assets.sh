@@ -85,4 +85,20 @@ if bash scripts/verify-release-assets.sh v1.2.3 "$root/empty.json" >/dev/null 2>
   exit 1
 fi
 
+cat >"$root/duplicate.json" <<'JSON'
+{
+  "assets": [
+    { "name": "IMAGE" },
+    { "name": "IMAGE" },
+    { "name": "SHA256SUMS" },
+    { "name": "enerthya-host-v1.2.3.tar.gz" }
+  ]
+}
+JSON
+
+if bash scripts/verify-release-assets.sh v1.2.3 "$root/duplicate.json" >/dev/null 2>&1; then
+  echo "expected a failure for duplicate asset names" >&2
+  exit 1
+fi
+
 echo "verify-release-assets: ok"
