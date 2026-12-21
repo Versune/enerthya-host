@@ -77,6 +77,17 @@ The artifact job fails if the tag does not match `package.json`, if the staged t
 a path the installer needs, if the server does not answer `/api/health`, or if the release does
 not carry exactly the three assets.
 
+## Canary and prereleases
+
+`.github/workflows/canary.yml` runs daily at 06:41 UTC and on manual dispatch. It runs the
+same checks, stages/boots the artifact, builds and pushes a canary image, and publishes a
+GitHub prerelease (`canary-<timestamp>-<run_id>`) with the archive, `SHA256SUMS` and `IMAGE`.
+
+A canary is not a stable release: it does not move `latest`, does not update the CDN (the CDN
+sync skips prereleases) and does not create a stable version. Use its assets to test; the
+stable path remains release-please + `release-artifact.yml`. The canary notes list the commits
+since the last stable tag and a compare link.
+
 ## CDN and prereleases
 
 The CDN sync script (`Versune/enerthya-cdn`) selects releases that are not drafts or
