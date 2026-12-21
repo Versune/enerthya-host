@@ -159,6 +159,9 @@ const applicationBackupSchema = z.object({
   restoreState: z.string().nullable().optional(),
   restoredAt: z.string().nullable().optional(),
   restoreNote: z.string().nullable().optional(),
+  drillState: z.string().nullable().optional(),
+  drilledAt: z.string().nullable().optional(),
+  drillNote: z.string().nullable().optional(),
   error: z.string().nullable().optional(),
   createdAt: z.string(),
 });
@@ -174,6 +177,12 @@ const queuedSchema = z.object({
 const restoreBackupSchema = z.object({
   id: z.string(),
   restoreState: z.string(),
+  next: z.string().nullable().optional(),
+});
+
+const drillBackupSchema = z.object({
+  id: z.string(),
+  drillState: z.string(),
   next: z.string().nullable().optional(),
 });
 
@@ -484,6 +493,20 @@ async function restoreBackup(
     .join("\n");
 }
 
+async function drillBackup(
+  parsed: Extract<Parsed, { name: "drill-backup" }>,
+  client: McpClient,
+): Promise<string> {
+  const outcome = await call(client, "drill_application_backup", {
+    backup_id: parsed.backup,
+  });
+  const data = parseData(drillBackupSchema, outcome.data);
+  if (parsed.json) return renderJson(outcome.data);
+  return [`Drill ${data.id} queued.`, "", data.next ?? ""]
+    .filter((line) => line !== "")
+    .join("\n");
+}
+
 export async function execute(
   parsed: Exclude<Parsed, { name: "help" } | { name: "connect" } | { name: "login" }>,
   client: McpClient,
@@ -509,6 +532,8 @@ export async function execute(
       return appBackups(parsed, client);
     case "restore-backup":
       return restoreBackup(parsed, client);
+    case "drill-backup":
+      return drillBackup(parsed, client);
     case "deploy":
       return queue("deploy_application", parsed, client);
     case "rollback":
