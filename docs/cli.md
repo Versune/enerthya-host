@@ -86,7 +86,7 @@ saved connection is the normal way.
 | `backups <name\|id> [--limit N] [--json]` | backups of one database, with destination, size, verification time and any error |
 | `app-backups <name\|id> [--limit N] [--json]` | backups of one application, with destination, size, verification time, restore state and any error |
 | `restore-backup <backup-id> --confirm [--json]` | queues a restore of one finished application backup over its data folders (not managed databases); requires `--confirm` because it is destructive |
-| `drill-backup <backup-id> [--json]` | checks a finished application backup by restoring its stored archive into throwaway volumes and comparing folders; does not touch the application |
+| `drill-backup <backup-id> [--json]` | checks a finished application backup by restoring its stored archive into throwaway volumes and comparing folders; when the application has an image and no host bind mounts, it also starts its containers on those volumes with its env vars and waits for them to come up. Does not touch the running application |
 | `deploy <name\|id> [--json]` | starts a deployment with the application's settings in the panel |
 | `rollback <name\|id> [--json]` | goes back to the previous version that reached running |
 | `help` | the command list |
