@@ -68,6 +68,16 @@ export type ApplicationJob =
       taskId?: never;
       scanId?: never;
       deleteData?: never;
+    }
+  | {
+      applicationId?: never;
+      organizationId?: never;
+      action: "drill";
+      /** The finished application backup row to check. */
+      backupId: string;
+      taskId?: never;
+      scanId?: never;
+      deleteData?: never;
     };
 export type ProjectJob = {
   projectId: string;
@@ -358,6 +368,17 @@ export async function enqueueApplicationRestoreJob(
   await addApplicationJob(redisUrl, `restore-application-${backupId}-${Date.now()}`, {
     backupId,
     action: "restore",
+  });
+}
+
+/** Queues a non-destructive restore drill of a finished application backup. */
+export async function enqueueApplicationDrillJob(
+  redisUrl: string,
+  backupId: string,
+): Promise<void> {
+  await addApplicationJob(redisUrl, `drill-application-${backupId}-${Date.now()}`, {
+    backupId,
+    action: "drill",
   });
 }
 

@@ -28,7 +28,10 @@ import {
 } from "@enerthya/db";
 import { type CallToolResult, McpServer } from "@modelcontextprotocol/server";
 import { z } from "zod";
-import { requestApplicationRestore } from "@/lib/application-backups";
+import {
+  requestApplicationBackupDrill,
+  requestApplicationRestore,
+} from "@/lib/application-backups";
 import {
   DeploymentQuotaError,
   QueueUnavailableError,
@@ -546,6 +549,38 @@ export function createAssistantServer(
               error.message === "Only a finished backup can be restored")
           ) {
             returnTurn(turn);
+            throw new RefusedError(error.message);
+          }
+          throw error;
+        }
+      }),
+  );
+
+  server.registerTool(
+    "drill_application_backup",
+    {
+      title: "Drill an application backup",
+      description:
+        "Restores a finished application backup's stored archive into throwaway volumes and compares every folder, without touching the application. Use it to check a backup before relying on it.",
+      inputSchema: z.object({ backup_id: id("backup") }),
+      annotations: READ_ONLY,
+    },
+    ({ backup_id }) =>
+      answer("drill_application_backup", async () => {
+        try {
+          const id = await requestApplicationBackupDrill(organization.id, backup_id);
+          return data({
+            id,
+            drillState: "queued",
+            next: "It is not finished. Read it with list_application_backups until drillState is succeeded or failed.",
+          });
+        } catch (error) {
+          if (
+            error instanceof Error &&
+            (error.message === "Backup not found" ||
+              error.message === "Only a finished backup can be drilled" ||
+              error.message === "Only a finished backup with a stored archive can be drilled")
+          ) {
             throw new RefusedError(error.message);
           }
           throw error;
