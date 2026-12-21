@@ -2,6 +2,7 @@ name: Release check
 
 on:
   pull_request:
+    # Release inputs only; docs and scripts that cannot affect a release stay out.
     paths:
       - "release-please-config.json"
       - "scripts/**"
