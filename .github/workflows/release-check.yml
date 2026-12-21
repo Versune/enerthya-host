@@ -1,0 +1,53 @@
+name: Release check
+
+on:
+  pull_request:
+    paths:
+      - "release-please-config.json"
+      - "scripts/**"
+      - ".github/workflows/release-*.yml"
+      - "docs/releases.md"
+      - "package.json"
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-check-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1, GitHub API verified
+        with:
+          persist-credentials: false
+
+      - name: Shell syntax
+        run: bash -n scripts/*.sh
+
+      - name: Shellcheck
+        run: |
+          set -euo pipefail
+          if ! command -v shellcheck >/dev/null 2>&1; then
+            sudo apt-get update
+            sudo apt-get install -y shellcheck
+          fi
+          shellcheck scripts/*.sh
+
+      - name: Asset verifier tests
+        run: bash scripts/test-verify-release-assets.sh
+
+      - name: Tag/version verifier tests
+        run: bash scripts/test-check-tag-version.sh
+
+      - name: Release config tests
+        run: node --test scripts/check-release-config.test.mjs
+
+      - name: Release config
+        run: node scripts/check-release-config.mjs release-please-config.json
