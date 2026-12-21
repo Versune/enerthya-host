@@ -142,19 +142,23 @@ Each stage ships working. A placeholder is not a stage.
 
 - `main` is the default branch; work happens on feature branches and lands through PRs.
 - `CI` runs install, lint, typecheck, unit tests, build and the Playwright suite.
-- Releases are cut by merging the release PR that release-please opens on `main`. Its tag
-  (`vX.Y.Z`) triggers the artifact workflow, which attaches `enerthya-host-vX.Y.Z.tar.gz` and
-  `SHA256SUMS`; `install.sh` verifies that pair. Do not create releases or assets by hand.
-- The enterprise forbids `GITHUB_TOKEN` from creating PRs, so release-please authenticates with
-  `RELEASE_PLEASE_TOKEN`: a fine-grained PAT with **Contents: write** and **Pull requests: write**
-  on this repository. Without that secret the release workflow fails at "create pull request".
-- The artifact workflow also pushes the tested image to GHCR and attaches its digest as `IMAGE`, then
+- Stable releases are cut from a `vX.Y.Z` tag (or dispatch) by `stable-release.yml`: it checks
+  the tag, creates a **draft** with the commits since the previous stable tag + Full Changelog,
+  then triggers `release-artifact.yml` with `publish=true`. The artifact verifies the exact three
+  assets (`enerthya-host-vX.Y.Z.tar.gz`, `SHA256SUMS`, `IMAGE`), publishes the draft and starts
+  the CDN sync. A failed run leaves a draft, never a public release without assets. Do not create
+  releases or assets by hand.
+- `canary.yml` runs daily at 06:41 UTC and on manual dispatch; it publishes a GitHub prerelease
+  (`canary-...`) with the same assets, does not touch `latest`, and does not update the CDN.
+- `canary-prune.yml` keeps the ten newest canaries and deletes older releases/tags; it also
+  deletes drafts older than seven days. Manual runs default to a dry run; the schedule prunes.
+- The artifact workflow pushes the tested image to GHCR and attaches its digest as `IMAGE`, then
   starts the sync of `Versune/enerthya-cdn` with `CDN_SYNC_TOKEN` (a fine-grained PAT with
   **Actions: write** on that repository). Without it the CDN still finds the release within ten
   minutes on its own schedule.
-- Commit messages are Conventional Commits because they decide the next version.
-- Since 1.0 the versions follow the commits: `fix` bumps the patch, `feat` the minor, a breaking
-  change the major. Merge the release PR when a slice is worth shipping, not after every merge.
+- Commit messages are Conventional Commits; stable notes list all commits since the previous tag.
+  The version is cut by a tag/dispatch, not by commit volume; a release can contain many small
+  commits. A tag is cut when a slice is worth shipping, not after every merge.
 - CodeQL uses **GitHub's default setup**. Do not add `.github/workflows/codeql.yml`: an advanced
   configuration cannot upload alongside the default setup.
 - Dependabot updates npm and Actions weekly and groups dev minors.
