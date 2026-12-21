@@ -289,6 +289,23 @@ export function notifyPanelBackupRecovery(): Promise<void> {
   return reportRecovery(PANEL_KEY);
 }
 
+/** A remote/off-site restore drill failed; repeat until a later drill succeeds. */
+export function notifyPanelBackupDrillFailure(backupId: string, error: string): Promise<void> {
+  return reportLasting(`panel-backup-drill:${backupId}`, "install", {
+    event: "backup.failed",
+    title: "Backup drill failed",
+    subject: "the panel's off-site copy",
+    error,
+    footnote: REPEATS,
+    path: "/panel-backup",
+    data: { target: "panel", backupId, drill: "true" },
+  });
+}
+
+export function notifyPanelBackupDrillRecovery(backupId: string): Promise<void> {
+  return reportRecovery(`panel-backup-drill:${backupId}`);
+}
+
 export function notifyDomainFailure(
   domain: { id: string; hostname: string; applicationId: string; applicationName: string },
   detail: string,
