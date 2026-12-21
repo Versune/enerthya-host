@@ -1,5 +1,6 @@
 import { createHash, randomUUID } from "node:crypto";
-import { mkdir, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describeVerifiedRestore } from "@enerthya/core/backup-note";
 import {
@@ -10,18 +11,21 @@ import {
   panelBackupFileName,
 } from "@enerthya/core/panel-backup";
 import { connectRuntime, execCapture, type RuntimeConnection } from "@enerthya/core/runtime";
-import { deleteObject, putObject, s3ConfigFromEnv } from "@enerthya/core/s3";
+import { deleteObject, getObject, putObject, s3ConfigFromEnv } from "@enerthya/core/s3";
 import {
   type ChannelListener,
   claimPanelBackup,
+  claimPanelBackupDrill,
   deletePanelBackup,
   failInterruptedPanelBackups,
   finishPanelBackup,
+  finishPanelBackupDrill,
   getDb,
   listenToChannel,
   type PanelBackup,
   requestPanelBackup,
   selectExpiredPanelBackups,
+  selectPanelBackupNeedingDrill,
   selectPanelBackups,
   selectScheduledPanelBackup,
   withAdvisoryLock,
@@ -29,11 +33,18 @@ import {
 import { withDatabaseSnapshot } from "./database-snapshot";
 import { verifyDump } from "./dump-verification";
 import { logger } from "./log";
-import { notifyPanelBackupFailure, notifyPanelBackupRecovery } from "./notify";
+import {
+  notifyPanelBackupDrillFailure,
+  notifyPanelBackupDrillRecovery,
+  notifyPanelBackupFailure,
+  notifyPanelBackupRecovery,
+} from "./notify";
 
 const CHECK_MS = 5 * 60_000;
 const INTERRUPTED_MS = 30 * 60_000;
 const FAILURES_KEPT_MS = 14 * 24 * 3_600_000;
+/** A copy is not drilled while it is new: the point is the copy months later. */
+const DRILL_MIN_AGE_MS = 24 * 3_600_000;
 
 /**
  * The container behind DATABASE_URL, found by the loopback port it publishes.
@@ -112,6 +123,8 @@ async function copyPanel(id: string, directory: string): Promise<void> {
       sizeBytes: dump.output.length,
       checksum: createHash("sha256").update(dump.output).digest("hex"),
       verifiedAt: new Date(),
+      sourceImage: source.Image,
+      tableCounts: expected,
       note: describeVerifiedRestore(expected),
     });
     logger.info({ backupId: id, destination: s3 ? "s3" : "local" }, "panel backup verified");
@@ -178,6 +191,61 @@ export async function runPanelBackups(directory: string, now = new Date()): Prom
 }
 
 /**
+ * Restores the oldest off-site copy that has not been drilled, into a throwaway
+ * server, and compares every table with the counts taken when the copy was made.
+ * This is what proves the copy in the bucket is still the database it was made
+ * from: the host has moved on, and only the stored counts can be compared.
+ */
+export async function runPanelBackupDrill(now = new Date()): Promise<void> {
+  const db = getDb();
+  // A drill is a restore, not a copy: it must not hold the backup lock, or a
+  // long restore would delay the backup that is due.
+  await withAdvisoryLock(db, "panel-backup-drill", async () => {
+    const backup = await selectPanelBackupNeedingDrill(db);
+    if (!backup) return;
+    if (backup.createdAt.getTime() > now.getTime() - DRILL_MIN_AGE_MS) return;
+    if (!(await claimPanelBackupDrill(db, backup.id))) return;
+
+    const directory = await mkdtemp(join(tmpdir(), "enerthya-panel-drill-"));
+    try {
+      const s3 = s3ConfigFromEnv();
+      if (!s3 || !backup.storagePath?.startsWith(`s3://${s3.bucket}/`)) {
+        throw new Error("The bucket that holds this copy is not configured.");
+      }
+      const body = await getObject(s3, backup.storagePath.slice(`s3://${s3.bucket}/`.length));
+      const fileName = `${backup.id}.dump`;
+      await writeFile(join(directory, fileName), body);
+
+      const runtime = await connectRuntime();
+      if (!runtime) throw new Error("No container runtime answered.");
+      await verifyDump(runtime, {
+        id: backup.id,
+        directory,
+        fileName,
+        image: backup.sourceImage ?? "postgres:17-alpine",
+        expected: backup.tableCounts ?? [],
+      });
+
+      await finishPanelBackupDrill(db, backup.id, {
+        drillState: "succeeded",
+        drillNote: describeVerifiedRestore(backup.tableCounts ?? []),
+      });
+      logger.info({ backupId: backup.id }, "panel backup drill verified");
+      await notifyPanelBackupDrillRecovery(backup.id);
+    } catch (error) {
+      const note = error instanceof Error ? error.message : "The drill failed.";
+      await finishPanelBackupDrill(db, backup.id, {
+        drillState: "failed",
+        drillNote: note,
+      });
+      logger.error({ backupId: backup.id, error: note }, "panel backup drill failed");
+      await notifyPanelBackupDrillFailure(backup.id, note);
+    } finally {
+      await rm(directory, { recursive: true, force: true }).catch(() => undefined);
+    }
+  });
+}
+/**
  * Only an install sets the directory. A development worker has none, and the
  * database it points at is nobody's to copy.
  */
@@ -185,7 +253,12 @@ export function startPanelBackups(databaseUrl: string): ChannelListener | null {
   const directory = process.env.ENERTHYA_PANEL_BACKUP_DIR;
   if (!directory) return null;
   const run = () =>
-    void runPanelBackups(directory).catch((error: unknown) =>
+    void (async () => {
+      await runPanelBackups(directory);
+      // Off-site copies are restored on their own schedule, so a backup that is
+      // not due does not hold a drill back, and a drill never delays a copy.
+      await runPanelBackupDrill();
+    })().catch((error: unknown) =>
       logger.error(
         { error: error instanceof Error ? error.message : String(error) },
         "could not look for due panel backups",
