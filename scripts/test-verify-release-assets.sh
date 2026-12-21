@@ -67,4 +67,13 @@ if bash scripts/verify-release-assets.sh v1.2.3 "$root/does-not-exist.json" >/de
   exit 1
 fi
 
+cat >"$root/malformed.json" <<'JSON'
+{ not json
+JSON
+
+if bash scripts/verify-release-assets.sh v1.2.3 "$root/malformed.json" >/dev/null 2>&1; then
+  echo "expected a failure for malformed asset JSON" >&2
+  exit 1
+fi
+
 echo "verify-release-assets: ok"
