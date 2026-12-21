@@ -128,3 +128,13 @@ publishes releases with both the archive and checksum, so a test build cannot be
 **Can I rerun an artifact build?**
 Yes: run `Release artifact` with the existing tag. It reruns the checks, rebuilds from the tag,
 and reattaches the three assets with `--clobber`.
+
+## The release-check workflow
+
+`Release check` runs when release inputs change (the config, scripts, release workflows, this
+doc or `package.json`) and on `main`. It checks shell syntax and shellcheck, runs the verifier
+tests, runs the release-config tests, and validates the actual config. It does not build the
+panel; the full CI and the artifact job cover that.
+
+A failure here means a release script or the release policy is broken before a tag is built,
+not after.
