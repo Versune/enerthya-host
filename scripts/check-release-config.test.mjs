@@ -96,6 +96,14 @@ test("rejects a non-object section", () => {
   assert.throws(() => run(config({ "changelog-sections": sections })), /must be an object/);
 });
 
+test("rejects a section without a type", () => {
+  const sections = required.map((type) => ({ section: type, hidden: false }));
+  assert.throws(
+    () => run(config({ "changelog-sections": sections })),
+    /type must be a non-empty string/,
+  );
+});
+
 test("rejects invalid JSON", () => {
   assert.throws(() => run("{ not json"), /cannot read/);
 });
