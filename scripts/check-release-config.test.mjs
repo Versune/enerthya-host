@@ -104,6 +104,18 @@ test("rejects a section without a type", () => {
   );
 });
 
+test("rejects an empty section type", () => {
+  const sections = required.map((type) => ({
+    type: type === "feat" ? "" : type,
+    section: type,
+    hidden: false,
+  }));
+  assert.throws(
+    () => run(config({ "changelog-sections": sections })),
+    /type must be a non-empty string/,
+  );
+});
+
 test("rejects invalid JSON", () => {
   assert.throws(() => run("{ not json"), /cannot read/);
 });
