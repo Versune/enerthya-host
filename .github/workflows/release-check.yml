@@ -8,6 +8,7 @@ on:
       - "release-please-config.json"
       - "scripts/**"
       - ".github/workflows/release-*.yml"
+      - ".github/workflows/canary.yml"
       - "docs/releases.md"
       - "package.json"
   push:
