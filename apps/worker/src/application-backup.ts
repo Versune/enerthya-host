@@ -613,7 +613,12 @@ export async function runApplicationBackupDrill(backupId: string): Promise<void>
     await fail("Only a finished backup with a stored archive can be drilled.");
     return;
   }
-  if (!foldersMatch(folders.map((folder) => folder.path), backup.dataPaths)) {
+  if (
+    !foldersMatch(
+      folders.map((folder) => folder.path),
+      backup.dataPaths,
+    )
+  ) {
     await fail("The application's data folders changed since this backup; refusing the drill.");
     return;
   }

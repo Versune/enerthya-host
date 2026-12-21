@@ -80,7 +80,9 @@ vi.mock("@enerthya/core/s3", () => ({
 }));
 
 process.env.ENERTHYA_BACKUP_DIR = "/tmp/enerthya-application-backup-test";
-const { runApplicationBackup, runApplicationBackupDrill, runApplicationRestore } = await import("../src/application-backup");
+const { runApplicationBackup, runApplicationBackupDrill, runApplicationRestore } = await import(
+  "../src/application-backup"
+);
 const { manifestEntry, manifestHash } = await import("@enerthya/core/application-backup");
 
 const DIGEST = "a".repeat(64);
