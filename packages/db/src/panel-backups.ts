@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, inArray, lt } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNotNull, isNull, lt } from "drizzle-orm";
 import type { Database } from "./client";
 import { panelBackups } from "./schema";
 
@@ -98,4 +98,55 @@ export async function selectExpiredPanelBackups(
 
 export async function deletePanelBackup(db: Database, id: string): Promise<void> {
   await db.delete(panelBackups).where(eq(panelBackups.id, id));
+}
+
+/**
+ * The oldest verified off-site copy that has not passed a cross-host drill.
+ * Copies that were made before the counts were recorded stay out of rotation:
+ * there is nothing to compare against, and a restore is already proven when
+ * the copy was taken.
+ */
+export async function selectPanelBackupNeedingDrill(db: Database): Promise<PanelBackup | null> {
+  const [row] = await db
+    .select()
+    .from(panelBackups)
+    .where(
+      and(
+        eq(panelBackups.status, "succeeded"),
+        eq(panelBackups.destination, "s3"),
+        isNotNull(panelBackups.tableCounts),
+        isNull(panelBackups.drilledAt),
+      ),
+    )
+    .orderBy(asc(panelBackups.createdAt))
+    .limit(1);
+  return row ?? null;
+}
+
+/** Claims one off-site drill; only one worker may restore a copy at a time. */
+export async function claimPanelBackupDrill(db: Database, id: string): Promise<boolean> {
+  const rows = await db
+    .update(panelBackups)
+    .set({ drillState: "running", drillNote: "Running…", drilledAt: new Date() })
+    .where(
+      and(
+        eq(panelBackups.id, id),
+        eq(panelBackups.status, "succeeded"),
+        eq(panelBackups.destination, "s3"),
+        isNull(panelBackups.drillState),
+      ),
+    )
+    .returning({ id: panelBackups.id });
+  return rows.length > 0;
+}
+
+export async function finishPanelBackupDrill(
+  db: Database,
+  id: string,
+  values: { drillState: "succeeded" | "failed"; drillNote: string },
+): Promise<void> {
+  await db
+    .update(panelBackups)
+    .set({ ...values, drilledAt: new Date() })
+    .where(eq(panelBackups.id, id));
 }
