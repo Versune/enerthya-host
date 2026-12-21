@@ -1,0 +1,67 @@
+name: Canary prune
+
+# Keeps the canary stream from growing forever: the ten newest canaries stay, older
+# releases/tags and drafts older than seven days are deleted. The schedule prunes for
+# real; a manual run defaults to a dry run so a human can inspect the list first.
+on:
+  schedule:
+    - cron: "17 7 * * *"
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: Report what would be deleted
+        type: boolean
+        default: true
+
+permissions:
+  contents: write
+
+jobs:
+  prune:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Prune old canaries and stale drafts
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DRY_RUN: ${{ inputs.dry_run || false }}
+        run: |
+          set -euo pipefail
+          KEEP_CANARIES=10
+          STALE_DRAFT_DAYS=7
+
+          mapfile -t CANARIES < <(
+            gh release list --limit 100 --json tagName,createdAt \
+              --jq '.[] | select(.tagName | startswith("canary-")) | [.createdAt, .tagName] | @tsv' \
+              | sort -r
+          )
+          if [ "${#CANARIES[@]}" -gt "$KEEP_CANARIES" ]; then
+            for row in "${CANARIES[@]:KEEP_CANARIES}"; do
+              tag="$(printf '%s' "$row" | cut -f2)"
+              if [ "$DRY_RUN" = "true" ]; then
+                echo "would delete canary $tag"
+              else
+                gh release delete "$tag" --yes --cleanup-tag
+                echo "deleted canary $tag"
+              fi
+            done
+          fi
+
+          cutoff="$(date -u -d "$STALE_DRAFT_DAYS days ago" +%Y-%m-%dT%H:%M:%SZ)"
+          mapfile -t DRAFTS < <(
+            gh release list --limit 100 --json tagName,isDraft,createdAt \
+              --jq '.[] | select(.isDraft) | [.createdAt, .tagName] | @tsv' \
+              | sort -r
+          )
+          for row in "${DRAFTS[@]}"; do
+            created="$(printf '%s' "$row" | cut -f1)"
+            tag="$(printf '%s' "$row" | cut -f2)"
+            if [[ "$created" < "$cutoff" ]]; then
+              if [ "$DRY_RUN" = "true" ]; then
+                echo "would delete draft $tag ($created)"
+              else
+                gh release delete "$tag" --yes --cleanup-tag
+                echo "deleted draft $tag"
+              fi
+            fi
+          done
