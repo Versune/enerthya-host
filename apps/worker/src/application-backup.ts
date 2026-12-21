@@ -27,6 +27,8 @@ import {
   stopAndRemove,
 } from "@enerthya/core/runtime";
 import { deleteObject, getObject, putObject } from "@enerthya/core/s3";
+import { decryptSecret } from "@enerthya/core/crypto";
+import { registryServerAddress } from "@enerthya/core/registry";
 import {
   type ApplicationBackupFolder,
   type ApplicationBackupJobRow,
@@ -37,6 +39,7 @@ import {
   selectApplicationBackupFiles,
   selectApplicationBackupJob,
   selectApplicationServers,
+  selectEncryptedEnvVars,
   selectCrossHostDrillCandidate,
   updateApplicationBackup,
 } from "@enerthya/db";
@@ -238,28 +241,43 @@ async function containerManifests(
  * Restores the archive into throwaway volumes and compares every folder's
  * content digest. A file that cannot be read back is not a backup.
  */
-async function verifyArchive(
+type DrillVolume = { source: string; target: string };
+
+/** Volumes a drill restores into, named per backup so two runs cannot collide. */
+export function drillVolumes(
+  backupId: string,
+  folders: ApplicationBackupFolder[],
+): DrillVolume[] {
+  return folders.map((folder, index) => ({
+    source: `enerthya-verify-${backupId.slice(0, 8)}-${index}`,
+    target: folder.path,
+  }));
+}
+
+/**
+ * Restores the archive into the given volumes and compares every folder with
+ * the backup's manifest. The volumes stay in place so the caller can run the
+ * application against them; the caller removes them.
+ */
+async function restoreIntoVolumes(
   runtime: RuntimeConnection,
   backupId: string,
   folders: FolderPlan[],
   archive: Buffer,
   expected: ApplicationBackupFolder[],
+  volumes: DrillVolume[],
 ): Promise<void> {
-  const verifyVolumes = folders.map((folder, index) => ({
-    source: `enerthya-verify-${backupId.slice(0, 8)}-${index}`,
-    target: folder.path,
-  }));
   let helperId: string | null = null;
   let stageDir: string | null = null;
   try {
-    for (const volume of verifyVolumes) {
+    for (const volume of volumes) {
       await ensureVolume(runtime.client, volume.source, { "enerthya.verification": backupId });
     }
     stageDir = await stageFiles({ ...SCRIPTS, "archive.tar": archive });
     helperId = await startHelper(runtime, {
       name: "verify",
       backupId,
-      volumes: verifyVolumes.map((volume) => ({ source: volume.source, target: volume.target })),
+      volumes: volumes.map((volume) => ({ source: volume.source, target: volume.target })),
     });
     await uploadStaged(runtime, helperId, stageDir, [...Object.keys(SCRIPTS), "archive.tar"]);
 
@@ -278,15 +296,118 @@ async function verifyArchive(
       );
     }
 
-    const digests = await containerManifests(runtime, helperId, folders);
+    const digests = await containerManifests(runtime, helperId, expected);
     const mismatch = folderMismatch(expected, digests);
     if (mismatch) throw new Error(`Restore verification failed: ${mismatch}.`);
   } finally {
     if (helperId) await stopAndRemove(runtime.client, helperId).catch(() => undefined);
-    for (const volume of verifyVolumes) {
+    if (stageDir) await rm(stageDir, { recursive: true, force: true }).catch(() => undefined);
+  }
+}
+
+/** Folder-only drill: restores into throwaway volumes and removes them again. */
+async function verifyArchive(
+  runtime: RuntimeConnection,
+  backupId: string,
+  folders: FolderPlan[],
+  archive: Buffer,
+  expected: ApplicationBackupFolder[],
+): Promise<void> {
+  const volumes = drillVolumes(backupId, expected);
+  try {
+    await restoreIntoVolumes(runtime, backupId, folders, archive, expected, volumes);
+  } finally {
+    for (const volume of volumes) {
       await removeVolume(runtime.client, volume.source).catch(() => undefined);
     }
-    if (stageDir) await rm(stageDir, { recursive: true, force: true }).catch(() => undefined);
+  }
+}
+
+/** Why the application cannot be started against the restored volumes. */
+function whyNotRecreated(backup: ApplicationBackupJobRow): string {
+  if (!backup.dockerImage) return "the application has no image";
+  if (backup.volumes?.length) return "the application has host bind mounts";
+  return "it has no image to recreate";
+}
+
+function canRecreateContainers(backup: ApplicationBackupJobRow): boolean {
+  return Boolean(backup.dockerImage) && !backup.volumes?.length;
+}
+
+/**
+ * Starts the application on the restored volumes with its image, registry
+ * credentials and runtime env vars, and waits until every container stays
+ * running. That is the difference between "the files are there" and "the
+ * application runs from this backup". Containers and volumes are removed by
+ * the caller.
+ */
+async function recreateContainers(
+  runtime: RuntimeConnection,
+  db: Database,
+  backup: ApplicationBackupJobRow,
+  volumes: DrillVolume[],
+): Promise<string> {
+  if (!backup.dockerImage) throw new Error(whyNotRecreated(backup));
+
+  const env = (await selectEncryptedEnvVars(db, backup.applicationId)).map(
+    (row) => `${row.key}=${decryptSecret(row.valueEncrypted)}`,
+  );
+  const auth =
+    backup.registryUsername && backup.registryTokenEncrypted
+      ? {
+          username: backup.registryUsername,
+          password: decryptSecret(backup.registryTokenEncrypted),
+          serveraddress: registryServerAddress(backup.dockerImage!),
+        }
+      : undefined;
+
+  await pullImage(runtime.client, backup.dockerImage, auth);
+
+  const containers: string[] = [];
+  const replicas = Math.max(1, backup.replicas ?? 1);
+  try {
+    for (let index = 0; index < replicas; index += 1) {
+      const created = await runtime.client.createContainer({
+        name: `enerthya-drill-${backup.id.slice(0, 8)}-${index}`,
+        Image: backup.dockerImage,
+        Env: env,
+        Volumes: Object.fromEntries(volumes.map((volume) => [volume.source, {}])),
+        HostConfig: { Binds: volumes.map((volume) => `${volume.source}:${volume.target}`) },
+      });
+      containers.push(created.id);
+      await runtime.client.getContainer(created.id).start();
+    }
+
+    // The container must come up and not die immediately; whether it later
+    // needs an external database is not this drill's business.
+    const deadline = Date.now() + 30_000;
+    while (Date.now() < deadline) {
+      const inspected = await Promise.all(
+        containers.map(async (id) => runtime.client.getContainer(id).inspect()),
+      );
+      const exited = inspected.find(
+        (info) => info.State.Status !== "running" || info.State.ExitCode !== 0,
+      );
+      if (exited) {
+        const logs = await runtime.client
+          .getContainer(exited.Id)
+          .logs({ stdout: true, stderr: true, tail: 50 })
+          .catch(() => Buffer.alloc(0));
+        throw new Error(
+          `The recreated container exited: ${logs.toString().slice(-500).trim()}`,
+        );
+      }
+      if (inspected.every((info) => info.State.Running && !info.State.Restarting)) {
+        return `${inspected.length} container(s) running`;
+      }
+      await new Promise((resolve) => setTimeout(resolve, 2_000));
+    }
+    throw new Error("The recreated containers did not all start in 30 seconds.");
+  } finally {
+    for (const id of containers) {
+      await runtime.client.getContainer(id).stop({ t: 5 }).catch(() => undefined);
+      await runtime.client.getContainer(id).remove({ force: true }).catch(() => undefined);
+    }
   }
 }
 
@@ -652,8 +773,10 @@ export async function runApplicationBackupDrill(
     drillServerId: targetServer.id ?? "host",
   });
 
+  const volumes = drillVolumes(backupId, folders);
+  let runtime: RuntimeConnection | null = null;
   try {
-    const runtime = await connectServerById(targetServer.id);
+    runtime = await connectServerById(targetServer.id);
     await ensureHelperImage(runtime);
     const archive = await readStoredArchive(
       backup.storagePath,
@@ -661,14 +784,24 @@ export async function runApplicationBackupDrill(
       backup.organizationId,
     );
     const plan = folders.map((folder) => ({ path: folder.path, volume: folder.volume }));
-    await verifyArchive(runtime, backupId, plan, archive, folders);
+    for (const volume of volumes) {
+      await ensureVolume(runtime.client, volume.source, {
+        "enerthya.verification": backupId,
+      });
+    }
+    await restoreIntoVolumes(runtime, backupId, plan, archive, folders, volumes);
+
+    const description = describeApplicationBackup(folders);
+    const drillNote = canRecreateContainers(backup)
+      ? `${description} on ${targetServer.name} (${await recreateContainers(runtime, db, backup, volumes)})`
+      : `${description} on ${targetServer.name} (containers not recreated: ${whyNotRecreated(backup)})`;
     await updateApplicationBackup(db, backupId, {
       drillState: "succeeded",
       drilledAt: new Date(),
-      drillNote: `${describeApplicationBackup(folders)} on ${targetServer.name}`,
+      drillNote,
       drillServerId: targetServer.id ?? "host",
     });
-    logger.info({ backupId, target: targetServer.name }, "application backup drill verified");
+    logger.info({ backupId, target: targetServer.name, drillNote }, "application backup drill verified");
     await notifyApplicationBackupDrillRecovery(backupId);
   } catch (error) {
     const note = error instanceof Error ? error.message : "The drill failed.";
@@ -684,6 +817,12 @@ export async function runApplicationBackupDrill(
     );
     await notifyApplicationBackupDrillFailure(backupId, note);
     throw error;
+  } finally {
+    if (runtime) {
+      for (const volume of volumes) {
+        await removeVolume(runtime.client, volume.source).catch(() => undefined);
+      }
+    }
   }
 }
 
