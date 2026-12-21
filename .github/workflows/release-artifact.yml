@@ -68,6 +68,7 @@ jobs:
 
       # A tag that does not match the package version produces an installer
       # pointing at the wrong code, so stop before building anything.
+      # The tag is the contract with package.json and the release notes.
       - name: Check tag matches package version
         run: bash scripts/check-tag-version.sh "$TAG" package.json
 
@@ -190,6 +191,7 @@ jobs:
 
       # The installer retries a 404 because the tag and its assets are not
       # atomic. Prove the three files are there before reporting success.
+      # The release contract is exactly three files; anything else is a bug.
       - name: Verify the release carries every asset
         run: |
           set -euo pipefail
