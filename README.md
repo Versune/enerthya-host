@@ -106,13 +106,15 @@ pnpm db:studio
 
 ## Releases
 
-Versions follow Conventional Commits. On every push to `main`, release-please opens (or updates) a
-release PR with the next version and the changelog; merging that PR tags `vX.Y.Z`, writes
-`CHANGELOG.md` and publishes the GitHub release. A second workflow then builds the standalone
-server and the container image, then attaches `enerthya-host-vX.Y.Z.tar.gz`, `SHA256SUMS` and
-`IMAGE`, the digest of the image published to GHCR. The installer verifies the archive and pulls
-the image by digest, with a local build as the fallback. After the assets are attached, the workflow
-starts the CDN sync when `CDN_SYNC_TOKEN` is configured; the CDN also lags behind GitHub by up to about an hour.
+Versions are cut from a `vX.Y.Z` tag: the `Stable release` workflow creates a draft with the
+commits since the previous release, then `Release artifact` builds the standalone server and the
+container image, attaches `enerthya-host-vX.Y.Z.tar.gz`, `SHA256SUMS` and `IMAGE` (the image
+digest published to GHCR), verifies the assets and publishes the draft. A failed run leaves a
+draft, never a public release without assets. The daily `Canary release` workflow publishes a
+GitHub prerelease with the same assets, without touching `latest` or the CDN. The installer
+verifies the archive and pulls the image by digest, with a local build as the fallback. After the
+assets are attached, the workflow starts the CDN sync when `CDN_SYNC_TOKEN` is configured; the CDN
+also lags behind GitHub by up to about an hour.
 
 Nothing is published by hand, and `./install.sh --version vX.Y.Z` pins an older release.
 

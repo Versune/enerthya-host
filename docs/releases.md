@@ -1,53 +1,42 @@
 # Releases
 
-Enerthya Host is released with [release-please](https://github.com/googleapis/release-please)
-and a small artifact workflow. The goal is that a release is reproducible, its assets are
-verified, and the changelog shows every meaningful commit — not only features and fixes.
+Enerthya Host has two automated paths: a daily canary (a GitHub prerelease, never stable and
+never on the CDN) and stable releases cut from a `vX.Y.Z` tag (draft → verified artifact →
+publish). The goal is reproducible releases, verified assets, and notes that list the commits.
 
-## The path from `main` to a release
+## Stable releases
 
-1. **Conventional commits on `main`.** release-please reads the commit history and decides the
-   next version: `fix` patches, `feat` minors, breaking changes majors (with the project's
-   pre-major rules). `test`, `docs`, `chore`, `refactor`, `style`, `build` and `ci` are part of
-   the changelog too.
-2. **Release pull request.** release-please opens or updates a release PR with the new version,
-   the changelog and the manifest bump. Merging that PR tags the release and publishes the
-   GitHub release.
-3. **Artifact build.** `.github/workflows/release-artifact.yml` runs on the release being
-   published. It first runs the full check suite (lint, typecheck, tests), then verifies the
-   tag matches `package.json`, stages the release, builds the Docker image from the staged tree,
+1. **Tag or dispatch.** Push a `vX.Y.Z` tag, or run `Stable release` → `workflow_dispatch` with
+   an existing tag.
+2. **Draft with notes.** `stable-release.yml` checks the tag against `package.json` and creates a
+   **draft** release with the commits since the previous stable tag and a Full Changelog compare.
+3. **Build and verify.** It triggers `release-artifact.yml` with `publish=true`. That workflow runs
+   the full checks (lint, typecheck, tests), verifies the tag, stages the release, builds and
    publishes the image by digest, creates the archive with reproducible metadata, attaches
-   `enerthya-host-vX.Y.Z.tar.gz`, `SHA256SUMS` and `IMAGE`, and verifies the asset set.
-4. **CDN.** For stable releases, the workflow starts the CDN sync (and the CDN's ten-minute
-   schedule is the fallback). The CDN only copies stable, non-draft, non-prerelease releases
-   that have both the archive and its checksum; it keeps the three newest and updates
-   `versions.json`/`latest`.
+   `enerthya-host-vX.Y.Z.tar.gz`, `SHA256SUMS` and `IMAGE`, and verifies the exact asset set.
+4. **Publish and sync.** After the assets are verified, the artifact job publishes the draft and
+   starts the CDN sync. If anything fails, the draft remains: nothing public is published without
+   assets. Re-run the stable workflow (it updates the draft) or the artifact to retry.
 
-The artifact workflow can be rerun manually for an existing tag
-(`Release artifact` → `workflow_dispatch` → tag). It reattaches the same three assets with
-`--clobber` and re-runs the checks.
+The artifact workflow can be rerun manually for an existing tag (`Release artifact` → tag, with
+`publish` optional). It reattaches the same three assets with `--clobber` and re-runs the checks.
 
-## Changelog sections
+## Canary and prereleases
 
-`release-please-config.json` declares a section for every conventional type we use:
+`.github/workflows/canary.yml` runs daily at 06:41 UTC and on manual dispatch. It runs the same
+checks, stages/boots the artifact, builds and pushes a canary image, and publishes a GitHub
+prerelease (`canary-<timestamp>-<run_id>`) with the archive, `SHA256SUMS` and `IMAGE`. Its notes
+list the commits since the last stable tag and a compare link.
 
-| Type | Section |
-| --- | --- |
-| `feat` | Features |
-| `fix` | Bug Fixes |
-| `perf` | Performance Improvements |
-| `revert` | Reverts |
-| `test` | Tests |
-| `docs` | Documentation |
-| `chore` | Chores |
-| `refactor` | Code Refactoring |
-| `style` | Styles |
-| `build` | Build System |
-| `ci` | Continuous Integration |
+A canary is not a stable release: it does not move `latest`, does not update the CDN (the CDN
+sync skips prereleases) and does not create a stable version. Use its assets to test.
 
-That is why a release can contain 30+ small commits and still have a readable changelog: the
-commits are grouped by type, not collapsed into one line. The project prefers small logical
-commits; release PRs may therefore carry many of them.
+## CDN
+
+The CDN sync script (`Versune/enerthya-cdn`) selects releases that are not drafts or
+prereleases and that have both the archive and `SHA256SUMS`; it keeps the three newest and
+updates `files/versions.json` and `files/releases.json`. A GitHub prerelease therefore stays on
+the GitHub release and does not become the CDN `latest`.
 
 ## Artifacts
 
@@ -73,45 +62,27 @@ DIGEST=$(cat IMAGE)
 docker pull "ghcr.io/versune/enerthya-host${DIGEST}"
 ```
 
-The artifact job fails if the tag does not match `package.json`, if the staged tree is missing
-a path the installer needs, if the server does not answer `/api/health`, or if the release does
-not carry exactly the three assets.
-
-## Canary and prereleases
-
-`.github/workflows/canary.yml` runs daily at 06:41 UTC and on manual dispatch. It runs the
-same checks, stages/boots the artifact, builds and pushes a canary image, and publishes a
-GitHub prerelease (`canary-<timestamp>-<run_id>`) with the archive, `SHA256SUMS` and `IMAGE`.
-
-A canary is not a stable release: it does not move `latest`, does not update the CDN (the CDN
-sync skips prereleases) and does not create a stable version. Use its assets to test; the
-stable path remains release-please + `release-artifact.yml`. The canary notes list the commits
-since the last stable tag and a compare link.
-
-## CDN and prereleases
-
-The CDN sync script (`Versune/enerthya-cdn`) selects releases that are not drafts or
-prereleases and that have both the archive and `SHA256SUMS`; it keeps the three newest and
-updates `files/versions.json` and `files/releases.json`. A GitHub prerelease therefore stays
-on the GitHub release and does not become the CDN `latest`. This process does not create
-canary/prerelease releases; if that changes, the CDN filter and the `versions.json` semantics
-need a deliberate change, not just a new workflow.
+The artifact job fails if the tag does not match `package.json`, if the staged tree is missing a
+path the installer needs, if the server does not answer `/api/health`, or if the release does not
+carry exactly the three assets.
 
 ## Checks and troubleshooting
 
-The `Release check` workflow runs on changes that can affect releases: shell syntax and
-shellcheck for the scripts, tests for the asset/tag verifiers, tests for the release-config
-checker, and the config itself.
+`Release check` runs on changes that can affect releases: shell syntax and shellcheck for the
+scripts and tests for the asset/tag verifiers. It does not build the panel; the full CI and the
+artifact job cover that.
 
-- **Tag mismatch:** the release PR version and the git tag must agree; the artifact job stops
-  before building.
+- **Tag mismatch:** the tag and `package.json` must agree; the stable/artifact jobs stop before
+  building or publishing.
 - **Missing/extra asset:** the verifier compares the exact set (`IMAGE`, `SHA256SUMS`,
   `enerthya-host-vX.Y.Z.tar.gz`); rerun the artifact workflow for the tag after fixing the
   release.
+- **Draft left after a failure:** the artifact run failed before publishing; inspect its log and
+  re-run the stable/artifact workflow. Drafts are not public and stay off the CDN.
 - **CDN not updated:** the sync runs every ten minutes and can be started manually in
   `Versune/enerthya-cdn`; without `CDN_SYNC_TOKEN` the schedule still picks the release up.
-- **No release PR:** check that the commits are conventional and that the release-please
-  workflow/permission is intact; a `test:`/`docs:` commit still counts for the changelog now.
+- **No stable release:** a tag must exist and the stable workflow plus the artifact run must
+  succeed. A draft is not a public release.
 
 ## Quick verification
 
@@ -138,28 +109,28 @@ publishes releases with both the archive and checksum, so a test build cannot be
 
 **Can I rerun an artifact build?**
 Yes: run `Release artifact` with the existing tag. It reruns the checks, rebuilds from the tag,
-and reattaches the three assets with `--clobber`.
+and reattaches the three assets with `--clobber`. For a stable release, the stable workflow can
+recreate/publish the draft after a failed attempt.
 
 ## The release-check workflow
 
-`Release check` runs when release inputs change (the config, scripts, release workflows, this
-doc or `package.json`) and on `main`. It checks shell syntax and shellcheck, runs the verifier
-tests, runs the release-config tests, and validates the actual config. It does not build the
-panel; the full CI and the artifact job cover that.
+`Release check` runs when release inputs change (scripts, release workflows, this doc or
+`package.json`) and on `main`. It checks shell syntax and shellcheck, runs the verifier tests, and
+validates the scripts. It does not build the panel; the full CI and the artifact job cover that.
 
-A failure here means a release script or the release policy is broken before a tag is built,
-not after.
+A failure here means a release script or the release policy is broken before a tag is built, not
+after.
 
 ## Commit granularity
 
-The project prefers small, logical commits: one coherent change per commit, with tests or a
-clear reason when a change is not testable. Release PRs can therefore contain many commits;
-release-please groups them by type in the changelog. A PR that is one logical change can be
-smaller; the rule is about reviewability, not a minimum for every diff.
+The project prefers small, logical commits: one coherent change per commit, with tests or a clear
+reason when a change is not testable. Stable notes list the commits since the previous tag, so a
+release can contain many small commits without a separate changelog file. A PR that is one logical
+change can be smaller; the rule is about reviewability, not a minimum for every diff.
 
 ## Release checklist
 
-- [ ] Commits are conventional and the intended bump is clear.
-- [ ] The release PR changelog includes the sections you expect.
-- [ ] The artifact job passes verification before the release is treated as ready.
-- [ ] The CDN shows the new stable version (or the sync is running).
+- [ ] The commit range is what you expect and the version/tag is correct.
+- [ ] The stable workflow creates a draft (not a public release) and the artifact passes.
+- [ ] The artifact publishes the draft and the CDN shows the new stable version (or the sync is running).
+- [ ] A canary, if used, is a prerelease and does not affect `latest`/the CDN.
