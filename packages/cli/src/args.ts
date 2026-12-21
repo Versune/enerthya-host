@@ -16,6 +16,7 @@ export type Parsed =
   | { name: "databases"; json: boolean }
   | { name: "backups"; target: string; limit?: number; json: boolean }
   | { name: "restore-backup"; backup: string; json: boolean; confirm: boolean }
+  | { name: "drill-backup"; backup: string; json: boolean }
   | { name: "app-backups"; target: string; limit?: number; json: boolean }
   | { name: "deploy"; target: string; json: boolean }
   | { name: "rollback"; target: string; json: boolean };
@@ -96,6 +97,12 @@ const specs: Record<string, Spec> = {
     positionals: 1,
     missing: "restore-backup needs a backup id.",
     extra: "restore-backup takes one backup id.",
+  },
+  "drill-backup": {
+    options: { json: jsonOption },
+    positionals: 1,
+    missing: "drill-backup needs a backup id.",
+    extra: "drill-backup takes one backup id.",
   },
   "app-backups": {
     options: { json: jsonOption, limit: limitOption },
@@ -241,6 +248,8 @@ export function parseCommand(argv: string[]): Parsed {
         json,
         confirm,
       };
+    case "drill-backup":
+      return { name: "drill-backup", backup: positionals[0], json };
     case "app-backups":
       return {
         name: "app-backups",

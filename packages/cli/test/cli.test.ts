@@ -380,6 +380,19 @@ describe("panel commands", () => {
     ).toBe(false);
   });
 
+  it("15. queues a backup drill without a confirm flag", async () => {
+    const result = await run(["drill-backup", "b1", "--json"], {
+      drill_application_backup: {
+        id: "b1",
+        drillState: "queued",
+        next: "Read it with app-backups --json.",
+      },
+    });
+    expect(result.code).toBe(0);
+    expect(argsOf(result.seen, "drill_application_backup")).toEqual({ backup_id: "b1" });
+    expect(JSON.parse(result.out)).toMatchObject({ id: "b1", drillState: "queued" });
+  });
+
   it("11. prints the help text", async () => {
     const result = await run(["help"], {});
     expect(result.code).toBe(0);
