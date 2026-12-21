@@ -113,3 +113,18 @@ tar -tzf enerthya-host-vX.Y.Z.tar.gz | sed -n "1,20p"
 
 For a published release, download the archive and checksum from the release page, verify the
 checksum, then compare the image digest in `IMAGE` with the one shown by `docker pull`/GHCR.
+
+## FAQ
+
+**Why exactly three assets?**
+The installer needs the archive and its checksum; the image is pulled by digest from GHCR. Extra
+assets are useful for debugging, but the release contract stays small and the verifier can
+enforce it.
+
+**Why does the CDN not show a prerelease?**
+The CDN is the stable distribution channel. Its sync script skips drafts/prereleases and only
+publishes releases with both the archive and checksum, so a test build cannot become `latest`.
+
+**Can I rerun an artifact build?**
+Yes: run `Release artifact` with the existing tag. It reruns the checks, rebuilds from the tag,
+and reattaches the three assets with `--clobber`.
