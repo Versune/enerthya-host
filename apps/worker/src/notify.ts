@@ -272,6 +272,39 @@ export function notifyApplicationBackupRecovery(applicationId: string): Promise<
   return reportRecovery(applicationBackupKey(applicationId));
 }
 
+const applicationBackupDrillKey = (backupId: string) => `backup:application:drill:${backupId}`;
+
+/** A drill on another host failed; repeat once a day until one succeeds. */
+export async function notifyApplicationBackupDrillFailure(
+  backupId: string,
+  error: string,
+): Promise<void> {
+  const backup = await selectApplicationBackupJob(getDb(), backupId).catch(() => null);
+  if (!backup) return;
+  await reportLasting(
+    applicationBackupDrillKey(backupId),
+    { applicationId: backup.applicationId },
+    {
+      event: "backup.failed",
+      title: "Backup drill failed",
+      subject: backup.applicationName,
+      error,
+      footnote: REPEATS,
+      path: `/applications/${backup.applicationId}/backups`,
+      data: {
+        applicationName: backup.applicationName,
+        applicationId: backup.applicationId,
+        backupId,
+        drill: "true",
+      },
+    },
+  );
+}
+
+export function notifyApplicationBackupDrillRecovery(backupId: string): Promise<void> {
+  return reportRecovery(applicationBackupDrillKey(backupId));
+}
+
 /** The copy of the panel holds every organization, so it is the install's to hear. */
 export function notifyPanelBackupFailure(backupId: string, error: string): Promise<void> {
   return reportLasting(PANEL_KEY, "install", {
