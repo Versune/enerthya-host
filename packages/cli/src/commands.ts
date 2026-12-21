@@ -502,9 +502,7 @@ async function drillBackup(
   });
   const data = parseData(drillBackupSchema, outcome.data);
   if (parsed.json) return renderJson(outcome.data);
-  return [`Drill ${data.id} queued.`, "", data.next ?? ""]
-    .filter((line) => line !== "")
-    .join("\n");
+  return [`Drill ${data.id} queued.`, "", data.next ?? ""].filter((line) => line !== "").join("\n");
 }
 
 export async function execute(
