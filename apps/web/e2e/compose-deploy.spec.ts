@@ -210,6 +210,44 @@ test("the compose example reaches healthy services and answers on its entry port
       }).trim(),
     ).toBe("kept");
     await expect.poll(() => visit("https"), { timeout: 30_000 }).toBe("200");
+
+    // A finished backup can be drilled without stopping the stack. The compose
+    // stack has a data volume, so the archive is real; the drill restores it
+    // into throwaway volumes and checks the application is still answering.
+    const created = await page.request.post(`/api/applications/${applicationId}/backups`);
+    expect(created.status()).toBe(202);
+    const { id: backupId } = (await created.json()) as { id: string };
+    const backupRow = () =>
+      db.query.applicationBackups.findFirst({
+        where: (table, { eq }) => eq(table.id, backupId),
+      });
+
+    await expect
+      .poll(async () => (await backupRow())?.status, {
+        timeout: 180_000,
+        intervals: [2_000],
+      })
+      .toBe("succeeded");
+    const finished = await backupRow();
+    expect(finished?.storagePath).toBeTruthy();
+    expect(finished?.folders?.length ?? 0).toBeGreaterThan(0);
+
+    const drilled = await page.request.post(`/api/application-backups/${backupId}/drill`);
+    expect(drilled.status()).toBe(202);
+    expect((await drilled.json()).drillState).toBe("queued");
+    await expect
+      .poll(async () => (await backupRow())?.drillState, {
+        timeout: 180_000,
+        intervals: [2_000],
+      })
+      .toBe("succeeded");
+    expect((await backupRow())?.drillNote).toBeTruthy();
+
+    // The drill used throwaway volumes; the stack is still answering.
+    expect(visit("https")).toBe("200");
+
+    await page.goto(`/applications/${applicationId}/backups`);
+    await expect(page.getByText(/Drill succeeded/)).toBeVisible({ timeout: 30_000 });
   } finally {
     await db.$client.end();
   }
