@@ -35,6 +35,14 @@ export type ApplicationBackupJobRow = {
   serverId: string | null;
   /** Its name, for a drill that says where it restored. */
   serverName: string | null;
+  /** The image the application runs; without it the drill cannot recreate it. */
+  dockerImage: string | null;
+  replicas: number;
+  /** Host bind mounts, which are not part of the backup and cannot be recreated. */
+  volumes: { source: string; target: string }[] | null;
+  registryUsername: string | null;
+  registryTokenEncrypted: string | null;
+  registryHost: string | null;
   /** The folders the application keeps today. */
   dataPaths: string[] | null;
   status: (typeof applicationBackups.$inferSelect)["status"];
@@ -155,6 +163,12 @@ export async function selectApplicationBackupJob(
       organizationId: projects.organizationId,
       serverId: applications.serverId,
       serverName: servers.name,
+      dockerImage: applications.dockerImage,
+      replicas: applications.replicas,
+      volumes: applications.volumes,
+      registryUsername: applications.registryUsername,
+      registryTokenEncrypted: applications.registryTokenEncrypted,
+      registryHost: applications.registryHost,
       dataPaths: applications.dataPaths,
       status: applicationBackups.status,
       destination: applicationBackups.destination,
