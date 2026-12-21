@@ -28,6 +28,12 @@ const notifyRecovery = vi.fn(async (_id: string) => undefined);
 const notifyDrillFailure = vi.fn(async (_id: string, _error?: string) => undefined);
 const notifyDrillRecovery = vi.fn(async (_id: string) => undefined);
 const selectApplicationServers = vi.fn(async (_db: unknown, _applicationId: string) => []);
+const selectEncryptedEnvVars = vi.fn(
+  async (
+    _db: unknown,
+    _applicationId: string,
+  ): Promise<{ key: string; valueEncrypted: string; isBuildTime: boolean }[]> => [],
+);
 const selectCrossHostCandidate = vi.fn(
   async (
     _db: unknown,
@@ -60,6 +66,8 @@ vi.mock("@enerthya/db", () => ({
   selectStorageProviderForOrganization: vi.fn(async () => null),
   selectApplicationServers: (db: unknown, applicationId: string) =>
     selectApplicationServers(db, applicationId),
+  selectEncryptedEnvVars: (db: unknown, applicationId: string) =>
+    selectEncryptedEnvVars(db, applicationId),
   selectCrossHostDrillCandidate: (db: unknown, now: Date) => selectCrossHostCandidate(db, now),
   claimApplicationBackupDrill: (db: unknown, id: string) => claimDrill(db, id),
 }));
@@ -128,6 +136,12 @@ const storedJob = {
   ...baseJob,
   status: "succeeded" as const,
   storagePath: "/tmp/fake.tar",
+  dockerImage: null,
+  replicas: 1,
+  volumes: null,
+  registryUsername: null,
+  registryTokenEncrypted: null,
+  registryHost: null,
   folders: [
     { path: "/data", volume: "enerthya-app-app-1-data", files: 1, bytes: 5, manifestHash: HASH },
   ],
@@ -366,11 +380,28 @@ describe("runApplicationBackupDrill", () => {
         stream.on("error", reject);
       }),
   );
+  const containers = new Map<string, Record<string, ReturnType<typeof vi.fn>>>();
+  const container = (id: string) => {
+    let entry = containers.get(id);
+    if (!entry) {
+      entry = {
+        start: vi.fn(async () => undefined),
+        stop: vi.fn(async () => undefined),
+        remove: vi.fn(async () => undefined),
+        inspect: vi.fn(async () => ({
+          State: { Status: "running", Running: true, ExitCode: 0, Restarting: false },
+        })),
+        logs: vi.fn(async () => Buffer.alloc(0)),
+        putArchive,
+      };
+      containers.set(id, entry);
+    }
+    return entry;
+  };
   const docker = {
-    getContainer: vi.fn(() => ({
-      stop: vi.fn(async () => undefined),
-      start: vi.fn(async () => undefined),
-      putArchive,
+    getContainer: vi.fn((id: string) => container(id)),
+    createContainer: vi.fn(async (config: { name: string }) => ({
+      id: `container-${config.name}`,
     })),
   };
 
@@ -430,13 +461,67 @@ describe("runApplicationBackupDrill", () => {
         "b1",
         expect.objectContaining({
           drillState: "succeeded",
-          drillNote: "1 file (5 B) across 1 data folder on this host",
+          drillNote:
+            "1 file (5 B) across 1 data folder on this host (containers not recreated: the application has no image)",
           drillServerId: "host",
           drilledAt: expect.any(Date),
         }),
       );
       expect(listApplicationContainers).not.toHaveBeenCalled();
       expect(stopAndRemove).toHaveBeenCalledWith(docker, "helper-1");
+      expect(removeVolume).toHaveBeenCalled();
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("recreates the application on the restored volumes and removes it after", async () => {
+    const dir = await mkdtemp(join(tmpdir(), "enerthya-drill-recreate-"));
+    const archivePath = join(dir, "drill.tar");
+    await writeFile(archivePath, "archive bytes");
+    try {
+      selectJob.mockResolvedValue({
+        ...storedJob,
+        storagePath: archivePath,
+        dockerImage: "ghcr.io/example/app:latest",
+        volumes: null,
+      });
+      selectEncryptedEnvVars.mockResolvedValue([
+        { key: "DATABASE_URL", valueEncrypted: "plain-value", isBuildTime: false },
+      ]);
+      execCapture.mockImplementation(
+        async (_client: unknown, _container: string, command: string[]) => {
+          if (command.includes("/tmp/manifest.sh")) {
+            return { code: 0, output: Buffer.from(`${FILE_LINE}\n`) };
+          }
+          return { code: 0, output: Buffer.alloc(0) };
+        },
+      );
+
+      await runApplicationBackupDrill("b1");
+
+      expect(docker.createContainer).toHaveBeenCalledWith(
+        expect.objectContaining({
+          Image: "ghcr.io/example/app:latest",
+          Env: expect.arrayContaining(["DATABASE_URL=plain-value"]),
+          HostConfig: expect.objectContaining({
+            Binds: expect.arrayContaining([expect.stringMatching(/^enerthya-verify-b1-0:/)]),
+          }),
+        }),
+      );
+      const recreated = [...containers.entries()].filter(([id]) =>
+        id.startsWith("container-enerthya-drill-"),
+      );
+      expect(recreated).toHaveLength(1);
+      expect(recreated[0][1].remove.mock.calls.length).toBe(1);
+      expect(updateBackup).toHaveBeenCalledWith(
+        expect.anything(),
+        "b1",
+        expect.objectContaining({
+          drillState: "succeeded",
+          drillNote: expect.stringContaining("1 container(s) running"),
+        }),
+      );
       expect(removeVolume).toHaveBeenCalled();
     } finally {
       await rm(dir, { recursive: true, force: true });
