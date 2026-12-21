@@ -585,6 +585,72 @@ export async function runApplicationRestore(backupId: string): Promise<void> {
   }
 }
 
+/**
+ * Checks a finished backup by restoring its stored archive into throwaway
+ * volumes and comparing every folder. It does not stop the application or touch
+ * its volumes; the result is recorded on the backup row for the next run.
+ */
+export async function runApplicationBackupDrill(backupId: string): Promise<void> {
+  const db = getDb();
+  const backup = await selectApplicationBackupJob(db, backupId);
+  if (!backup) return;
+
+  const fail = async (note: string): Promise<never> => {
+    await updateApplicationBackup(db, backupId, {
+      drillState: "failed",
+      drilledAt: new Date(),
+      drillNote: note,
+    });
+    throw new Error(note);
+  };
+
+  if (backup.status !== "succeeded" || !backup.storagePath || !backup.folders?.length) {
+    await fail("Only a finished backup with a stored archive can be drilled.");
+    return;
+  }
+  const folders = backup.folders;
+  if (!folders) {
+    await fail("Only a finished backup with a stored archive can be drilled.");
+    return;
+  }
+  if (!foldersMatch(folders.map((folder) => folder.path), backup.dataPaths)) {
+    await fail("The application's data folders changed since this backup; refusing the drill.");
+    return;
+  }
+
+  await updateApplicationBackup(db, backupId, {
+    drillState: "running",
+    drilledAt: new Date(),
+    drillNote: "Running…",
+  });
+
+  try {
+    const runtime = await connectServerById(backup.serverId);
+    await ensureHelperImage(runtime);
+    const archive = await readStoredArchive(
+      backup.storagePath,
+      backup.destination,
+      backup.organizationId,
+    );
+    const plan = folders.map((folder) => ({ path: folder.path, volume: folder.volume }));
+    await verifyArchive(runtime, backupId, plan, archive, folders);
+    await updateApplicationBackup(db, backupId, {
+      drillState: "succeeded",
+      drilledAt: new Date(),
+      drillNote: describeApplicationBackup(folders),
+    });
+    logger.info({ backupId }, "application backup drill verified");
+  } catch (error) {
+    const note = error instanceof Error ? error.message : "The drill failed.";
+    await updateApplicationBackup(db, backupId, {
+      drillState: "failed",
+      drilledAt: new Date(),
+      drillNote: note,
+    });
+    throw error;
+  }
+}
+
 /** Removes every stored archive of an application, before its row is deleted. */
 export async function deleteApplicationBackupFiles(
   db: Database,

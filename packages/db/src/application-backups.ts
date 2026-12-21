@@ -18,6 +18,9 @@ export type ApplicationBackupSummary = {
   restoreState: string | null;
   restoredAt: Date | null;
   restoreNote: string | null;
+  drillState: string | null;
+  drilledAt: Date | null;
+  drillNote: string | null;
   error: string | null;
   createdAt: Date;
 };
@@ -37,6 +40,9 @@ export type ApplicationBackupJobRow = {
   folders: ApplicationBackupFolder[] | null;
   restoreState: string | null;
   restoreNote: string | null;
+  drillState: string | null;
+  drilledAt: Date | null;
+  drillNote: string | null;
 };
 
 const summary = {
@@ -49,6 +55,9 @@ const summary = {
   restoreState: applicationBackups.restoreState,
   restoredAt: applicationBackups.restoredAt,
   restoreNote: applicationBackups.restoreNote,
+  drillState: applicationBackups.drillState,
+  drilledAt: applicationBackups.drilledAt,
+  drillNote: applicationBackups.drillNote,
   error: applicationBackups.error,
   createdAt: applicationBackups.createdAt,
 };
@@ -117,6 +126,9 @@ export async function updateApplicationBackup(
     restoreState?: string;
     restoredAt?: Date;
     restoreNote?: string;
+    drillState?: string;
+    drilledAt?: Date;
+    drillNote?: string;
     error?: string;
     startedAt?: Date;
     finishedAt?: Date;
@@ -143,6 +155,9 @@ export async function selectApplicationBackupJob(
       folders: applicationBackups.folders,
       restoreState: applicationBackups.restoreState,
       restoreNote: applicationBackups.restoreNote,
+      drillState: applicationBackups.drillState,
+      drilledAt: applicationBackups.drilledAt,
+      drillNote: applicationBackups.drillNote,
     })
     .from(applicationBackups)
     .innerJoin(applications, eq(applicationBackups.applicationId, applications.id))

@@ -10,6 +10,7 @@ import { Worker } from "bullmq";
 import {
   deleteApplicationBackupFiles,
   runApplicationBackup,
+  runApplicationBackupDrill,
   runApplicationRestore,
 } from "./application-backup";
 import { runImageScan } from "./image-scan";
@@ -93,6 +94,10 @@ export function startApplicationWorker(redisUrl: string): Worker {
       }
       if (data.action === "restore") {
         await runApplicationRestore(data.backupId);
+        return;
+      }
+      if (data.action === "drill") {
+        await runApplicationBackupDrill(data.backupId);
         return;
       }
       await runApplicationRemoval(data.applicationId, data.organizationId, {

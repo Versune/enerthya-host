@@ -467,6 +467,10 @@ export const applicationBackups = pgTable(
     restoreState: text("restore_state"),
     restoredAt: timestamp("restored_at", { withTimezone: true }),
     restoreNote: text("restore_note"),
+    /** Last restore drill of this backup; a check, not a restore. */
+    drillState: text("drill_state"),
+    drilledAt: timestamp("drilled_at", { withTimezone: true }),
+    drillNote: text("drill_note"),
     error: text("error"),
     startedAt: timestamp("started_at", { withTimezone: true }),
     finishedAt: timestamp("finished_at", { withTimezone: true }),

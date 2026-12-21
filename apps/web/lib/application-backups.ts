@@ -1,5 +1,9 @@
 import { randomUUID } from "node:crypto";
-import { enqueueApplicationBackupJob, enqueueApplicationRestoreJob } from "@enerthya/core/queue";
+import {
+  enqueueApplicationBackupJob,
+  enqueueApplicationDrillJob,
+  enqueueApplicationRestoreJob,
+} from "@enerthya/core/queue";
 import {
   type ApplicationBackupSummary,
   getDb,
@@ -75,6 +79,44 @@ export async function createApplicationBackup(
     );
   }
   return id;
+}
+
+/**
+ * Queues a non-destructive drill of one finished backup: the worker restores
+ * the stored archive into throwaway volumes and compares every folder. It does
+ * not touch the application's containers or volumes.
+ */
+export async function requestApplicationBackupDrill(
+  organizationId: string,
+  backupId: string,
+): Promise<string> {
+  const db = getDb();
+  const backup = await selectApplicationBackupJob(db, backupId);
+  if (!backup || backup.organizationId !== organizationId) {
+    throw new Error("Backup not found");
+  }
+  if (backup.status !== "succeeded") {
+    throw new Error("Only a finished backup can be drilled");
+  }
+  if (!backup.storagePath || !backup.folders?.length) {
+    throw new Error("Only a finished backup with a stored archive can be drilled");
+  }
+
+  const redisUrl = process.env.REDIS_URL;
+  try {
+    if (!redisUrl) throw new Error("REDIS_URL is not set in the panel's environment.");
+    await enqueueApplicationDrillJob(redisUrl, backupId);
+  } catch (error) {
+    throw new QueueUnavailableError(
+      error instanceof Error ? error.message : "The queue is unreachable.",
+    );
+  }
+
+  await updateApplicationBackup(db, backupId, {
+    drillState: "queued",
+    drillNote: "Queued.",
+  });
+  return backupId;
 }
 
 /** Turns automatic data backups on (interval set) or off (null). */

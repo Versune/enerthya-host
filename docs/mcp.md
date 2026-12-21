@@ -42,23 +42,25 @@ lines it left out.
 ## What it can do, if you allow it
 
 A key only reads unless **Can deploy and roll back** was ticked when it was created. A key that has it
-gets two more tools:
+gets the action tools below and a read-only drill:
 
 | Tool | Does |
 |---|---|
 | `deploy_application` | starts a deployment with the settings the application has in the panel |
 | `roll_back_application` | goes back to the previous version that reached running |
 | `restore_application_backup` | queues a restore of a finished application backup over its data folders (not managed databases); needs a key that can deploy/rollback and `confirm: true` |
-
-They are the same two buttons the panel has, with the same checks: one deployment at a time in the
-organization, and the new version has to answer before the old one stops. On top of that:
+| `drill_application_backup` | read-only check: restores a finished backup's stored archive into throwaway volumes and compares every folder; never touches the application |
+The action tools are the same buttons the panel has, with the same checks: one deployment at a time
+in the organization, and the new version has to answer before the old one stops. The drill only
+writes a result on the backup row. On top of that:
 
 - One key starts at most 10 of them an hour.
 - The deployment log begins with the name of the key that asked for it.
 - The permission follows the person: if the one who created the key stops being an owner or admin, the
   key goes back to reading.
-- Both tools are marked as replacing something, which a client such as Claude Code uses to ask you
-  before it calls them. That question is the client's, not the panel's: do not tell it to stop asking.
+- The action tools are marked as replacing something, which a client such as Claude Code uses to ask
+  you before it calls them. That question is the client's, not the panel's: do not tell it to stop
+  asking. The drill is read-only and does not need that question.
 
 A rollback brings back the image, not the data. No key deletes anything, changes a setting or reads a stored
 secret.
