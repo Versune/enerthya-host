@@ -17,15 +17,10 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1, GitHub API verified
         with:
           persist-credentials: false
-      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-        with:
-          version: 12.21.0
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.1.0, GitHub API verified
+      - uses: ./.github/actions/setup
         with:
           node-version: "24"
-          cache: pnpm
-      - name: Install
-        run: pnpm install --frozen-lockfile
+          pnpm-version: 12.21.0
       - name: Installer syntax
         run: bash -n install.sh
       - name: Lint
@@ -62,15 +57,10 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1, GitHub API verified
         with:
           persist-credentials: false
-      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-        with:
-          version: 12.21.0
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.1.0, GitHub API verified
+      - uses: ./.github/actions/setup
         with:
           node-version: "24"
-          cache: pnpm
-      - name: Install
-        run: pnpm install --frozen-lockfile
+          pnpm-version: 12.21.0
       - name: Migrate
         run: pnpm db:migrate
       - name: Install Chromium
@@ -87,15 +77,10 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1, GitHub API verified
         with:
           persist-credentials: false
-      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-        with:
-          version: 12.21.0
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.1.0, GitHub API verified
+      - uses: ./.github/actions/setup
         with:
           node-version: "24"
-          cache: pnpm
-      - name: Install
-        run: pnpm install --frozen-lockfile
+          pnpm-version: 12.21.0
       - name: Stage the release fixture
         run: |
           set -euo pipefail
@@ -234,15 +219,10 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1, GitHub API verified
         with:
           persist-credentials: false
-      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-        with:
-          version: 12.21.0
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.1.0, GitHub API verified
+      - uses: ./.github/actions/setup
         with:
           node-version: "24"
-          cache: pnpm
-      - name: Install
-        run: pnpm install --frozen-lockfile
+          pnpm-version: 12.21.0
       - name: Stage the release fixture
         run: |
           set -euo pipefail
