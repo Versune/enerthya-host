@@ -488,7 +488,7 @@ export async function runRestore(backupId: string): Promise<void> {
 }
 
 /** The dump, from the directory this worker writes or from the bucket it uploaded to. */
-async function readStoredDump(
+export async function readStoredDump(
   storagePath: string,
   destination: BackupJobRow["destination"],
   organizationId: string,
