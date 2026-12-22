@@ -1,12 +1,7 @@
 import { proxyLostRoutes, publishRoutes } from "@enerthya/core/proxy";
-import {
-  type ChannelListener,
-  getDb,
-  listenToChannel,
-  selectDomainRoutes,
-  withAdvisoryLock,
-} from "@enerthya/db";
+import { type ChannelListener, getDb, listenToChannel, withAdvisoryLock } from "@enerthya/db";
 import { logger } from "./log";
+import { localProxyRoutes } from "./proxy-routes";
 import { requestRemoteProxyUpdate } from "./remote-proxies";
 
 /**
@@ -25,7 +20,7 @@ export async function publishAllRoutes(): Promise<boolean> {
   const result = await withAdvisoryLock(
     getDb(),
     "proxy:routes",
-    async () => publishRoutes(adminUrl, await selectDomainRoutes(getDb())),
+    async () => publishRoutes(adminUrl, await localProxyRoutes(getDb())),
     { waitMs: 60_000 },
   );
   if (!result.locked) logger.warn("route publish skipped: another publish is running");
@@ -39,7 +34,7 @@ export async function publishAllRoutes(): Promise<boolean> {
 export async function routesAreMissing(): Promise<boolean> {
   const adminUrl = process.env.CADDY_ADMIN_URL;
   if (!adminUrl || !(await proxyLostRoutes(adminUrl))) return false;
-  return (await selectDomainRoutes(getDb())).length > 0;
+  return (await localProxyRoutes(getDb())).length > 0;
 }
 
 export function startProxyServer(databaseUrl: string): ChannelListener {
