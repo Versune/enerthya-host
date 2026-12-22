@@ -316,6 +316,13 @@
       "when": 1797877237446,
       "tag": "0044_fuzzy_wiccan",
       "breakpoints": true
+    },
+    {
+      "idx": 45,
+      "version": "7",
+      "when": 1797902037147,
+      "tag": "0045_lively_the_anarchist",
+      "breakpoints": true
     }
   ]
 }
