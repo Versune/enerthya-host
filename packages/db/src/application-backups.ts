@@ -31,6 +31,8 @@ export type ApplicationBackupJobRow = {
   applicationId: string;
   applicationName: string;
   organizationId: string;
+  /** The environment holding the application and its managed databases. */
+  environmentId: string;
   /** Where the application runs; null is this machine. */
   serverId: string | null;
   /** Its name, for a drill that says where it restored. */
@@ -161,6 +163,7 @@ export async function selectApplicationBackupJob(
       applicationId: applications.id,
       applicationName: applications.name,
       organizationId: projects.organizationId,
+      environmentId: applications.environmentId,
       serverId: applications.serverId,
       serverName: servers.name,
       dockerImage: applications.dockerImage,
