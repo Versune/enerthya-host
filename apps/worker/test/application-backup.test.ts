@@ -41,6 +41,11 @@ const selectCrossHostCandidate = vi.fn(
   ): Promise<{ id: string; applicationId: string; serverId: string | null } | null> => null,
 );
 const claimDrill = vi.fn(async (_db: unknown, _id: string) => false);
+const removeNetwork = vi.fn(async (_client: unknown, _network: string) => undefined);
+const drillDatabases = vi.fn(async (_args: unknown) => ({
+  summary: "1 database(s) restored from their backups",
+  containers: [{ id: "db-container", volume: "enerthya-drill-b1" }],
+}));
 const putObject = vi.fn(async () => undefined);
 const deleteObject = vi.fn(async () => undefined);
 const S3 = {
@@ -83,11 +88,16 @@ vi.mock("@enerthya/core/runtime", () => ({
   ensureVolume: (client: unknown, name: string, labels?: unknown) =>
     ensureVolume(client, name, labels),
   removeVolume: (client: unknown, name: string) => removeVolume(client, name),
+  removeNetwork: (client: unknown, network: string) => removeNetwork(client, network),
 }));
 
 vi.mock("../src/server-runtime", () => ({
   connectServerById: (id: string | null) => connectServer(id),
 }));
+vi.mock("../src/application-db-drill", () => ({
+  drillEnvironmentDatabases: (args: unknown) => drillDatabases(args),
+}));
+
 vi.mock("../src/notify", () => ({
   notifyApplicationBackupFailure: (id: string, error: string) => notifyFailure(id, error),
   notifyApplicationBackupRecovery: (id: string) => notifyRecovery(id),
@@ -121,6 +131,7 @@ const baseJob = {
   id: "b1",
   applicationId: "app-1",
   applicationName: "Grafana",
+  environmentId: "env-1",
   organizationId: "org-1",
   serverId: null,
   dataPaths: ["/data"],
@@ -528,6 +539,52 @@ describe("runApplicationBackupDrill", () => {
         }),
       );
       expect(removeVolume).toHaveBeenCalled();
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("starts the application on the drill network with the restored databases", async () => {
+    const dir = await mkdtemp(join(tmpdir(), "enerthya-drill-net-"));
+    const archivePath = join(dir, "drill.tar");
+    await writeFile(archivePath, "archive bytes");
+    try {
+      selectJob.mockResolvedValue({
+        ...storedJob,
+        storagePath: archivePath,
+        dockerImage: "ghcr.io/example/app:latest",
+        volumes: null,
+      });
+      execCapture.mockImplementation(
+        async (_client: unknown, _container: string, command: string[]) => ({
+          code: 0,
+          output: Buffer.from(`${FILE_LINE}\n`),
+        }),
+      );
+
+      await runApplicationBackupDrill("b1");
+
+      expect(drillDatabases).toHaveBeenCalledWith(
+        expect.objectContaining({
+          organizationId: "org-1",
+          environmentId: "env-1",
+          network: "enerthya-drill-b1",
+        }),
+      );
+      expect(docker.createContainer).toHaveBeenCalledWith(
+        expect.objectContaining({
+          HostConfig: expect.objectContaining({ NetworkMode: "enerthya-drill-b1" }),
+        }),
+      );
+      expect(updateBackup).toHaveBeenCalledWith(
+        expect.anything(),
+        "b1",
+        expect.objectContaining({
+          drillNote: expect.stringContaining("1 database(s) restored from their backups"),
+        }),
+      );
+      expect(removeNetwork).toHaveBeenCalledWith(expect.anything(), "enerthya-drill-b1");
+      expect(stopAndRemove).toHaveBeenCalledWith(expect.anything(), "db-container");
     } finally {
       await rm(dir, { recursive: true, force: true });
     }
