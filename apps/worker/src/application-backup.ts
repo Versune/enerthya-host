@@ -24,6 +24,7 @@ import {
   listApplicationContainers,
   pullImage,
   type RuntimeConnection,
+  removeNetwork,
   removeVolume,
   stopAndRemove,
 } from "@enerthya/core/runtime";
@@ -43,6 +44,7 @@ import {
   updateApplicationBackup,
 } from "@enerthya/db";
 import tar from "tar-fs";
+import { drillEnvironmentDatabases } from "./application-db-drill";
 import { logger } from "./log";
 import {
   notifyApplicationBackupDrillFailure,
@@ -370,6 +372,7 @@ async function recreateContainers(
   db: Database,
   backup: ApplicationBackupJobRow,
   volumes: DrillVolume[],
+  network?: string,
 ): Promise<string> {
   if (!backup.dockerImage) throw new Error(whyNotRecreated(backup));
   const image = backup.dockerImage;
@@ -397,7 +400,12 @@ async function recreateContainers(
         Image: image,
         Env: env,
         Volumes: Object.fromEntries(volumes.map((volume) => [volume.source, {}])),
-        HostConfig: { Binds: volumes.map((volume) => `${volume.source}:${volume.target}`) },
+        HostConfig: {
+          Binds: volumes.map((volume) => `${volume.source}:${volume.target}`),
+          // The drill network carries the restored databases, so the app
+          // resolves them by their production names without an env rewrite.
+          ...(network ? { NetworkMode: network } : {}),
+        },
       });
       containers.push(created.id);
       await runtime.client.getContainer(created.id).start();
@@ -809,6 +817,8 @@ export async function runApplicationBackupDrill(
   });
 
   const volumes = drillVolumes(backupId, folders);
+  const network = `enerthya-drill-${backupId.slice(0, 8)}`;
+  const drillDatabases: { id: string; volume: string }[] = [];
   let runtime: RuntimeConnection | null = null;
   try {
     runtime = await connectServerById(targetServer.id);
@@ -826,16 +836,40 @@ export async function runApplicationBackupDrill(
     await restoreIntoVolumes(runtime, backupId, archive, folders, volumes);
 
     const description = describeApplicationBackup(folders);
+    const canRecreate = canRecreateContainers(backup);
     let drillNote: string;
-    try {
-      drillNote = canRecreateContainers(backup)
-        ? `${description} on ${targetServer.name} (${await recreateContainers(runtime, db, backup, volumes)})`
-        : `${description} on ${targetServer.name} (containers not recreated: ${whyNotRecreated(backup)})`;
-    } catch (error) {
-      if (!(error instanceof ExternalDependencyError)) throw error;
-      // The archive is fine; the application needs something the backup never
-      // took. That is "not started", not "the backup is bad".
-      drillNote = `${description} on ${targetServer.name} (containers not started: needs an external dependency — ${error.reason})`;
+
+    if (!canRecreate) {
+      drillNote = `${description} on ${targetServer.name} (containers not recreated: ${whyNotRecreated(backup)})`;
+    } else {
+      let databaseNote = "";
+      try {
+        const outcome = await drillEnvironmentDatabases({
+          runtime,
+          organizationId: backup.organizationId,
+          environmentId: backup.environmentId,
+          network,
+          runId: backupId,
+        });
+        if ("skipped" in outcome) {
+          databaseNote = `; databases not restored: ${outcome.skipped}`;
+        } else {
+          drillDatabases.push(...outcome.containers);
+          databaseNote = `; ${outcome.summary}`;
+        }
+      } catch (error) {
+        throw error;
+      }
+
+      try {
+        const appSummary = await recreateContainers(runtime, db, backup, volumes, network);
+        drillNote = `${description} on ${targetServer.name} (${appSummary}${databaseNote})`;
+      } catch (error) {
+        if (!(error instanceof ExternalDependencyError)) throw error;
+        // The archive is fine; the application needs something the backup never
+        // took. That is "not started", not "the backup is bad".
+        drillNote = `${description} on ${targetServer.name} (containers not started: needs an external dependency — ${error.reason}${databaseNote})`;
+      }
     }
     await updateApplicationBackup(db, backupId, {
       drillState: "succeeded",
@@ -864,9 +898,14 @@ export async function runApplicationBackupDrill(
     throw error;
   } finally {
     if (runtime) {
+      for (const container of drillDatabases) {
+        await stopAndRemove(runtime.client, container.id).catch(() => undefined);
+        await removeVolume(runtime.client, container.volume).catch(() => undefined);
+      }
       for (const volume of volumes) {
         await removeVolume(runtime.client, volume.source).catch(() => undefined);
       }
+      await removeNetwork(runtime.client, network).catch(() => undefined);
     }
   }
 }
