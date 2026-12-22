@@ -34,7 +34,13 @@ export {
   type ScanReport,
   type ScanSeverity,
 } from "./image-scan";
-export { type CaddyConfig, caddyConfig, type ProxyRoute, publishRoutes } from "./proxy";
+export {
+  type CaddyConfig,
+  caddyConfig,
+  type ProxyRoute,
+  parseStaticRoutes,
+  publishRoutes,
+} from "./proxy";
 export {
   isPullRequestEvent,
   type ParsedPullRequest,

@@ -57,7 +57,6 @@ import {
   selectDeploymentStatus,
   selectDeploymentTarget,
   selectDeployServer,
-  selectDomainRoutes,
   selectEncryptedEnvVars,
   selectSteps,
   setDeploymentRuntime,
@@ -84,6 +83,7 @@ import { prepareNixpacksBuild } from "./nixpacks";
 import { notifyFailure } from "./notify";
 import { syncPublishedPorts } from "./port-sync";
 import { withPort } from "./project-reader";
+import { localProxyRoutes } from "./proxy-routes";
 import { buildRailpackImage, readRailpackPlan } from "./railpack";
 import { publishServerRoutes, requestRemoteProxyUpdate } from "./remote-proxies";
 import { serverTransport } from "./server-runtime";
@@ -982,7 +982,7 @@ async function publishDomainRoutes({ strict = false }: { strict?: boolean } = {}
     const result = await withAdvisoryLock(
       getDb(),
       "proxy:routes",
-      async () => publishRoutes(adminUrl, await selectDomainRoutes(getDb())),
+      async () => publishRoutes(adminUrl, await localProxyRoutes(getDb())),
       { waitMs: 60_000 },
     );
     if (!result.locked) throw new Error("another route publish is still running");
