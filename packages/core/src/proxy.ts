@@ -222,6 +222,33 @@ export async function publishRoutes(
   }
 }
 
+/**
+ * Routes the operator keeps on this server whatever the panel knows, read from
+ * `PROXY_STATIC_ROUTES` as a JSON list of `{"hostname", "port"}`. For a site
+ * that runs outside the panel: every publish replaces the whole config, so a
+ * route kept only by hand in Caddy disappears at the next one.
+ */
+export function parseStaticRoutes(raw: string | undefined): ProxyRoute[] {
+  if (raw === undefined || raw.trim() === "") return [];
+  let value: unknown;
+  try {
+    value = JSON.parse(raw);
+  } catch {
+    throw new Error("PROXY_STATIC_ROUTES is not valid JSON.");
+  }
+  if (!Array.isArray(value)) throw new Error("PROXY_STATIC_ROUTES must be a JSON list.");
+  const routes = value.map((entry): ProxyRoute => {
+    const { hostname, port } = (entry ?? {}) as Partial<ProxyRoute>;
+    if (typeof hostname !== "string" || typeof port !== "number") {
+      throw new Error('Each PROXY_STATIC_ROUTES entry needs a "hostname" and a "port".');
+    }
+    return { hostname, port };
+  });
+  // Refuses what Caddy would reject, exactly as for a domain from the panel.
+  caddyConfig(routes);
+  return routes;
+}
+
 /** `fetch` drops a `host` header without a word, and the tunnel needs one. */
 function postJson(
   url: string,
