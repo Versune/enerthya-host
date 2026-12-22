@@ -308,6 +308,12 @@ and a document is never built from a snapshot another publish has made stale. Th
 `CADDY_ADMIN_URL`; a remote host uses the tunnel. `proxy-server.ts` publishes every host on boot and
 skips a host whose proxy is not installed yet, with a log line.
 
+**Routes kept outside the panel.** `PROXY_STATIC_ROUTES` on the worker is a JSON list such as
+`[{"hostname":"example.com","port":3000}]`. The worker publishes these routes with the panel's domains
+on every publish, so a site the panel does not manage survives a restart. A hostname that is also a
+panel domain makes the publish fail. The variable is read once per publish; change it and restart the
+worker. It applies to the local host only, and the routes dial `127.0.0.1` on the proxy's host network.
+
 Today the query routes `web` and `compose` applications and returns no route when the newest running
 deployment is on a remote host, so a promotion to a remote host withdraws the local route. Per-host
 publishing must keep that rule: "the newest running deployment" decides which host owns the route, or
