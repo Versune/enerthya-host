@@ -559,7 +559,9 @@ describe("runApplicationBackupDrill", () => {
         "b1",
         expect.objectContaining({
           drillState: "succeeded",
-          drillNote: expect.stringContaining("containers not started: needs an external dependency"),
+          drillNote: expect.stringContaining(
+            "containers not started: needs an external dependency",
+          ),
         }),
       );
       expect(notifyDrillFailure).not.toHaveBeenCalled();

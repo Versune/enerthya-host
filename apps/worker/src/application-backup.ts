@@ -408,7 +408,10 @@ async function recreateContainers(
     const deadline = Date.now() + 30_000;
     while (Date.now() < deadline) {
       const inspected = await Promise.all(
-        containers.map(async (id) => ({ id, info: await runtime.client.getContainer(id).inspect() })),
+        containers.map(async (id) => ({
+          id,
+          info: await runtime.client.getContainer(id).inspect(),
+        })),
       );
       const exited = inspected.find(
         ({ info }) => info.State.Status !== "running" || info.State.ExitCode !== 0,
