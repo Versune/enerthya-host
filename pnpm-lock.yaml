@@ -208,7 +208,7 @@ importers:
         version: link:../../packages/ui
       '@hookform/resolvers':
         specifier: ^7.0.8
-        version: 7.0.8(@standard-schema/spec@1.1.0)(ajv-formats@2.1.1(ajv@8.20.0))(ajv@8.20.0)(react-hook-form@7.92.0(@types/react@19.3.4)(react@19.3.1))(valibot@1.5.0(typescript@5.9.3))(zod@4.6.7)
+        version: 7.0.8(@standard-schema/spec@1.1.0)(ajv-formats@2.1.1(ajv@8.20.0))(ajv@8.20.0)(react-hook-form@7.92.0(@types/react@19.3.4)(react@19.3.1))(valibot@1.6.0(typescript@5.9.3))(zod@4.6.7)
       '@modelcontextprotocol/server':
         specifier: 2.5.0
         version: 2.5.0
@@ -307,8 +307,8 @@ importers:
   apps/worker:
     dependencies:
       '@bull-board/api':
-        specifier: ^9.14.0
-        version: 9.14.0(@bull-board/ui@9.14.0(bullmq@6.7.14(ioredis@6.1.0))(typescript@5.9.3))(bullmq@6.7.14(ioredis@6.1.0))(typescript@5.9.3)
+        specifier: ^9.15.0
+        version: 9.15.0(@bull-board/ui@9.15.0(bullmq@6.7.14(ioredis@6.1.0))(typescript@5.9.3))(bullmq@6.7.14(ioredis@6.1.0))(typescript@5.9.3)
       '@enerthya/core':
         specifier: workspace:*
         version: link:../../packages/core
@@ -789,10 +789,10 @@ packages:
     cpu: [x64]
     os: [win32]
 
-  '@bull-board/api@9.14.0':
-    resolution: {integrity: sha512-4RQgT8Uj8wU1G2vw3qBJq1u0c/GwmGBP5+zZEfk7T1juzjeSal5qQ1U4AV59xftm4TW867IfUIIBqEyY7dhfKQ==}
+  '@bull-board/api@9.15.0':
+    resolution: {integrity: sha512-5cUhHGik63598HKJS+DKDERY1bcmrrn2nQvOc9ixB70WCU28kkS8likmex9hUrMSOxChsKD4oISDBef542Ts7g==}
     peerDependencies:
-      '@bull-board/ui': 9.14.0
+      '@bull-board/ui': 9.15.0
       bull: ^4.16.5
       bullmq: ^5.56.0 || ^6.0.0
     peerDependenciesMeta:
@@ -801,8 +801,8 @@ packages:
       bullmq:
         optional: true
 
-  '@bull-board/ui@9.14.0':
-    resolution: {integrity: sha512-9ipMKMSeYWlqQBnrrxXGkWjNZk/Rj3ALTrrPuHHOldPw975Br2D8TFCGF/rU0Jgw2qgB+jc1vOkRFjXLhZti1A==}
+  '@bull-board/ui@9.15.0':
+    resolution: {integrity: sha512-IHXlWSzPaNJzUlxCPvdl0id9731c1lejLJ+6kt6yVusuWCafe2NM2Bp+cGIiYx4IuAXT3WvRph/MhCiPhxtxFw==}
 
   '@discoveryjs/json-ext@0.5.7':
     resolution: {integrity: sha512-dBVuXR082gk3jsFp7Rd/JI4kytwGHecnCoTtXFb7DB6CNHp4rg5k1bhg0nWdLGLnOV71lmDzGQaLMy8iPLY0pw==}
@@ -4740,8 +4740,8 @@ packages:
   util-deprecate@1.0.2:
     resolution: {integrity: sha512-EPD5q1uXyFxJpCrLnCc1nHnq3gOa6DZBocAIiI2TaSCA7VCJ1UJDMagCzIkXNsUYfD1daK//LTEQ8xiIbrHtcw==}
 
-  valibot@1.5.0:
-    resolution: {integrity: sha512-nil6AkP2TChWL43Z5uJ6GTxX01CUA+g8LWUM+N/rB9NBbkUMaUsi9PUNzlUPgoKASgmx9f7eGOYpJ04/fSa6FQ==}
+  valibot@1.6.0:
+    resolution: {integrity: sha512-r8Cpu38zehdfONp8KbtWDDAFR3S3sklmSm0hAn61yC5WUKJvMr4LTds+c3kQqkjw4bKliHlo29doqZk0mbiTXQ==}
     peerDependencies:
       typescript: '>=5'
     peerDependenciesMeta:
@@ -5243,19 +5243,19 @@ snapshots:
   '@biomejs/cli-win32-x64@2.6.11':
     optional: true
 
-  '@bull-board/api@9.14.0(@bull-board/ui@9.14.0(bullmq@6.7.14(ioredis@6.1.0))(typescript@5.9.3))(bullmq@6.7.14(ioredis@6.1.0))(typescript@5.9.3)':
+  '@bull-board/api@9.15.0(@bull-board/ui@9.15.0(bullmq@6.7.14(ioredis@6.1.0))(typescript@5.9.3))(bullmq@6.7.14(ioredis@6.1.0))(typescript@5.9.3)':
     dependencies:
-      '@bull-board/ui': 9.14.0(bullmq@6.7.14(ioredis@6.1.0))(typescript@5.9.3)
+      '@bull-board/ui': 9.15.0(bullmq@6.7.14(ioredis@6.1.0))(typescript@5.9.3)
       redis-info: 3.1.0
-      valibot: 1.5.0(typescript@5.9.3)
+      valibot: 1.6.0(typescript@5.9.3)
     optionalDependencies:
       bullmq: 6.7.14(ioredis@6.1.0)
     transitivePeerDependencies:
       - typescript
 
-  '@bull-board/ui@9.14.0(bullmq@6.7.14(ioredis@6.1.0))(typescript@5.9.3)':
+  '@bull-board/ui@9.15.0(bullmq@6.7.14(ioredis@6.1.0))(typescript@5.9.3)':
     dependencies:
-      '@bull-board/api': 9.14.0(@bull-board/ui@9.14.0(bullmq@6.7.14(ioredis@6.1.0))(typescript@5.9.3))(bullmq@6.7.14(ioredis@6.1.0))(typescript@5.9.3)
+      '@bull-board/api': 9.15.0(@bull-board/ui@9.15.0(bullmq@6.7.14(ioredis@6.1.0))(typescript@5.9.3))(bullmq@6.7.14(ioredis@6.1.0))(typescript@5.9.3)
     transitivePeerDependencies:
       - bull
       - bullmq
@@ -5509,7 +5509,7 @@ snapshots:
       protobufjs: 7.6.6
       yargs: 17.7.3
 
-  '@hookform/resolvers@7.0.8(@standard-schema/spec@1.1.0)(ajv-formats@2.1.1(ajv@8.20.0))(ajv@8.20.0)(react-hook-form@7.92.0(@types/react@19.3.4)(react@19.3.1))(valibot@1.5.0(typescript@5.9.3))(zod@4.6.7)':
+  '@hookform/resolvers@7.0.8(@standard-schema/spec@1.1.0)(ajv-formats@2.1.1(ajv@8.20.0))(ajv@8.20.0)(react-hook-form@7.92.0(@types/react@19.3.4)(react@19.3.1))(valibot@1.6.0(typescript@5.9.3))(zod@4.6.7)':
     dependencies:
       '@standard-schema/utils': 0.3.0
       react-hook-form: 7.92.0(@types/react@19.3.4)(react@19.3.1)
@@ -5517,7 +5517,7 @@ snapshots:
       '@standard-schema/spec': 1.1.0
       ajv: 8.20.0
       ajv-formats: 2.1.1(ajv@8.20.0)
-      valibot: 1.5.0(typescript@5.9.3)
+      valibot: 1.6.0(typescript@5.9.3)
       zod: 4.6.7
 
   '@img/colour@1.1.0':
@@ -8757,7 +8757,7 @@ snapshots:
 
   util-deprecate@1.0.2: {}
 
-  valibot@1.5.0(typescript@5.9.3):
+  valibot@1.6.0(typescript@5.9.3):
     optionalDependencies:
       typescript: 5.9.3
 
