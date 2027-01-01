@@ -8,7 +8,7 @@ import {
   type MetricStep,
 } from "@enerthya/core/metric-history";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 import {
   CartesianGrid,
   Line,
@@ -33,7 +33,7 @@ const bytes = (value: number) =>
     ? `${(value / 1024 ** 3).toFixed(1)} GB`
     : `${Math.round(value / 1024 ** 2)} MB`;
 
-const tick = { fill: "var(--ink-60)", fontFamily: "var(--font-mono)", fontSize: 11 };
+const tick = { fill: "var(--ink-60)", fontFamily: "var(--font-display)", fontSize: 13 };
 
 /** One label a day when the range covers several; otherwise the chart chooses. */
 const ticksOf = (points: MetricPoint[], range: MetricRange) =>
@@ -81,23 +81,26 @@ function Chart({
         role="img"
         aria-label={`${metric.label}, last ${METRIC_RANGES[range].label}: ${summary}`}
       >
-        <ResponsiveContainer width="100%" height={120} minWidth={0}>
-          <LineChart data={points} margin={{ top: 8, right: 20, bottom: 0, left: 0 }}>
+        <ResponsiveContainer width="100%" height={140} minWidth={0}>
+          <LineChart data={points} margin={{ top: 8, right: 0, bottom: 0, left: 2 }}>
             <CartesianGrid vertical={false} stroke="var(--rule)" />
             <XAxis
               dataKey="at"
               axisLine={false}
               tickLine={false}
+              tickMargin={10}
+              height={34}
               minTickGap={range === "7d" ? 24 : 48}
               ticks={ticksOf(points, range)}
               tick={tick}
               tickFormatter={(at: number) => onAxis(at, range)}
             />
             <YAxis
+              orientation="right"
               axisLine={false}
               tickLine={false}
               tickCount={3}
-              width={60}
+              width={64}
               domain={[0, "auto"]}
               tick={tick}
               tickFormatter={metric.format}
@@ -105,12 +108,11 @@ function Chart({
             <Tooltip
               contentStyle={{
                 background: "var(--paper)",
-                border: "1px solid var(--rule)",
-                borderRadius: 10,
-                boxShadow: "var(--shadow-2)",
+                border: "1px solid var(--rule-strong)",
+                borderRadius: 8,
                 color: "var(--ink)",
-                fontFamily: "var(--font-mono)",
-                fontSize: 12,
+                fontFamily: "var(--font-display)",
+                fontSize: 13,
               }}
               labelStyle={{ color: "var(--ink-60)" }}
               itemStyle={{ color: "var(--ink)" }}
@@ -123,10 +125,10 @@ function Chart({
             <Line
               type="linear"
               dataKey={metric.peak}
-              stroke="var(--accent)"
+              stroke="var(--copper)"
               strokeWidth={2}
               // A lone minute between two gaps has no line to belong to.
-              dot={measured.length < 3 ? { r: 2, fill: "var(--accent)" } : false}
+              dot={measured.length < 3 ? { r: 2, fill: "var(--copper)" } : false}
               connectNulls={false}
               isAnimationActive={false}
             />
@@ -142,7 +144,7 @@ function Chart({
  * A break in the line is a time nobody could measure: the container or the
  * worker was not running.
  */
-export function MetricHistory({ source }: { source: string }) {
+export function MetricHistory({ source, heading }: { source: string; heading?: ReactNode }) {
   const [range, setRange] = useState<MetricRange>("1h");
   const { data, error } = useQuery<MetricPoint[]>({
     queryKey: ["metric-history", source, range],
@@ -164,20 +166,23 @@ export function MetricHistory({ source }: { source: string }) {
 
   return (
     <div className="history">
-      <fieldset className="history__ranges">
-        <legend className="sr-only">Time range</legend>
-        {METRIC_RANGE_KEYS.map((key) => (
-          <button
-            key={key}
-            type="button"
-            className="history__range"
-            aria-pressed={key === range}
-            onClick={() => setRange(key)}
-          >
-            {METRIC_RANGES[key].label}
-          </button>
-        ))}
-      </fieldset>
+      <div className="history__head">
+        {heading}
+        <fieldset className="history__ranges">
+          <legend className="sr-only">Time range</legend>
+          {METRIC_RANGE_KEYS.map((key) => (
+            <button
+              key={key}
+              type="button"
+              className="history__range"
+              aria-pressed={key === range}
+              onClick={() => setRange(key)}
+            >
+              {METRIC_RANGES[key].label}
+            </button>
+          ))}
+        </fieldset>
+      </div>
       {error ? <p className="deployment__meta">{error.message}</p> : null}
       {!error && data && measured.length === 0 ? (
         <p className="deployment__meta">
