@@ -96,7 +96,9 @@ export function HostMeters({ server, compact }: { server?: string; compact?: boo
     );
   if (!data)
     return (
-      <p className="machine__note">{server ? "Reading this server…" : "Reading this machine…"}</p>
+      <p className="machine__note" data-loading>
+        {server ? "Reading this server…" : "Reading this machine…"}
+      </p>
     );
   const memoryPercent = data.memoryTotal > 0 ? (data.memoryUsed / data.memoryTotal) * 100 : 0;
 

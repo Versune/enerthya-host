@@ -57,6 +57,9 @@
   padding: var(--s-5) 1.75rem var(--s-6);
 }
 
+/* The height the readings will take, so the page does not move when they land. */
+.machine__data:has([data-loading]) { min-height: 13.625rem; }
+
 .machine__data .meters { margin-top: var(--s-3); }
 
 .machine__note {
@@ -149,6 +152,8 @@
   .overview__actions > [data-variant="default"] { flex-basis: 100%; order: -1; }
 
   .machine__data { padding: var(--s-4) var(--s-4) var(--s-5); }
+
+  .machine__data:has([data-loading]) { min-height: 22rem; }
 }
 
 @media (max-width: 620px) {
