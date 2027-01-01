@@ -1,12 +1,13 @@
 "use client";
 
 import { Lock, LogIn, Mail } from "lucide-react";
-import { useEffect, useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { authClient } from "@/lib/auth-client";
 import { firstIssue, signInSchema } from "@/lib/validation/auth";
 
 export function SignInForm({ next }: { next?: string }) {
   const ids = { email: useId(), password: useId() };
+  const passwordField = useRef<HTMLInputElement>(null);
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -17,6 +18,7 @@ export function SignInForm({ next }: { next?: string }) {
 
   const onSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    if (submitting) return;
     setServerError(null);
 
     const parsed = signInSchema.safeParse({ email, password });
@@ -34,6 +36,7 @@ export function SignInForm({ next }: { next?: string }) {
 
       if (error) {
         setServerError(error.message ?? "Those credentials were not accepted.");
+        passwordField.current?.focus();
         return;
       }
 
@@ -77,6 +80,7 @@ export function SignInForm({ next }: { next?: string }) {
         </label>
         <input
           className="field__input"
+          ref={passwordField}
           id={ids.password}
           name="password"
           type="password"
@@ -87,7 +91,7 @@ export function SignInForm({ next }: { next?: string }) {
       </div>
 
       <div className="form__actions">
-        <button className="btn" type="submit" disabled={submitting}>
+        <button className="btn" type="submit" aria-disabled={submitting}>
           <LogIn size={16} strokeWidth={1.75} aria-hidden />
           {submitting ? "Signing in…" : "Sign in"}
         </button>

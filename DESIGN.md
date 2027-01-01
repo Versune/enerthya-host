@@ -238,7 +238,9 @@ shadcn/ui (`packages/ui`) is the base. Its buttons and the hand-written `.btn` s
 ### Buttons
 At least 44px high, 15px at 560. Filled is the main action. Outlined (`--rule-strong`) is everything
 else. A destructive action is outlined and turns yellow under the pointer; its label does the telling
-(`Remove`, `Delete`). While working, the label changes (`Deploying…`) and the button is disabled.
+(`Remove`, `Delete`). While working, the label changes (`Deploying…`) and the button ignores the press: where the page stays,
+with `aria-disabled` instead of `disabled`, so the focus is not lost. The result is written in a
+`role="status"` that was already there.
 
 ### Fields
 At least 44px high, `--rule-strong` edge, label above and hint below. The fill is `--paper`, or

@@ -377,7 +377,8 @@ select.field__input { padding-right: 2.25rem; }
 button:disabled,
 input:disabled,
 select:disabled,
-textarea:disabled {
+textarea:disabled,
+.btn[aria-disabled="true"] {
   opacity: 0.6;
   cursor: not-allowed;
 }

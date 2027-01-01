@@ -1,7 +1,8 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { RemovalPrompt } from "@/components/shell/RemovalPrompt";
 
 export function DomainActions({
@@ -17,6 +18,7 @@ export function DomainActions({
   const [pending, setPending] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const removeButton = useRef<HTMLButtonElement>(null);
 
   const remove = async () => {
     setPending(true);
@@ -42,8 +44,11 @@ export function DomainActions({
         pending={pending}
         error={error}
         onCancel={() => {
-          setConfirming(false);
-          setError(null);
+          flushSync(() => {
+            setConfirming(false);
+            setError(null);
+          });
+          removeButton.current?.focus();
         }}
         onConfirm={() => void remove()}
       >
@@ -56,7 +61,12 @@ export function DomainActions({
   }
 
   return (
-    <button className="btn btn--quiet" type="button" onClick={() => setConfirming(true)}>
+    <button
+      ref={removeButton}
+      className="btn btn--quiet"
+      type="button"
+      onClick={() => setConfirming(true)}
+    >
       Remove
     </button>
   );

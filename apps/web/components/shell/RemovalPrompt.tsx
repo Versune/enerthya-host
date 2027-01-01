@@ -5,6 +5,8 @@ import { type ReactNode, useEffect, useId, useRef, useState } from "react";
 /**
  * Asks before something is removed, in the place of the button that was pressed.
  * With `typed`, the name has to be written out: for what cannot be brought back.
+ * While it waits the buttons stay focusable, so the focus is still there when an
+ * error comes back. Whoever shows it gives the focus back when it is cancelled.
  */
 export function RemovalPrompt({
   title,
@@ -56,16 +58,21 @@ export function RemovalPrompt({
           ref={cancel}
           className="btn btn--quiet"
           type="button"
-          disabled={pending}
-          onClick={onCancel}
+          aria-disabled={pending}
+          onClick={() => {
+            if (!pending) onCancel();
+          }}
         >
           Cancel
         </button>
         <button
           className="btn btn--quiet btn--destructive"
           type="button"
-          disabled={pending || (typed !== undefined && written.trim() !== typed)}
-          onClick={onConfirm}
+          disabled={typed !== undefined && written.trim() !== typed}
+          aria-disabled={pending}
+          onClick={() => {
+            if (!pending) onConfirm();
+          }}
         >
           {pending ? "Removing…" : confirmLabel}
         </button>

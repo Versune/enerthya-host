@@ -2,7 +2,8 @@
 
 import { listNames } from "@enerthya/core/list-names";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { RemovalPrompt } from "@/components/shell/RemovalPrompt";
 
 export function ApplicationActions({
@@ -27,6 +28,7 @@ export function ApplicationActions({
   const [error, setError] = useState<string | null>(null);
   const [confirming, setConfirming] = useState(false);
   const [deleteData, setDeleteData] = useState(false);
+  const removeButton = useRef<HTMLButtonElement>(null);
 
   const post = async (path: string, method: "POST" | "DELETE", ok: string) => {
     setError(null);
@@ -58,9 +60,12 @@ export function ApplicationActions({
         pending={pending !== null}
         error={error}
         onCancel={() => {
-          setConfirming(false);
-          setDeleteData(false);
-          setError(null);
+          flushSync(() => {
+            setConfirming(false);
+            setDeleteData(false);
+            setError(null);
+          });
+          removeButton.current?.focus();
         }}
         onConfirm={remove}
       >
@@ -93,8 +98,9 @@ export function ApplicationActions({
       <button
         className="btn btn--quiet"
         type="button"
-        disabled={pending !== null}
+        aria-disabled={pending !== null}
         onClick={() => {
+          if (pending) return;
           setPending("deploy");
           void post(
             `/api/applications/${id}/deploy`,
@@ -109,9 +115,10 @@ export function ApplicationActions({
         <button
           className="btn btn--quiet"
           type="button"
-          disabled={pending !== null}
+          aria-disabled={pending !== null}
           title="Re-run the image of the last deployment that reached running"
           onClick={() => {
+            if (pending) return;
             setPending("rollback");
             void post(
               `/api/applications/${id}/rollback`,
@@ -124,10 +131,12 @@ export function ApplicationActions({
         </button>
       ) : null}
       <button
+        ref={removeButton}
         className="btn btn--quiet"
         type="button"
-        disabled={pending !== null}
+        aria-disabled={pending !== null}
         onClick={() => {
+          if (pending) return;
           setMessage(null);
           setError(null);
           setConfirming(true);
