@@ -31,7 +31,8 @@ const stopAndRemove = vi.fn(async (_client: unknown, id: string) => {
   calls.push(`stop:${id}`);
 });
 
-vi.mock("@enerthya/core/proxy", () => ({
+vi.mock("@enerthya/core/proxy", async (original) => ({
+  ...(await original<typeof import("@enerthya/core/proxy")>()),
   publishRoutes: (...args: unknown[]) => publishRoutes(...args),
 }));
 

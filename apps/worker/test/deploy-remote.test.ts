@@ -51,7 +51,8 @@ vi.mock("@enerthya/core/crypto", () => ({
   encryptSecret: (value: string) => `enc:${value}`,
 }));
 
-vi.mock("@enerthya/core/proxy", () => ({
+vi.mock("@enerthya/core/proxy", async (original) => ({
+  ...(await original<typeof import("@enerthya/core/proxy")>()),
   publishRoutes: async () => {
     state.calls.push("publish-routes");
   },
