@@ -310,9 +310,11 @@ skips a host whose proxy is not installed yet, with a log line.
 
 **Routes kept outside the panel.** `PROXY_STATIC_ROUTES` on the worker is a JSON list such as
 `[{"hostname":"example.com","port":3000}]`. The worker publishes these routes with the panel's domains
-on every publish, so a site the panel does not manage survives a restart. A hostname that is also a
-panel domain makes the publish fail. The variable is read once per publish; change it and restart the
-worker. It applies to the local host only, and the routes dial `127.0.0.1` on the proxy's host network.
+on every publish, so a site the panel does not manage survives a restart. An entry that cannot be
+routed is left out with a warning in the worker's log, and every other route is still published. A
+hostname that is also a panel domain goes to the route in the variable, with the same warning. Change
+the variable and restart the worker to apply it. It applies to the local host only, and the routes dial
+`127.0.0.1` on the proxy's host network.
 
 Today the query routes `web` and `compose` applications and returns no route when the newest running
 deployment is on a remote host, so a promotion to a remote host withdraws the local route. Per-host
