@@ -82,7 +82,12 @@ function Chart({
         aria-label={`${metric.label}, last ${METRIC_RANGES[range].label}: ${summary}`}
       >
         <ResponsiveContainer width="100%" height={140} minWidth={0}>
-          <LineChart data={points} margin={{ top: 8, right: 0, bottom: 0, left: 2 }}>
+          {/* The figure above is the accessible name; a stop on each chart would have none. */}
+          <LineChart
+            accessibilityLayer={false}
+            data={points}
+            margin={{ top: 8, right: 0, bottom: 0, left: 2 }}
+          >
             <CartesianGrid vertical={false} stroke="var(--rule)" />
             <XAxis
               dataKey="at"
