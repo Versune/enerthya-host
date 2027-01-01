@@ -205,10 +205,17 @@ zoom into them.
 
 | Width | What changes |
 | --- | --- |
-| 1240px | The overview becomes one column and the photograph sits over the readings |
 | 1000px | The access screen stacks: the sculpture becomes a strip above the form |
 | 860px | The sidebar folds behind a **Menu** button; focus returns to it on Escape |
 | 620px | Rows stack their metadata |
+
+The overview answers to the room it has (`@container overview`), not to the window, so text at 200%
+in a wide window gets the layout of a narrow one. Below 56.5rem of its own width it is one column with
+the photograph over the readings; below 34rem the readings go two a line; below 15rem, one.
+
+Nothing moves when it arrives: readings and charts keep their room while they load, when they are
+empty and when they fail. Text measures are in em, not ch, and each font has a fallback drawn at its
+width, so lines do not break again when the file arrives.
 
 No screen scrolls sideways at 375px. A wide table or a log scrolls inside its own region. Long names
 break; they do not push their neighbours.
