@@ -4,14 +4,15 @@ import { NOTIFICATION_EVENTS, type NotificationEvent } from "@enerthya/core/noti
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useState } from "react";
 import { useFormDialogClose } from "@/components/ui/Dialog";
-import { firstIssue } from "@/lib/validation/auth";
+import { useFieldErrors } from "@/components/ui/field-errors";
 import { notificationSchema } from "@/lib/validation/notification";
 import { EventChoice } from "./EventChoice";
 
 export function ChannelForm() {
   const router = useRouter();
   const closeDialog = useFormDialogClose();
-  const ids = { name: useId(), type: useId(), url: useId(), to: useId() };
+  const fields = useFieldErrors<"name" | "type" | "url" | "to" | "events">();
+  const ids = { name: useId(), type: useId(), url: useId(), to: useId(), toHint: useId() };
   const [name, setName] = useState("");
   const [type, setType] = useState<"discord" | "webhook" | "email">("discord");
   const [url, setUrl] = useState("");
@@ -25,12 +26,13 @@ export function ChannelForm() {
   const onSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     setError(null);
+    fields.clear();
 
     const parsed = notificationSchema.safeParse(
       type === "email" ? { name, type, to, events } : { name, type, url, events },
     );
     if (!parsed.success) {
-      setError(firstIssue(parsed.error));
+      fields.refuse(parsed.error);
       return;
     }
 
@@ -57,9 +59,12 @@ export function ChannelForm() {
     }
   };
 
+  const urlLabel = type === "discord" ? "Discord webhook URL" : "Endpoint URL";
+
   return (
     <form
       className="form server-form"
+      ref={fields.form}
       noValidate
       data-hydrated={hydrated ? "true" : undefined}
       onSubmit={onSubmit}
@@ -72,9 +77,11 @@ export function ChannelForm() {
           <input
             className="field__input"
             id={ids.name}
+            {...fields.marks("name")}
             value={name}
             onChange={(event) => setName(event.target.value)}
           />
+          {fields.message("name", "Name")}
         </div>
         <div className="field">
           <label className="field__label" htmlFor={ids.type}>
@@ -83,6 +90,7 @@ export function ChannelForm() {
           <select
             className="field__input"
             id={ids.type}
+            {...fields.marks("type")}
             value={type}
             onChange={(event) => setType(event.target.value as "discord" | "webhook" | "email")}
           >
@@ -90,6 +98,7 @@ export function ChannelForm() {
             <option value="webhook">Webhook</option>
             <option value="email">Email</option>
           </select>
+          {fields.message("type", "Type")}
         </div>
       </div>
 
@@ -101,6 +110,7 @@ export function ChannelForm() {
           <input
             className="field__input"
             id={ids.to}
+            {...fields.marks("to", ids.toHint)}
             type="email"
             value={to}
             onChange={(event) => setTo(event.target.value)}
@@ -108,7 +118,8 @@ export function ChannelForm() {
             autoCapitalize="none"
             spellCheck={false}
           />
-          <p className="field__hint">
+          {fields.message("to", "Send to")}
+          <p className="field__hint" id={ids.toHint}>
             One address per channel. The relay (ENERTHYA_SMTP_*) belongs to the install, not to this
             channel; without it the panel records the channel and the worker logs that it skipped
             the send.
@@ -117,21 +128,28 @@ export function ChannelForm() {
       ) : (
         <div className="field">
           <label className="field__label" htmlFor={ids.url}>
-            {type === "discord" ? "Discord webhook URL" : "Endpoint URL"}
+            {urlLabel}
           </label>
           <input
             className="field__input"
             id={ids.url}
+            {...fields.marks("url")}
             value={url}
             onChange={(event) => setUrl(event.target.value)}
             placeholder="https://discord.com/api/webhooks/…"
             autoCapitalize="none"
             spellCheck={false}
           />
+          {fields.message("url", urlLabel)}
         </div>
       )}
 
-      <EventChoice chosen={events} onChange={setEvents} />
+      <EventChoice
+        chosen={events}
+        onChange={setEvents}
+        marks={fields.marks("events")}
+        message={fields.message("events", "Report")}
+      />
 
       <div className="form__actions">
         <button className="btn" type="submit" disabled={saving}>

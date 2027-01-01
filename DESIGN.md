@@ -243,7 +243,9 @@ else. A destructive action is outlined and turns yellow under the pointer; its l
 ### Fields
 At least 44px high, `--rule-strong` edge, label above and hint below. The fill is `--paper`, or
 `--canvas` inside a dialog so the field still reads as sunk. An invalid field carries `aria-invalid`,
-a `--danger` edge and a sentence that says what to fix.
+a `--danger` edge and, under it, a sentence that names the field and says what to fix (`Name: Use at
+least 2 characters.`), tied by `aria-describedby`. The focus goes to the first one (`useFieldErrors`).
+What the API refuses stays in the form's alert.
 
 ### Navigation
 The current item has the `--paper-3` fill, `--ink` text and `aria-current`. Others are `--ink-60`. On a

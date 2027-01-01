@@ -13,7 +13,7 @@ import {
   projects,
   users,
 } from "@enerthya/db";
-import { expect, type Page, test } from "@playwright/test";
+import { expect, type Locator, type Page, test } from "@playwright/test";
 
 const STAMP = Date.now().toString(36);
 const NAME = "E2E Admin";
@@ -314,6 +314,59 @@ test.describe
       }
       await row.getByRole("button", { name: "Remove" }).click();
       await expect(page.getByText("E2E Box")).toHaveCount(0);
+    });
+
+    test("a refused form names the field, marks it and takes the focus there", async ({ page }) => {
+      await signIn(page);
+      const open = async (path: string, trigger: string) => {
+        await page.goto(path);
+        const dialog = page.getByRole("dialog");
+        // A press before the page is ready opens nothing: it is pressed again.
+        await expect(async () => {
+          if (!(await dialog.isVisible()))
+            await page.locator("#main").getByRole("button", { name: trigger }).click();
+          await expect(dialog.locator('form[data-hydrated="true"]')).toBeVisible({ timeout: 1000 });
+        }).toPass({ timeout: 15_000 });
+        return dialog;
+      };
+      const refused = async (field: Locator, message: string) => {
+        await expect(field).toBeFocused();
+        await expect(field).toHaveAttribute("aria-invalid", "true");
+        await expect(field).toHaveAccessibleDescription(new RegExp(`^${message}`));
+      };
+
+      const server = await open("/servers", "Add a server");
+      await server.getByRole("button", { name: "Add server" }).click();
+      await refused(server.getByLabel("Name", { exact: true }), "Name: Use at least 2 characters.");
+      const key = server.getByLabel("Private key");
+      await expect(key).toHaveAttribute("aria-invalid", "true");
+      await expect(key).toHaveAccessibleDescription(
+        /^Private key: Paste the private key for this server\. Required: a remote server/,
+      );
+      // What was right carries no mark, and a corrected field loses its own.
+      await expect(server.getByLabel("SSH user")).not.toHaveAttribute("aria-invalid");
+      await server.getByLabel("Name", { exact: true }).fill("Edge");
+      await server.getByLabel("Name", { exact: true }).press("Enter");
+      const host = server.getByLabel("Host", { exact: true });
+      await refused(host, "Host: Enter a hostname or IP address.");
+      await expect(server.getByLabel("Name", { exact: true })).not.toHaveAttribute("aria-invalid");
+
+      const project = await open("/projects", "Create a project");
+      await project.getByRole("button", { name: "Create project" }).click();
+      await refused(project.getByLabel("Name"), "Name: Use at least 2 characters.");
+
+      const storage = await open("/storage", "Add a storage provider");
+      await storage.getByLabel("Name").fill("Backups");
+      await storage.getByRole("button", { name: "Add storage provider" }).click();
+      await refused(storage.getByLabel("Endpoint"), "Endpoint: Enter the endpoint URL.");
+
+      const channel = await open("/notifications", "Add a channel");
+      await channel.getByLabel("Name").fill("ops");
+      await channel.getByRole("button", { name: "Add channel" }).click();
+      await refused(
+        channel.getByLabel("Discord webhook URL"),
+        "Discord webhook URL: Enter the full webhook URL.",
+      );
     });
 
     test("a notification channel hears only what it was asked to", async ({ page }) => {
