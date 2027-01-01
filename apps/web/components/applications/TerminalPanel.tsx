@@ -86,7 +86,7 @@ export function TerminalPanel({ applicationId }: { applicationId: string }) {
         cursorBlink: false,
         fontSize: 13,
         fontFamily: "ui-monospace, SFMono-Regular, Menlo, monospace",
-        theme: { background: "#1d070e", foreground: "#fdf0e9", cursor: "#f2a680" },
+        theme: { background: "#0a0a0a", foreground: "#fafafa", cursor: "#fafafa" },
         convertEol: true,
       });
       const fit = new FitAddon();

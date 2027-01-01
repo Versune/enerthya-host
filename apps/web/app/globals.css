@@ -128,53 +128,55 @@
 :root {
   color-scheme: light;
   /* ---- colour -----------------------------------------------------------
-     Wine is the ground and copper is the signal. This block is the light
-     scheme: wine ink on a pale wash of the same wine, with the wine itself as
-     the action colour. The dark scheme below is the default.
-     Failure is olive and yellow in both schemes, never red, so it cannot be
-     taken for the brand. Contrast is recorded in DESIGN.md.
+     White, black and the greys between them. Nothing here is a brand colour:
+     the symbol brings the only one, on the access screens. Green and amber are
+     states, never decoration, and a failure is amber, never red. The dark
+     scheme below is the default. Contrast is recorded in DESIGN.md.
      ---------------------------------------------------------------------- */
-  --canvas: #faf3f4;
-  --rail-bg: #f2e5e8;
-  /* Raised: dialogs, menus, the machine band, a hovered row. */
+  --canvas: #ffffff;
+  --rail-bg: #fafafa;
+  /* Raised: dialogs, menus, fields. */
   --paper: #ffffff;
   /* Sunk: logs, code, generated values. */
-  --paper-2: #f2e5e8;
+  --paper-2: #fafafa;
   /* The current item. */
-  --paper-3: #e9d2d8;
-  --hover: #f1e3e6;
-  --scrim: rgb(43 10 21 / 48%);
-  --terminal-bg: #1d070e;
+  --paper-3: #ececec;
+  --hover: #f5f5f5;
+  --scrim: rgb(10 10 10 / 40%);
+  --terminal-bg: #0a0a0a;
 
-  --ink: #2b0a15;
-  --ink-80: #5b3540;
-  --ink-60: #5b3540;
-  --ink-45: #74505a;
-  /* A rule separates; a strong rule outlines a control and clears 3:1. */
-  --rule: #e5d3d7;
-  --rule-strong: #926a75;
+  --ink: #0a0a0a;
+  --ink-80: #525252;
+  --ink-60: #525252;
+  --ink-45: #6b6b6b;
+  /* A rule separates; an edge outlines a button, whose word already says it is
+     one; a strong rule outlines a field and clears 3:1. */
+  --rule: #e8e8e8;
+  --edge: #d4d4d4;
+  --rule-strong: #8c8c8c;
 
   /* --accent is the fill, --accent-ink the same colour as text, --accent-soft
      the surface behind the current item. */
-  --accent: #7a1d38;
-  --accent-strong: #5c1429;
-  --accent-ink: #7a1d38;
+  --accent: #0a0a0a;
+  --accent-strong: #383838;
+  --accent-ink: #0a0a0a;
   --accent-soft: var(--paper-3);
-  --on-accent: #fff6f1;
+  --on-accent: #ffffff;
 
-  /* Copper measures: meters, chart lines, the current icon. */
-  --copper: #ad4f1f;
-  --meter-track: #dcc0c6;
+  /* What is measured: the filled part of a meter, and the area under a line. */
+  --meter: var(--ink);
+  --meter-track: #ebebeb;
+  --chart-area: #f4f4f4;
 
-  --ok: #1a6b4c;
-  --danger: #5e4700;
-  --danger-soft: #fbebae;
-  --danger-ink: #4a3a08;
+  --ok: #0b7a4b;
+  --danger: #8a5300;
+  --danger-soft: #fff7e0;
+  --danger-ink: #5c4310;
 
   --focus: var(--ink);
 
   /* One shadow, for what floats over the page: a menu or a dialog. */
-  --shadow-3: 0 16px 40px -16px rgb(43 10 21 / 34%);
+  --shadow-3: 0 1px 2px rgb(0 0 0 / 4%), 0 24px 48px -16px rgb(0 0 0 / 18%);
 
   /* ---- type -------------------------------------------------------------
      Host Grotesk for everything people read; IBM Plex Mono for what a machine
@@ -187,15 +189,16 @@
   --text-sm: 0.875rem;       /* 14: secondary text */
   --text-base: 0.9375rem;    /* 15: the panel's body */
   --text-md: 1.125rem;       /* 18: section titles */
-  --text-lg: 2.125rem;       /* 34: a measured value */
-  --text-xl: clamp(2rem, 1.7rem + 1.2vw, 2.5rem);      /* page title */
-  --text-2xl: clamp(2.25rem, 1.7rem + 2vw, 3.25rem);   /* access title */
+  --text-lg: 1.75rem;        /* 28: a measured value */
+  --text-xl: clamp(1.75rem, 1.6rem + 0.6vw, 2.125rem);  /* page title */
+  --text-2xl: clamp(2.25rem, 1.7rem + 2.2vw, 3.5rem);   /* access title */
 
   --leading-heading: 1.15;
   --leading-body: 1.55;
+  --weight-title: 500;
   --weight-strong: 560;
 
-  --tracking-display: -0.04em;
+  --tracking-display: -0.045em;
   --tracking-heading: -0.02em;
 
   /* ---- space -----------------------------------------------------------
@@ -212,6 +215,7 @@
   --s-12: 3rem;
   --s-16: 4rem;
 
+  --row-pad: clamp(1rem, 1.6vw, 1.25rem);          /* inside a frame */
   --gutter: clamp(1.25rem, 2.8vw, 2.5rem);
   --rail: 15.75rem;                                /* 252 */
 
@@ -244,7 +248,7 @@
   --muted: var(--hover);
   --muted-foreground: var(--ink-60);
   --accent-foreground: var(--ink);
-  /* Destructive takes the failure colour: olive and yellow, never red. */
+  /* Destructive takes the failure colour: amber, never red. */
   --destructive: var(--danger);
   --border: var(--rule);
   --input: var(--rule-strong);
@@ -253,40 +257,41 @@
 }
 
 /* ---- dark scheme ---------------------------------------------------------
-   The panel's working scene and its default. Four steps of one wine, from the
-   sidebar up to the current item, and copper for what can be acted on.
+   The panel's working scene and its default: the same system on black. The
+   greys carry no tint, and the main action turns white.
    ------------------------------------------------------------------------ */
 [data-theme="dark"] {
   color-scheme: dark;
-  --canvas: #2b0a15;
-  --rail-bg: #1d070e;
-  --paper: #3d0f1e;
-  --paper-2: #1d070e;
-  --paper-3: #5c1429;
-  --hover: #3d0f1e;
-  --scrim: rgb(14 3 7 / 72%);
+  --canvas: #0a0a0a;
+  --rail-bg: #0f0f0f;
+  --paper: #141414;
+  --paper-2: #111111;
+  --paper-3: #262626;
+  --hover: #1a1a1a;
+  --scrim: rgb(0 0 0 / 72%);
 
-  --ink: #fdf0e9;
-  --ink-80: #e3bfb4;
-  --ink-60: #e3bfb4;
-  --ink-45: #c99c94;
-  --rule: #5a2735;
-  --rule-strong: #9c6470;
+  --ink: #fafafa;
+  --ink-80: #a8a8a8;
+  --ink-60: #a8a8a8;
+  --ink-45: #8f8f8f;
+  --rule: #262626;
+  --edge: #3d3d3d;
+  --rule-strong: #707070;
 
-  --accent: #f2a680;
-  --accent-strong: #ffc3a3;
-  --accent-ink: #f2a680;
-  --on-accent: #2b0a15;
+  --accent: #fafafa;
+  --accent-strong: #d4d4d4;
+  --accent-ink: #fafafa;
+  --on-accent: #0a0a0a;
 
-  --copper: #f2a680;
-  --meter-track: #7a3a49;
+  --meter-track: #2b2b2b;
+  --chart-area: #171717;
 
-  --ok: #93dfbb;
-  --danger: #ffd75e;
-  --danger-soft: #3a2c0c;
-  --danger-ink: #ecdcb0;
+  --ok: #4fc78e;
+  --danger: #f2b544;
+  --danger-soft: #241a07;
+  --danger-ink: #d9c9a3;
 
-  --shadow-3: 0 20px 48px -16px rgb(0 0 0 / 70%);
+  --shadow-3: 0 24px 48px -16px rgb(0 0 0 / 80%);
 }
 
 @theme inline {

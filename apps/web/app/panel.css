@@ -1,7 +1,7 @@
 /* ==========================================================================
    Enerthya Host panel: base document, controls, and the screens outside the
-   dashboard (access, errors). Wine ground, copper actions, one hairline where
-   two things need separating. DESIGN.md explains the choices.
+   dashboard (access, errors). White or black ground, one filled action, one
+   hairline where two things need separating. DESIGN.md explains the choices.
    ========================================================================== */
 
 *,
@@ -86,6 +86,9 @@ h2 {
 /* ---- frame ---------------------------------------------------------------- */
 
 .frame {
+  /* The bar, the page and the foot share one left edge on any screen. */
+  --frame-gutter: max(var(--gutter), calc((100vw - 80rem) / 2));
+
   display: flex;
   flex-direction: column;
   min-height: 100dvh;
@@ -98,7 +101,7 @@ h2 {
   justify-content: space-between;
   gap: var(--s-4);
   min-height: 4.5rem;
-  padding-inline: var(--gutter);
+  padding-inline: var(--frame-gutter);
 }
 
 .frame__tools {
@@ -117,7 +120,7 @@ h2 {
   flex-wrap: wrap;
   gap: var(--s-2) var(--s-6);
   align-items: baseline;
-  padding: var(--s-5) var(--gutter);
+  padding: var(--s-5) var(--frame-gutter);
   color: var(--ink-60);
   font-size: var(--text-sm);
 }
@@ -157,20 +160,20 @@ h2 {
   text-decoration: none;
 }
 
-/* The Enerthya symbol, used as a mask so it takes the copper of each scheme. */
+/* The Enerthya symbol, used as a mask so it is black on white and white on black. */
 .brand__mark {
   flex: none;
-  width: 1.875rem;
-  aspect-ratio: 192 / 145;
-  background: var(--copper);
-  mask: url("/images/symbol.webp") center / contain no-repeat;
+  width: 1.625rem;
+  aspect-ratio: 1000 / 762;
+  background: var(--ink);
+  mask: url("/images/symbol.svg") center / contain no-repeat;
 }
 
 @media (forced-colors: active) {
   .brand__mark { background: CanvasText; }
 }
 
-.brand__word { font-weight: 650; }
+.brand__word { font-weight: 600; }
 
 .brand__suffix {
   margin-left: -0.25rem;
@@ -190,8 +193,8 @@ h2 {
   margin: 0;
   max-width: 16ch;
   font-size: var(--text-2xl);
-  font-weight: 400;
-  line-height: 1.06;
+  font-weight: var(--weight-title);
+  line-height: 1.04;
   letter-spacing: var(--tracking-display);
 }
 
@@ -285,9 +288,8 @@ select.field__input { padding-right: 2.25rem; }
 }
 
 /* ---- failure ---------------------------------------------------------------
-   Olive ground, yellow title. Nothing else in the panel uses this pair, and it
-   is never red: on a wine panel red reads as the brand. Each of these blocks
-   also says in words what failed. */
+   Amber on a pale ground. Nothing else in the panel uses this pair. Each of
+   these blocks also says in words what failed. */
 
 .form__error,
 .status[role="alert"] {
@@ -309,7 +311,7 @@ select.field__input { padding-right: 2.25rem; }
 
 /* ---- buttons ---------------------------------------------------------------
    Hand-written buttons and shadcn/ui's share one shape and one set of states.
-   Filled copper is the one main action of a screen; the rest are outlined. */
+   The filled one is the main action of a screen; the rest are outlined. */
 
 .btn,
 [data-slot="button"] {
@@ -345,14 +347,14 @@ select.field__input { padding-right: 2.25rem; }
 
 .btn--quiet,
 [data-slot="button"][data-variant="outline"] {
-  border-color: var(--rule-strong);
+  border-color: var(--edge);
   background: transparent;
   color: var(--ink);
 }
 
 .btn--quiet:hover,
 [data-slot="button"][data-variant="outline"]:hover {
-  border-color: var(--ink);
+  border-color: var(--rule-strong);
   background: var(--hover);
 }
 
@@ -483,51 +485,39 @@ textarea:disabled,
 .ledger__foot svg { flex: none; }
 
 /* ---- access screens --------------------------------------------------------
-   The form leads, on the plain canvas. The sculpture stands beside it with no
-   text over it, and the facts sit under the sculpture as plain text. */
+   The form leads, on the plain canvas. Beside it stands the symbol, the one
+   thing in colour in the whole panel, and the facts sit under it as text. */
 
 .auth {
   display: grid;
   flex: 1;
-  grid-template-columns: minmax(0, 11fr) minmax(0, 13fr);
-  gap: clamp(2.5rem, 5vw, 5rem);
-  padding: 0 var(--gutter) var(--s-6);
+  grid-template: "form mark" minmax(0, 1fr) "form facts" auto / minmax(0, 1fr) minmax(0, 1fr);
+  column-gap: clamp(3rem, 8vw, 8rem);
+  width: 100%;
+  padding: 0 var(--frame-gutter) var(--s-10);
 }
 
 .auth__form {
+  grid-area: form;
   align-self: center;
   width: 100%;
-  max-width: 34rem;
+  max-width: 28rem;
   padding-block: var(--s-8);
 }
 
-.auth__aside {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
+.auth__mark {
+  grid-area: mark;
+  place-self: center start;
+  width: min(100%, 27rem);
+  height: auto;
+  padding-block: var(--s-8);
 }
 
-.auth__photo {
-  flex: 1 1 22rem;
-  min-height: 20rem;
-  position: relative;
-  overflow: hidden;
-  border-radius: var(--r-2);
-  background: #4a0a1c;
-}
-
-.auth__photo img {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  object-position: 55% 50%;
-}
+.auth__facts-box { grid-area: facts; min-width: 0; }
 
 .auth__facts-title {
-  margin: var(--s-6) 0 var(--s-3);
-  font-size: var(--text-md);
+  margin: 0 0 var(--s-3);
+  font-size: var(--text-base);
   font-weight: var(--weight-strong);
   letter-spacing: var(--tracking-heading);
 }
@@ -569,21 +559,21 @@ textarea:disabled,
   font-size: var(--text-sm);
 }
 
+/* One column: the symbol opens the page, small, over the title. */
 @media (max-width: 1000px) {
   .auth {
-    grid-template-columns: minmax(0, 1fr);
-    gap: var(--s-4);
+    grid-template: "mark" auto "form" auto "facts" 1fr / minmax(0, 33rem);
+  }
+
+  .auth__mark {
+    justify-self: start;
+    width: 5.5rem;
+    padding-block: var(--s-6) 0;
   }
 
   .auth__form {
-    max-width: 30rem;
-    padding-block: var(--s-5) var(--s-8);
-  }
-
-  .auth__photo {
-    flex: none;
-    min-height: 0;
-    aspect-ratio: 16 / 10;
+    max-width: none;
+    padding-block: var(--s-6) var(--s-10);
   }
 }
 
@@ -616,16 +606,20 @@ textarea:disabled,
   max-width: 38rem;
 }
 
+/* The code and the title are one heading in two tones. */
 .error-message__code {
-  margin: 0 0 var(--s-4);
-  color: var(--ink-60);
-  font-size: var(--text-md);
+  margin: 0;
+  color: var(--ink-45);
+  font-size: var(--text-xl);
+  font-weight: var(--weight-title);
+  line-height: var(--leading-heading);
+  letter-spacing: var(--tracking-display);
 }
 
 .error-message__title {
   margin: 0;
   font-size: var(--text-xl);
-  font-weight: 400;
+  font-weight: var(--weight-title);
   line-height: var(--leading-heading);
   letter-spacing: var(--tracking-display);
 }
@@ -656,7 +650,7 @@ textarea:disabled,
   min-height: 2.75rem;
   color: var(--ink);
   text-decoration: underline;
-  text-decoration-color: var(--copper);
+  text-decoration-color: var(--rule-strong);
   text-underline-offset: 5px;
 }
 

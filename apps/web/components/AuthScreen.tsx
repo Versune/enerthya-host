@@ -39,14 +39,16 @@ export function AuthScreen({
           {children}
         </section>
 
-        <aside className="auth__aside" aria-labelledby="facts-title">
-          <div className="auth__photo">
-            <picture>
-              <source srcSet="/images/blades.avif" type="image/avif" />
-              <img src="/images/blades.webp" alt="" width={1420} height={1210} />
-            </picture>
-          </div>
+        {/* biome-ignore lint/performance/noImgElement: one small file, already the size it is shown at */}
+        <img
+          className="auth__mark"
+          src="/images/symbol-color.webp"
+          alt=""
+          width={800}
+          height={610}
+        />
 
+        <aside className="auth__facts-box" aria-labelledby="facts-title">
           <h2 className="auth__facts-title" id="facts-title">
             {ledgerTitle}
           </h2>
