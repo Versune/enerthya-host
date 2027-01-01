@@ -309,13 +309,13 @@ importers:
         version: 2.3.1(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       bullmq:
         specifier: ^6.7.14
-        version: 6.7.14(ioredis@6.1.0)
+        version: 6.7.14(ioredis@6.2.0)
       execa:
         specifier: ^10.2.1
         version: 10.2.1
       ioredis:
-        specifier: ^6.1.0
-        version: 6.1.0
+        specifier: ^6.2.0
+        version: 6.2.0
       nodemailer:
         specifier: ^10.6.4
         version: 10.6.4
@@ -388,13 +388,13 @@ importers:
     dependencies:
       bullmq:
         specifier: ^6.7.14
-        version: 6.7.14(ioredis@6.1.0)
+        version: 6.7.14(ioredis@6.2.0)
       dockerode:
         specifier: ^5.0.1
         version: 5.0.1
       ioredis:
-        specifier: ^6.1.0
-        version: 6.1.0
+        specifier: ^6.2.0
+        version: 6.2.0
       ssh2:
         specifier: ^1.17.0
         version: 1.17.0
@@ -3419,8 +3419,8 @@ packages:
     resolution: {integrity: sha512-5Hh7Y1wQbvY5ooGgPbDaL5iYLAPzMTUrjMulskHLH6wnv/A+1q5rgEaiuqEjB+oxGXIVZs1FF+R/KPN3ZSQYYg==}
     engines: {node: '>=12'}
 
-  ioredis@6.1.0:
-    resolution: {integrity: sha512-0ooWUoxEiWEcCA0FFBsmCnYHnjiFgWPQwA144NxpQzLIVkW20JUjAoKtMg+7spFn+6OAI68XwpcLcGKW5xe4UA==}
+  ioredis@6.2.0:
+    resolution: {integrity: sha512-83CkI1bvtxX/Cw02kXUpLe4vrc5UX1N4q3iQawwXTiM2/+G0zSzkvUrTxn8fW4dCuWe5yDOd/HoYfmGLtk4Nfg==}
     engines: {node: '>=20.0.0'}
 
   ip-address@10.7.6:
@@ -6680,7 +6680,7 @@ snapshots:
   buildcheck@0.0.7:
     optional: true
 
-  bullmq@6.7.14(ioredis@6.1.0):
+  bullmq@6.7.14(ioredis@6.2.0):
     dependencies:
       cron-parser: 5.10.7
       msgpackr: 2.1.4
@@ -6688,7 +6688,7 @@ snapshots:
       semver: 7.8.6
       tslib: 2.9.1
     optionalDependencies:
-      ioredis: 6.1.0
+      ioredis: 6.2.0
 
   bundle-name@4.1.1:
     dependencies:
@@ -7194,7 +7194,7 @@ snapshots:
 
   internmap@2.0.3: {}
 
-  ioredis@6.1.0:
+  ioredis@6.2.0:
     dependencies:
       '@ioredis/commands': 2.4.0
       debug: 4.4.3
