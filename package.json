@@ -27,7 +27,7 @@
     "release:check": "bash scripts/test-verify-release-assets.sh && bash scripts/test-check-tag-version.sh"
   },
   "devDependencies": {
-    "@biomejs/biome": "2.6.11",
+    "@biomejs/biome": "2.6.12",
     "@next/bundle-analyzer": "^16.5.3",
     "playwright": "^1.66.1",
     "typescript": "5.9.3"
