@@ -29,6 +29,33 @@ async function waitForHydration(page: Page) {
   await expect(page.locator('form[data-hydrated="true"]')).toBeVisible({ timeout: 30_000 });
 }
 
+/** The page inside the shell streams in and hydrates after it. A press in between
+ * is lost, so opening a page here ends when its buttons answer: React leaves its
+ * props on a node once it does. */
+function openWhenListening(page: Page) {
+  const listening = () =>
+    page.waitForFunction(
+      () =>
+        [...document.querySelectorAll("#main button")].every((button) =>
+          Object.keys(button).some((key) => key.startsWith("__reactProps")),
+        ),
+      undefined,
+      { timeout: 20_000 },
+    );
+  const goto = page.goto.bind(page);
+  const reload = page.reload.bind(page);
+  page.goto = async (...args) => {
+    const response = await goto(...args);
+    await listening();
+    return response;
+  };
+  page.reload = async (...args) => {
+    const response = await reload(...args);
+    await listening();
+    return response;
+  };
+}
+
 /** Every test gets a fresh context, so each signed-in test signs in itself. */
 async function signIn(page: Page) {
   await page.goto("/sign-in");
@@ -56,6 +83,8 @@ function suiteDatabase() {
 
 test.describe
   .serial("accounts", () => {
+    test.beforeEach(({ page }) => openWhenListening(page));
+
     // A retry runs the whole group again, and its first step signs up the first
     // account. The failed attempt already created one, which closes
     // registration, so without this no retry could ever pass.
@@ -320,13 +349,9 @@ test.describe
       await signIn(page);
       const open = async (path: string, trigger: string) => {
         await page.goto(path);
+        await page.locator("#main").getByRole("button", { name: trigger }).click();
         const dialog = page.getByRole("dialog");
-        // A press before the page is ready opens nothing: it is pressed again.
-        await expect(async () => {
-          if (!(await dialog.isVisible()))
-            await page.locator("#main").getByRole("button", { name: trigger }).click();
-          await expect(dialog.locator('form[data-hydrated="true"]')).toBeVisible({ timeout: 1000 });
-        }).toPass({ timeout: 15_000 });
+        await expect(dialog.locator('form[data-hydrated="true"]')).toBeVisible();
         return dialog;
       };
       const refused = async (field: Locator, message: string) => {
