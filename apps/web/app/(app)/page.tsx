@@ -79,21 +79,13 @@ export default async function OverviewPage() {
       ) : null}
 
       <section className="machine" aria-labelledby="host-resources">
-        <div className="machine__photo">
-          {/* A plain image: the file is already the size it is shown at, and the
-              panel does not need the image optimizer for one picture. */}
-          {/* biome-ignore lint/performance/noImgElement: see above */}
-          <img src="/images/machine.webp" alt="" width={1100} height={425} />
+        <div className="section-head">
+          <h2 className="section-head__title" id="host-resources">
+            Host resources
+          </h2>
+          <span className="section-head__meta">Every 10s</span>
         </div>
-        <div className="machine__data">
-          <div className="section-head">
-            <h2 className="section-head__title" id="host-resources">
-              Host resources
-            </h2>
-            <span className="section-head__meta">Every 10s</span>
-          </div>
-          <HostMeters />
-        </div>
+        <HostMeters />
       </section>
 
       <div className="overview__columns">

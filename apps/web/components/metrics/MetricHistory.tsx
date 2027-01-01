@@ -10,9 +10,9 @@ import {
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { type ReactNode, useState } from "react";
 import {
+  Area,
+  AreaChart,
   CartesianGrid,
-  Line,
-  LineChart,
   ResponsiveContainer,
   Tooltip,
   XAxis,
@@ -83,7 +83,7 @@ function Chart({
       >
         <ResponsiveContainer width="100%" height={140} minWidth={0}>
           {/* The figure above is the accessible name; a stop on each chart would have none. */}
-          <LineChart
+          <AreaChart
             accessibilityLayer={false}
             data={points}
             margin={{ top: 8, right: 0, bottom: 0, left: 2 }}
@@ -127,17 +127,19 @@ function Chart({
               ]}
               labelFormatter={(at) => inFull(Number(at))}
             />
-            <Line
+            <Area
               type="linear"
               dataKey={metric.peak}
-              stroke="var(--copper)"
-              strokeWidth={2}
+              stroke="var(--meter)"
+              strokeWidth={1.75}
+              fill="var(--chart-area)"
+              fillOpacity={1}
               // A lone minute between two gaps has no line to belong to.
-              dot={measured.length < 3 ? { r: 2, fill: "var(--copper)" } : false}
+              dot={measured.length < 3 ? { r: 2, fill: "var(--meter)", fillOpacity: 1 } : false}
               connectNulls={false}
               isAnimationActive={false}
             />
-          </LineChart>
+          </AreaChart>
         </ResponsiveContainer>
       </div>
     </figure>
