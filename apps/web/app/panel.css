@@ -157,14 +157,18 @@ h2 {
   text-decoration: none;
 }
 
+/* The Enerthya symbol, used as a mask so it takes the copper of each scheme. */
 .brand__mark {
-  display: grid;
   flex: none;
-  place-items: center;
-  color: var(--copper);
+  width: 1.875rem;
+  aspect-ratio: 192 / 145;
+  background: var(--copper);
+  mask: url("/images/symbol.webp") center / contain no-repeat;
 }
 
-.brand__mark svg { display: block; width: 1.625rem; height: 1.625rem; }
+@media (forced-colors: active) {
+  .brand__mark { background: CanvasText; }
+}
 
 .brand__word { font-weight: 650; }
 
