@@ -1,8 +1,8 @@
 /* ==========================================================================
    Dashboard: the sidebar, the page column and what every screen is made of.
-   Reading comes first. Content sits straight on the canvas, separated by one
-   hairline per row; only what floats over the page (menus, dialogs) and the
-   machine band have a surface of their own.
+   Reading comes first. A list, a chart or a set of readings is one hairline
+   frame on the canvas with hairlines inside it, never a frame in a frame. Only
+   what floats over the page (menus, dialogs) has a surface and a shadow.
    ========================================================================== */
 
 .shell {
@@ -14,7 +14,10 @@
 
 /* ---- sidebar -------------------------------------------------------------- */
 
-.sidebar { background: var(--rail-bg); }
+.sidebar {
+  border-right: 1px solid var(--rule);
+  background: var(--rail-bg);
+}
 
 .sidebar__inner {
   position: sticky;
@@ -48,11 +51,11 @@
   align-items: center;
   gap: var(--s-3);
   width: 100%;
-  min-height: 2.625rem;
+  min-height: 2.5rem;
   padding: 0 0.625rem 0 var(--s-3);
   border: 1px solid var(--rule-strong);
   border-radius: var(--r-1);
-  background: none;
+  background: var(--paper);
   color: var(--ink-60);
   font: 400 var(--text-base) / 1 var(--font-display);
   cursor: pointer;
@@ -121,8 +124,6 @@
   color: var(--ink);
   font-weight: var(--weight-strong);
 }
-
-.nav-item[aria-current="page"] .nav-item__icon { color: var(--copper); }
 
 .nav-item:focus-visible { outline-offset: -2px; }
 
@@ -269,7 +270,7 @@
   margin: 0;
   max-width: 20.8em;
   font-size: var(--text-xl);
-  font-weight: 400;
+  font-weight: var(--weight-title);
   line-height: var(--leading-heading);
   letter-spacing: var(--tracking-display);
   overflow-wrap: anywhere;
@@ -291,6 +292,11 @@
 
 .page__section > .page__lede { margin-top: var(--s-1); }
 
+.page__section > .project__actions {
+  justify-content: flex-start;
+  margin-top: var(--s-4);
+}
+
 .page__back { margin: var(--s-3) 0 0; }
 
 .page__back a {
@@ -298,13 +304,15 @@
   align-items: center;
   gap: var(--s-2);
   min-height: 2.75rem;
-  color: var(--ink);
-  text-decoration: underline;
-  text-decoration-color: var(--copper);
-  text-underline-offset: 5px;
+  color: var(--ink-60);
+  text-decoration: none;
 }
 
-.page__back a:hover { text-decoration-thickness: 2px; }
+.page__back a:hover {
+  color: var(--ink);
+  text-decoration: underline;
+  text-underline-offset: 5px;
+}
 
 .section-head {
   display: flex;
@@ -328,7 +336,7 @@
   font-size: var(--text-sm);
 }
 
-/* A link that leads to the full list: text underlined in copper. */
+/* A link that leads to the full list. */
 .more {
   display: inline-flex;
   align-items: center;
@@ -336,24 +344,26 @@
   color: var(--ink);
   font-weight: var(--weight-strong);
   text-decoration: underline;
-  text-decoration-color: var(--copper);
-  text-decoration-thickness: 2px;
-  text-underline-offset: 8px;
+  text-decoration-color: var(--rule-strong);
+  text-underline-offset: 5px;
 }
 
 .more:hover { text-decoration-color: var(--ink); }
 
 /* An empty screen says what goes here and what to do first. */
 .empty {
-  margin-top: var(--s-6);
-  padding: var(--s-5) 0;
-  border-top: 1px solid var(--rule);
+  margin-top: var(--s-5);
+  padding: var(--s-5) var(--row-pad);
+  border: 1px solid var(--rule);
+  border-radius: var(--r-2);
 }
+
+.section-head + .empty { margin-top: var(--s-3); }
 
 .empty svg {
   display: block;
   margin-bottom: var(--s-3);
-  color: var(--copper);
+  color: var(--ink-60);
 }
 
 .empty strong,
@@ -371,15 +381,16 @@
   color: var(--ink-60);
 }
 
-/* News, not a failure: neutral ground, copper icon. */
+/* News, not a failure: neutral ground. */
 .update-banner {
   display: flex;
   align-items: flex-start;
   gap: var(--s-3);
   margin: var(--s-2) 0 var(--s-5);
   padding: var(--s-4);
-  border-radius: var(--r-1);
-  background: var(--hover);
+  border: 1px solid var(--rule);
+  border-radius: var(--r-2);
+  background: var(--paper-2);
   color: var(--ink-80);
 }
 
@@ -387,7 +398,7 @@
   display: inline-flex;
   flex: none;
   margin-top: 0.2rem;
-  color: var(--copper);
+  color: var(--ink);
 }
 
 .update-banner__body {
@@ -431,7 +442,7 @@
   min-height: 3.5rem;
   padding: var(--s-3) var(--s-5);
   border: 0;
-  border-bottom: 1px solid var(--rule-strong);
+  border-bottom: 1px solid var(--rule);
   background: transparent;
   color: var(--ink);
   font: 400 1.0625rem / 1.4 var(--font-display);
@@ -491,21 +502,24 @@
 }
 
 /* ---- rows ------------------------------------------------------------------
-   Every list in the panel: one hairline per row, and a surface only under the
-   pointer or behind a failure. The surface is a pseudo-element that reaches
-   12px past the text, so names stay aligned with the heading above them. */
+   Every list in the panel: one frame, one hairline between rows, and a surface
+   only under the pointer. A failure is an amber word with its icon, in the same
+   column as every other state. */
 
 .servers,
 .projects,
 .rows {
   margin: var(--s-5) 0 0;
   padding: 0;
+  border: 1px solid var(--rule);
+  border-radius: var(--r-2);
   list-style: none;
 }
 
 .section-head + .projects,
 .section-head__title + .projects,
-.section-head + .rows { margin-top: var(--s-2); }
+.section-head__title + .rows,
+.section-head + .rows { margin-top: var(--s-3); }
 
 .server,
 .project,
@@ -515,42 +529,38 @@
   border-top: 1px solid var(--rule);
 }
 
-.server::before,
-.project::before,
+.server:first-child,
+.project:first-child,
+.rows > li:first-child { border-top: 0; }
+
+/* The surface under the pointer. It follows the corners of the frame, so the
+   list needs no clipping and a focus ring is never cut. */
 .rows > li::before {
   content: "";
   position: absolute;
   z-index: -1;
-  inset: 0 -0.75rem;
-  border-radius: var(--r-1);
+  inset: 0;
   transition: background-color var(--d-1) var(--ease);
+}
+
+.rows > li:first-child::before {
+  border-top-left-radius: calc(var(--r-2) - 1px);
+  border-top-right-radius: calc(var(--r-2) - 1px);
+}
+
+.rows > li:last-child::before {
+  border-bottom-right-radius: calc(var(--r-2) - 1px);
+  border-bottom-left-radius: calc(var(--r-2) - 1px);
 }
 
 .rows > li:has(> a:hover)::before,
 .rows > li:target::before { background: var(--hover); }
 
-.server:has(.status-dot[data-tone="failed"])::before,
-.project:has(.status-dot[data-tone="failed"])::before,
-.rows > li:has(.status-dot[data-tone="failed"])::before { background: var(--danger-soft); }
-
-.server:has(.status-dot[data-tone="failed"]),
-.project:has(.status-dot[data-tone="failed"]),
-.rows > li:has(.status-dot[data-tone="failed"]) {
-  border-top-color: transparent;
-  --ink-60: var(--danger-ink);
-  --ink-80: var(--danger-ink);
-  --ink-45: var(--danger-ink);
-}
-
-.server:has(.status-dot[data-tone="failed"]) + .server,
-.project:has(.status-dot[data-tone="failed"]) + .project,
-.rows > li:has(.status-dot[data-tone="failed"]) + li { border-top-color: transparent; }
-
 .rows a { color: inherit; text-decoration: none; }
 
 .rows a:hover strong {
   text-decoration: underline;
-  text-decoration-color: var(--copper);
+  text-decoration-color: var(--rule-strong);
   text-underline-offset: 4px;
 }
 
@@ -560,7 +570,7 @@
   grid-template-columns: minmax(0, 1fr);
   gap: var(--s-2) var(--s-6);
   align-items: center;
-  padding: 0.75rem 0;
+  padding: 0.875rem var(--row-pad);
 }
 
 .server__id,
@@ -584,7 +594,7 @@
 a.server__name:hover,
 a.project__name:hover {
   text-decoration: underline;
-  text-decoration-color: var(--copper);
+  text-decoration-color: var(--rule-strong);
   text-underline-offset: 4px;
 }
 
@@ -689,7 +699,7 @@ a.project__name:hover {
 .env-chip {
   justify-self: start;
   padding: 0.125rem 0.5rem;
-  border: 1px solid var(--rule-strong);
+  border: 1px solid var(--rule);
   border-radius: 6px;
   color: var(--ink-60);
   font-size: var(--text-sm);
@@ -719,8 +729,6 @@ a.project__name:hover {
 .status-dot[data-tone="ok"] { color: var(--ok); }
 
 .status-dot[data-tone="failed"] { color: var(--danger); }
-
-.status-dot[data-tone="working"] svg { color: var(--copper); }
 
 .status-dot[data-tone="idle"] { color: var(--ink-60); }
 
@@ -864,8 +872,7 @@ input[type="checkbox"]:disabled { cursor: not-allowed; opacity: 0.6; }
 }
 
 /* ---- measurements ----------------------------------------------------------
-   A meter is cut into blades, like the sculpture. The figure above it is the
-   reading; the meter only shows how much room is left. */
+   The figure is the reading; the bar under it only shows how much room is left. */
 
 .meters {
   display: grid;
@@ -887,7 +894,9 @@ input[type="checkbox"]:disabled { cursor: not-allowed; opacity: 0.6; }
 .meters__value {
   display: block;
   color: var(--ink);
+  margin-top: var(--s-1);
   font-size: var(--text-lg);
+  font-weight: var(--weight-title);
   font-variant-numeric: tabular-nums;
   line-height: 1.25;
   letter-spacing: var(--tracking-display);
@@ -902,13 +911,13 @@ input[type="checkbox"]:disabled { cursor: not-allowed; opacity: 0.6; }
 .meters__bar,
 .meters__gap {
   display: block;
-  height: 1rem;
-  margin: 0.375rem 0 var(--s-2);
+  height: 4px;
+  margin: var(--s-3) 0 0.625rem;
 }
 
 .meters__bar {
-  background: linear-gradient(var(--copper) 0 0) 0 / var(--value) 100% no-repeat var(--meter-track);
-  mask: repeating-linear-gradient(90deg, #000 0 3px, transparent 3px 6px);
+  border-radius: 2px;
+  background: linear-gradient(var(--meter) 0 0) 0 / var(--value) 100% no-repeat var(--meter-track);
 }
 
 .meters--compact { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -941,7 +950,6 @@ input[type="checkbox"]:disabled { cursor: not-allowed; opacity: 0.6; }
 .history__ranges {
   display: flex;
   flex-wrap: wrap;
-  gap: 0 var(--s-5);
   margin: 0;
   padding: 0;
   border: 0;
@@ -950,8 +958,9 @@ input[type="checkbox"]:disabled { cursor: not-allowed; opacity: 0.6; }
 .history__range {
   min-width: 2.75rem;
   min-height: 2.75rem;
-  padding: 0;
+  padding: 0 var(--s-3);
   border: 0;
+  border-radius: var(--r-1);
   background: none;
   color: var(--ink-60);
   font: 400 var(--text-base) / 1 var(--font-display);
@@ -961,12 +970,9 @@ input[type="checkbox"]:disabled { cursor: not-allowed; opacity: 0.6; }
 .history__range:hover { color: var(--ink); }
 
 .history__range[aria-pressed="true"] {
+  background: var(--paper-3);
   color: var(--ink);
   font-weight: var(--weight-strong);
-  text-decoration: underline;
-  text-decoration-color: var(--copper);
-  text-decoration-thickness: 2px;
-  text-underline-offset: 8px;
 }
 
 /* The room of the two charts, kept while there is nothing to draw: for each one
@@ -975,7 +981,6 @@ input[type="checkbox"]:disabled { cursor: not-allowed; opacity: 0.6; }
   min-height: calc(2 * (140px + var(--s-3) + 1.5rem + var(--s-1)));
   margin: 0;
   padding-top: var(--s-3);
-  border-block: 1px solid var(--rule);
   max-width: none;
 }
 
@@ -1007,7 +1012,7 @@ input[type="checkbox"]:disabled { cursor: not-allowed; opacity: 0.6; }
   gap: var(--s-2);
 }
 
-/* A real sequence, so it reads as one: reached steps carry a copper edge. */
+/* A real sequence, so it reads as one: reached steps carry a dark edge. */
 .example-deployment__steps {
   display: flex;
   flex-wrap: wrap;
@@ -1026,7 +1031,7 @@ input[type="checkbox"]:disabled { cursor: not-allowed; opacity: 0.6; }
 }
 
 .example-deployment__steps li[data-reached="true"] {
-  border-top-color: var(--copper);
+  border-top-color: var(--ink);
   color: var(--ink);
 }
 
@@ -1074,7 +1079,7 @@ input[type="checkbox"]:disabled { cursor: not-allowed; opacity: 0.6; }
   width: 0.5rem;
   height: 0.5rem;
   margin-right: 0.125rem;
-  border: solid var(--copper);
+  border: solid var(--ink-60);
   border-width: 0 2px 2px 0;
   transform: rotate(-45deg);
   transition: transform var(--d-1) var(--ease);
@@ -1107,11 +1112,12 @@ input[type="checkbox"]:disabled { cursor: not-allowed; opacity: 0.6; }
   color: var(--ink);
 }
 
-/* Section content that is not a list sits under one hairline. */
+/* Section content that is not a list has the same frame as one. */
 .page__card {
-  margin-top: var(--s-3);
-  padding-top: var(--s-4);
-  border-top: 1px solid var(--rule);
+  margin-top: var(--s-5);
+  padding: var(--s-5) var(--row-pad);
+  border: 1px solid var(--rule);
+  border-radius: var(--r-2);
 }
 
 .page__card > :first-child { margin-top: 0; }
@@ -1124,7 +1130,7 @@ input[type="checkbox"]:disabled { cursor: not-allowed; opacity: 0.6; }
   margin: 0;
 }
 
-.hook.page__card { margin-top: var(--s-3); }
+.hook.page__card { margin-top: var(--s-5); }
 
 .server-form > .hook { margin: var(--s-5) 0 var(--s-4); }
 
@@ -1178,20 +1184,25 @@ input[type="checkbox"]:disabled { cursor: not-allowed; opacity: 0.6; }
   font-size: 0.875em;
 }
 
-/* ---- templates: a catalogue in two columns, not a wall of cards ------------- */
+/* ---- templates: a catalogue in one frame, not a wall of cards ---------------
+   Each cell draws its top and left line; the frame clips the outer ones. */
 
 .templates {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 26rem), 1fr));
-  column-gap: var(--s-12);
-  margin: var(--s-6) 0 0;
+  margin: var(--s-5) 0 0;
   padding: 0;
+  overflow: clip;
+  border: 1px solid var(--rule);
+  border-radius: var(--r-2);
   list-style: none;
 }
 
 .templates > li {
   min-width: 0;
-  border-top: 1px solid var(--rule);
+  margin: -1px 0 0 -1px;
+  border: solid var(--rule);
+  border-width: 1px 0 0 1px;
 }
 
 .template {
@@ -1201,7 +1212,7 @@ input[type="checkbox"]:disabled { cursor: not-allowed; opacity: 0.6; }
   gap: var(--s-2);
   height: 100%;
   min-width: 0;
-  padding: var(--s-5) 0 var(--s-6);
+  padding: var(--row-pad);
 }
 
 .template__title {
@@ -1317,9 +1328,9 @@ input[type="checkbox"]:disabled { cursor: not-allowed; opacity: 0.6; }
 .dialog__title {
   margin: 0;
   font-size: 1.375rem;
-  font-weight: 400;
+  font-weight: var(--weight-title);
   line-height: 1.25;
-  letter-spacing: -0.03em;
+  letter-spacing: -0.035em;
   overflow-wrap: anywhere;
 }
 
@@ -1375,6 +1386,14 @@ input[type="checkbox"]:disabled { cursor: not-allowed; opacity: 0.6; }
   margin-top: 0;
 }
 
+/* The dialog is the frame: what is inside it has hairlines only. */
+.dialog__body :is(.projects, .rows) {
+  --row-pad: 0;
+  margin-top: 0;
+  border: 0;
+  border-radius: 0;
+}
+
 /* On the raised surface a neutral block needs the next step. */
 .dialog__body .status:not([role="alert"]) { background: var(--paper-2); }
 
@@ -1417,6 +1436,12 @@ input[type="checkbox"]:disabled { cursor: not-allowed; opacity: 0.6; }
   .project > .status-dot {
     grid-column: 2;
     grid-row: 1;
+    justify-self: start;
+  }
+
+  /* Also in a row with no action, when another row has one. */
+  .projects:has(> .project > .status-dot:not(:last-child)) > .project > .status-dot:last-child {
+    grid-column: 2;
     justify-self: start;
   }
 
@@ -1471,6 +1496,11 @@ input[type="checkbox"]:disabled { cursor: not-allowed; opacity: 0.6; }
     grid-template-rows: auto minmax(0, 1fr);
   }
 
+  .sidebar {
+    border-right: 0;
+    border-bottom: 1px solid var(--rule);
+  }
+
   .sidebar__inner {
     position: static;
     height: auto;
@@ -1491,7 +1521,7 @@ input[type="checkbox"]:disabled { cursor: not-allowed; opacity: 0.6; }
     align-items: center;
     min-height: 2.75rem;
     padding: 0 var(--s-4);
-    border: 1px solid var(--rule-strong);
+    border: 1px solid var(--edge);
     border-radius: var(--r-1);
     background: none;
     color: var(--ink);
