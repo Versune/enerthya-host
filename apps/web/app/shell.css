@@ -203,7 +203,10 @@
   padding: var(--s-2) var(--s-3);
 }
 
-.menu__name { font-weight: var(--weight-strong); }
+.menu__name {
+  font-weight: var(--weight-strong);
+  overflow-wrap: anywhere;
+}
 
 .menu__email {
   color: var(--ink-60);

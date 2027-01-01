@@ -19,11 +19,11 @@ export function UserMenu({ name, email }: { name: string; email: string }) {
     <DropdownMenu>
       <DropdownMenuTrigger
         className="user-menu__trigger"
-        aria-label="Account menu"
         data-hydrated={hydrated ? "true" : undefined}
       >
         <span className="user-menu__who">{name}</span>
         {name === email ? null : <span className="user-menu__email">{email}</span>}
+        <span className="sr-only">Account menu</span>
       </DropdownMenuTrigger>
       <DropdownMenuContent className="menu" align="start" sideOffset={8}>
         <DropdownMenuLabel className="menu__identity">
