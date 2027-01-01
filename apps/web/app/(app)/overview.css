@@ -67,7 +67,7 @@
 .machine__data .meters { margin-top: var(--s-3); }
 
 .machine__note {
-  max-width: 60ch;
+  max-width: 39em;
   margin: var(--s-4) 0 0;
   color: var(--ink-60);
 }

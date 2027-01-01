@@ -28,18 +28,19 @@ export function ContainerStats({ applicationId }: { applicationId: string }) {
 
   return (
     <div className="stats">
-      {error ? <p className="deployment__meta">{error.message}</p> : null}
-      {!error && !data ? <p className="deployment__meta">Reading the container…</p> : null}
-      {!error && data ? (
-        <dl className="hook">
+      {error ? (
+        <p className="deployment__meta stats__now">{error.message}</p>
+      ) : (
+        // The same rows while it waits, so the page does not move when it answers.
+        <dl className="hook stats__now" aria-busy={!data}>
           <dt className="label">CPU</dt>
-          <dd className="hook__value">{data.cpuPercent}%</dd>
+          <dd className="hook__value">{data ? `${data.cpuPercent}%` : "Reading…"}</dd>
           <dt className="label">Memory</dt>
           <dd className="hook__value">
-            {megabytes(data.memoryUsed)} of {megabytes(data.memoryLimit)}
+            {data ? `${megabytes(data.memoryUsed)} of ${megabytes(data.memoryLimit)}` : "Reading…"}
           </dd>
         </dl>
-      ) : null}
+      )}
       <MetricHistory source={`/api/applications/${applicationId}/metrics`} />
     </div>
   );

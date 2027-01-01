@@ -46,6 +46,38 @@
   font-display: swap;
 }
 
+/* Arial drawn at the width and height of Host Grotesk, for the moment before the
+   file arrives: lines break in the same place, so the page does not move when it
+   does. Host Grotesk keeps one width at every weight and Arial does not. */
+@font-face {
+  font-family: "Host Grotesk Fallback";
+  src: local("Arial"), local("ArialMT"), local("Liberation Sans");
+  font-weight: 300 500;
+  size-adjust: 103.5%;
+  ascent-override: 98.5%;
+  descent-override: 31%;
+  line-gap-override: 0%;
+}
+
+@font-face {
+  font-family: "Host Grotesk Fallback";
+  src: local("Arial Bold"), local("Arial-BoldMT"), local("Liberation Sans Bold");
+  font-weight: 501 800;
+  size-adjust: 95.6%;
+  ascent-override: 106.5%;
+  descent-override: 33.5%;
+  line-gap-override: 0%;
+}
+
+/* These faces have the 0.6em step of IBM Plex Mono already. */
+@font-face {
+  font-family: "IBM Plex Mono Fallback";
+  src: local("Courier New"), local("CourierNewPSMT"), local("Liberation Mono"), local("Menlo");
+  ascent-override: 102.5%;
+  descent-override: 27.5%;
+  line-gap-override: 0%;
+}
+
 :root {
   color-scheme: light;
   /* ---- colour -----------------------------------------------------------
@@ -101,8 +133,8 @@
      Host Grotesk for everything people read; IBM Plex Mono for what a machine
      wrote or will read: logs, commands, hashes, addresses.
      ---------------------------------------------------------------------- */
-  --font-display: "Host Grotesk", "Helvetica Neue", Helvetica, Arial, sans-serif;
-  --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --font-display: "Host Grotesk", "Host Grotesk Fallback", "Helvetica Neue", Helvetica, Arial, sans-serif;
+  --font-mono: "IBM Plex Mono", "IBM Plex Mono Fallback", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 
   --text-xs: 0.8125rem;      /* 13: axes, hashes, log lines */
   --text-sm: 0.875rem;       /* 14: secondary text */

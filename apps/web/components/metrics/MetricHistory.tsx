@@ -188,24 +188,27 @@ export function MetricHistory({ source, heading }: { source: string; heading?: R
           ))}
         </fieldset>
       </div>
-      {error ? <p className="deployment__meta">{error.message}</p> : null}
-      {!error && data && measured.length === 0 ? (
-        <p className="deployment__meta">
-          Nothing was measured in the last {METRIC_RANGES[range].label}. The worker stores one
-          sample a minute while the container runs.
+      {measured.length > 0 && error ? <p className="deployment__meta">{error.message}</p> : null}
+      {data && measured.length > 0 ? (
+        METRICS.map((metric) => (
+          <Chart
+            key={metric.peak}
+            metric={metric}
+            points={data}
+            measured={measured}
+            range={range}
+          />
+        ))
+      ) : (
+        // As high as the two charts: waiting, empty or refused, nothing below moves.
+        <p className="deployment__meta history__blank">
+          {error
+            ? error.message
+            : data
+              ? `Nothing was measured in the last ${METRIC_RANGES[range].label}. The worker stores one sample a minute while the container runs.`
+              : "Reading the history…"}
         </p>
-      ) : null}
-      {data && measured.length > 0
-        ? METRICS.map((metric) => (
-            <Chart
-              key={metric.peak}
-              metric={metric}
-              points={data}
-              measured={measured}
-              range={range}
-            />
-          ))
-        : null}
+      )}
     </div>
   );
 }

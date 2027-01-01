@@ -259,9 +259,12 @@
 
 .page [id] { scroll-margin-top: var(--s-6); }
 
+/* Measures are in em, not ch: the zero of the fallback font is narrower, and a
+   ch measure would break the lines again when Host Grotesk arrives. 0.65em is
+   its zero. */
 .page__title {
   margin: 0;
-  max-width: 32ch;
+  max-width: 20.8em;
   font-size: var(--text-xl);
   font-weight: 400;
   line-height: var(--leading-heading);
@@ -270,7 +273,7 @@
 }
 
 .page__lede {
-  max-width: 66ch;
+  max-width: 42.9em;
   margin: var(--s-2) 0 0;
   color: var(--ink-60);
   overflow-wrap: anywhere;
@@ -360,7 +363,7 @@
 }
 
 .empty p {
-  max-width: 60ch;
+  max-width: 39em;
   margin: var(--s-1) 0 0;
   color: var(--ink-60);
 }
@@ -654,7 +657,7 @@ a.project__name:hover {
 /* A failure inside a row or beside a button. The words carry the meaning. */
 .server__error,
 .deployment__error {
-  max-width: 70ch;
+  max-width: 45.5em;
   color: var(--danger);
   font-size: var(--text-sm);
   overflow-wrap: anywhere;
@@ -664,7 +667,7 @@ a.project__name:hover {
 .project__detail.deployment__error { margin: 0; }
 
 .domain__detail {
-  max-width: 62ch;
+  max-width: 40.3em;
   color: var(--ink-80);
   font-size: var(--text-sm);
   overflow-wrap: anywhere;
@@ -963,6 +966,19 @@ input[type="checkbox"]:disabled { cursor: not-allowed; opacity: 0.6; }
   text-underline-offset: 8px;
 }
 
+/* The room of the two charts, kept while there is nothing to draw: for each one
+   its margin, its caption and its 140px. */
+.history__blank {
+  min-height: calc(2 * (140px + var(--s-3) + 1.5rem + var(--s-1)));
+  margin: 0;
+  padding-top: var(--s-3);
+  border-block: 1px solid var(--rule);
+  max-width: none;
+}
+
+/* Two rows of readings, also when the answer is one sentence. */
+.stats__now { min-height: calc(5.5rem + var(--s-2)); }
+
 /* ---- guided first deploy -------------------------------------------------- */
 
 .example-deployment__title {
@@ -1147,7 +1163,7 @@ input[type="checkbox"]:disabled { cursor: not-allowed; opacity: 0.6; }
 
 .panel-backup__key p,
 .panel-backup__step {
-  max-width: 68ch;
+  max-width: 44.2em;
   margin: 0;
   color: var(--ink-80);
 }
@@ -1207,10 +1223,10 @@ input[type="checkbox"]:disabled { cursor: not-allowed; opacity: 0.6; }
 
 .template .add-project { margin: 0; }
 
-.template-description { max-width: 62ch; }
+.template-description { max-width: 40.3em; }
 
 .template-caveat {
-  max-width: 62ch;
+  max-width: 40.3em;
   color: var(--ink-60);
   font-size: var(--text-sm);
 }
@@ -1306,7 +1322,7 @@ input[type="checkbox"]:disabled { cursor: not-allowed; opacity: 0.6; }
 
 .dialog__description {
   margin: var(--s-2) 0 0;
-  max-width: 62ch;
+  max-width: 40.3em;
   color: var(--ink-60);
 }
 
