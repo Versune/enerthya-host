@@ -180,6 +180,10 @@ test.describe
       await members.focus();
       await page.keyboard.press("Enter");
       await expect(page).toHaveURL(/\/members$/);
+      // Arriving folds the menu again; opened once more, it marks the new place.
+      await expect(navigation).toBeHidden();
+      await menu.focus();
+      await page.keyboard.press("Enter");
       await expect(members).toHaveAttribute("aria-current", "page");
     });
 
@@ -920,7 +924,7 @@ test("an unknown address explains itself and leads back", async ({ page }) => {
   expect(response?.status()).toBe(404);
   await expect(page).toHaveTitle("Not found — Enerthya Host");
   await expect(page.getByRole("heading", { name: "There is no page here." })).toBeVisible();
-  await expect(page.getByRole("img", { name: "Error 404" })).toBeVisible();
+  await expect(page.getByRole("main").getByText("Error 404", { exact: true })).toBeVisible();
   await expect(page.getByRole("link", { name: "Open the overview" })).toHaveAttribute("href", "/");
 });
 
