@@ -26,11 +26,7 @@ export default async function NotificationsPage() {
 
   return (
     <>
-      <PageHeader
-        label="Notifications"
-        title={channels.length === 1 ? "1 channel." : `${channels.length} channels.`}
-        icon={<Bell size={22} strokeWidth={1.75} aria-hidden />}
-      >
+      <PageHeader title={channels.length === 1 ? "1 channel." : `${channels.length} channels.`}>
         Where a failed deployment, an application that stops, memory that runs out, a failed backup
         or a domain that stops working is reported. The destination is encrypted at rest and only
         the worker uses it.

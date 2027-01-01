@@ -1,9 +1,10 @@
 import type { PanelBackup } from "@enerthya/db";
-import { Download, ShieldCheck } from "lucide-react";
+import { Download } from "lucide-react";
 import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import { BackUpNow } from "@/components/panel-backup/BackUpNow";
 import { PageHeader } from "@/components/shell/PageHeader";
+import { StatusDot } from "@/components/shell/StatusDot";
 import { currentKeyFingerprint, listPanelBackups, panelBackupAccess } from "@/lib/panel-backups";
 
 export const dynamic = "force-dynamic";
@@ -25,11 +26,11 @@ function size(bytes: number | null): string {
     : `${(bytes / 1024 ** 2).toFixed(1)} MB`;
 }
 
-const CHIPS: Record<PanelBackup["status"], { label: string; className: string }> = {
-  scheduled: { label: "waiting for the worker", className: "env-chip" },
-  running: { label: "backing up", className: "env-chip" },
-  succeeded: { label: "verified", className: "env-chip env-chip--verified" },
-  failed: { label: "failed", className: "env-chip env-chip--failed" },
+const STATES: Record<PanelBackup["status"], { label: string; state: string }> = {
+  scheduled: { label: "waiting for the worker", state: "scheduled" },
+  running: { label: "backing up", state: "in_progress" },
+  succeeded: { label: "verified", state: "verified" },
+  failed: { label: "failed", state: "failed" },
 };
 
 export default async function PanelBackupPage() {
@@ -48,11 +49,7 @@ export default async function PanelBackupPage() {
 
   return (
     <>
-      <PageHeader
-        label="Panel backup"
-        title="This install's own data"
-        icon={<ShieldCheck size={22} strokeWidth={1.75} aria-hidden />}
-      >
+      <PageHeader title="This install's own data">
         Accounts, projects, settings and encrypted secrets, copied every day. Each copy is restored
         into a throwaway server and compared table by table before it counts. A copy kept in a
         bucket is restored again later, out of the bucket, on its own schedule: that proves the copy
@@ -123,7 +120,10 @@ export default async function PanelBackupPage() {
                   ) : null}
                   {backup.error ? <span className="deployment__error">{backup.error}</span> : null}
                 </div>
-                <span className={CHIPS[backup.status].className}>{CHIPS[backup.status].label}</span>
+                <StatusDot
+                  status={STATES[backup.status].state}
+                  label={STATES[backup.status].label}
+                />
                 {backup.status === "succeeded" && backup.destination === "local" ? (
                   <a className="btn btn--quiet" href={`/api/panel-backups/${backup.id}/download`}>
                     <Download size={16} strokeWidth={1.75} aria-hidden />

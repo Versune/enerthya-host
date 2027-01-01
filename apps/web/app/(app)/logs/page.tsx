@@ -5,7 +5,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { PageHeader } from "@/components/shell/PageHeader";
-import { StatusDot, statusLabel } from "@/components/shell/StatusDot";
+import { StatusDot } from "@/components/shell/StatusDot";
 import { listApplications } from "@/lib/applications";
 import { currentOrganization } from "@/lib/current-org";
 import { searchContainerLogs, searchLogs } from "@/lib/deployment-logs";
@@ -45,7 +45,6 @@ export default async function LogsPage({
   return (
     <div className="deployment-history">
       <PageHeader
-        label="Logs"
         title={
           query
             ? `Matches for “${query}”`
@@ -53,7 +52,6 @@ export default async function LogsPage({
               ? "Container logs"
               : "Deployment logs"
         }
-        icon={<ScrollText size={22} strokeWidth={1.75} aria-hidden />}
       >
         Search stored deployment output or collected container output across your applications. Live
         tailing stays on each deployment page, and an application&apos;s log retention setting
@@ -98,7 +96,7 @@ export default async function LogsPage({
           <Button type="submit">Search logs</Button>
           {matches.length > 0 ? (
             <a
-              className="btn btn--ghost"
+              className="btn btn--quiet"
               href={`/api/logs/export?source=${encodeURIComponent(source)}${query ? `&q=${encodeURIComponent(query)}` : ""}${
                 applicationId ? `&application=${encodeURIComponent(applicationId)}` : ""
               }`}
@@ -145,7 +143,7 @@ export default async function LogsPage({
               <div className="project__id">
                 <span className="project__name">{match.applicationName}</span>
                 <span className="deployment__meta">
-                  <StatusDot status={match.status} /> {statusLabel(match.status)} ·{" "}
+                  <StatusDot status={match.status} />{" "}
                   {formatDeploymentTimestamp(match.startedAt ?? match.createdAt)}
                 </span>
                 <pre className="task-output">{match.snippet}</pre>

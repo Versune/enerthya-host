@@ -7,9 +7,9 @@ import { BackupActions } from "@/components/databases/BackupActions";
 import { DatabaseActions } from "@/components/databases/DatabaseActions";
 import { DatabaseForm } from "@/components/databases/DatabaseForm";
 import { ScheduleForm } from "@/components/databases/ScheduleForm";
-import { Reveal } from "@/components/motion/Reveal";
 import { PageHeader } from "@/components/shell/PageHeader";
 import { RefreshWhileWaiting } from "@/components/shell/RefreshWhileWaiting";
+import { StatusDot } from "@/components/shell/StatusDot";
 import { FormDialog } from "@/components/ui/Dialog";
 import { currentOrganization } from "@/lib/current-org";
 import { connectionStrings, listLatestBackups, listManagedDatabases } from "@/lib/databases";
@@ -63,11 +63,7 @@ export default async function DatabasesPage() {
         }
         forMinutes={60}
       />
-      <PageHeader
-        label="Databases"
-        title={databases.length === 1 ? "1 database." : `${databases.length} databases.`}
-        icon={<Database size={22} strokeWidth={1.75} aria-hidden />}
-      >
+      <PageHeader title={databases.length === 1 ? "1 database." : `${databases.length} databases.`}>
         A Postgres, MySQL, MariaDB, MongoDB or Redis server created on this host, with its own
         volume and a generated password. The connection string is shown to admins once the container
         reports ready.
@@ -84,90 +80,84 @@ export default async function DatabasesPage() {
           </p>
         </div>
       ) : (
-        <Reveal>
-          <ul className="projects">
-            {databases.map((database) => {
-              const urls = connections.get(database.id);
-              const backup = latestBackup.get(database.id);
-              return (
-                <li className="project" key={database.id}>
-                  <div className="project__id">
-                    <span className="project__name">{database.name}</span>
-                    <span className="project__description">
-                      {database.engine} {database.version} · {database.projectName} ·{" "}
-                      {database.environmentSlug}
-                    </span>
-                    {urls ? (
-                      <dl className="connection">
-                        <dt>
-                          From applications in {database.projectName} · {database.environmentSlug}
-                        </dt>
-                        <dd>
-                          <code>{urls.fromApplications}</code>
-                        </dd>
-                        <dt>From this host</dt>
-                        <dd>
-                          <code>{urls.fromHost}</code>
-                        </dd>
-                      </dl>
-                    ) : null}
-                    {backup ? (
-                      <span className="deployment__meta backup-history__note">
-                        last backup: {backup.status}
-                        {backup.verifiedAt ? " · verified" : ""}
-                        {backup.status === "failed" && backup.error ? ` · ${backup.error}` : ""}
-                      </span>
-                    ) : null}
-                  </div>
-                  <span
-                    className={`env-chip${database.status === "failed" ? " env-chip--failed" : ""}`}
-                  >
-                    {database.status}
+        <ul className="projects">
+          {databases.map((database) => {
+            const urls = connections.get(database.id);
+            const backup = latestBackup.get(database.id);
+            return (
+              <li className="project" key={database.id}>
+                <div className="project__id">
+                  <span className="project__name">{database.name}</span>
+                  <span className="project__description">
+                    {database.engine} {database.version} · {database.projectName} ·{" "}
+                    {database.environmentSlug}
                   </span>
-                  <div className="project__actions">
-                    <Link
-                      className="btn btn--quiet"
-                      href={`/databases/${database.id}/backups`}
-                      aria-label={`Backup history for ${database.name}`}
-                    >
-                      Backup history
-                    </Link>
-                    {canWrite ? (
-                      <>
-                        <BackupActions databaseId={database.id} />
-                        <DatabaseActions id={database.id} />
-                      </>
-                    ) : null}
-                  </div>
-                  {canWrite ? (
-                    <div className="project__schedule">
-                      <FormDialog
-                        trigger={
-                          <button className="btn btn--quiet" type="button">
-                            <CalendarClock size={16} strokeWidth={1.75} aria-hidden />
-                            Backup schedule
-                            {database.backupIntervalHours
-                              ? ` · every ${database.backupIntervalHours}h`
-                              : " · off"}
-                          </button>
-                        }
-                        title={`Backup schedule · ${database.name}`}
-                        description="How often the worker backs up this database, and how many days each archive is kept."
-                      >
-                        <ScheduleForm
-                          endpoint={`/api/databases/${database.id}/schedule`}
-                          intervalHours={database.backupIntervalHours}
-                          retentionDays={database.backupRetentionDays}
-                          lastBackupAt={database.lastBackupAt?.toISOString().slice(0, 16) ?? null}
-                        />
-                      </FormDialog>
-                    </div>
+                  {urls ? (
+                    <dl className="connection">
+                      <dt>
+                        From applications in {database.projectName} · {database.environmentSlug}
+                      </dt>
+                      <dd>
+                        <code>{urls.fromApplications}</code>
+                      </dd>
+                      <dt>From this host</dt>
+                      <dd>
+                        <code>{urls.fromHost}</code>
+                      </dd>
+                    </dl>
                   ) : null}
-                </li>
-              );
-            })}
-          </ul>
-        </Reveal>
+                  {backup ? (
+                    <span className="deployment__meta backup-history__note">
+                      last backup: {backup.status}
+                      {backup.verifiedAt ? " · verified" : ""}
+                      {backup.status === "failed" && backup.error ? ` · ${backup.error}` : ""}
+                    </span>
+                  ) : null}
+                </div>
+                <StatusDot status={database.status} label={database.status} />
+                <div className="project__actions">
+                  <Link
+                    className="btn btn--quiet"
+                    href={`/databases/${database.id}/backups`}
+                    aria-label={`Backup history for ${database.name}`}
+                  >
+                    Backup history
+                  </Link>
+                  {canWrite ? (
+                    <>
+                      <BackupActions databaseId={database.id} />
+                      <DatabaseActions id={database.id} />
+                    </>
+                  ) : null}
+                </div>
+                {canWrite ? (
+                  <div className="project__schedule">
+                    <FormDialog
+                      trigger={
+                        <button className="btn btn--quiet" type="button">
+                          <CalendarClock size={16} strokeWidth={1.75} aria-hidden />
+                          Backup schedule
+                          {database.backupIntervalHours
+                            ? ` · every ${database.backupIntervalHours}h`
+                            : " · off"}
+                        </button>
+                      }
+                      title={`Backup schedule · ${database.name}`}
+                      description="How often the worker backs up this database, and how many days each archive is kept."
+                    >
+                      <ScheduleForm
+                        endpoint={`/api/databases/${database.id}/schedule`}
+                        intervalHours={database.backupIntervalHours}
+                        retentionDays={database.backupRetentionDays}
+                        lastBackupAt={database.lastBackupAt?.toISOString().slice(0, 16) ?? null}
+                      />
+                    </FormDialog>
+                  </div>
+                ) : null}
+              </li>
+            );
+          })}
+        </ul>
       )}
 
       {canWrite && environments.length > 0 ? (

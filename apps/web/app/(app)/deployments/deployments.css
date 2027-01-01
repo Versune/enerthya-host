@@ -1,48 +1,44 @@
-/* Hallmark · built: the project · redesign: polish · 2026-11-30 */
-.deployment-history {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: var(--s-6);
-}
+/* Deployment history: filters, the list, and one attempt with its log. */
 
 .deployment-history__filters {
   display: grid;
-  grid-template-columns: minmax(0, 1.3fr) repeat(2, minmax(0, 1fr)) auto;
+  grid-template-columns: minmax(0, 1.3fr) repeat(3, minmax(0, 1fr)) auto;
   align-items: end;
   gap: var(--s-3);
+  margin-top: var(--s-6);
+}
+
+/* The log search has three fields and two actions. */
+.deployment-history__filters:where(:has(> :nth-child(4):last-child)) {
+  grid-template-columns: minmax(0, 1.3fr) repeat(2, minmax(0, 1fr)) auto;
 }
 
 .deployment-history__filter {
   display: grid;
-  gap: var(--s-1);
+  gap: var(--s-2);
   min-width: 0;
-  color: var(--ink-80);
   font-size: var(--text-sm);
+  font-weight: var(--weight-strong);
 }
 
-.deployment-history__filters select {
+.deployment-history__filters select,
+.deployment-history__filters input {
   width: 100%;
-  min-height: 2.5rem;
-  padding-inline: var(--s-3);
+  min-height: 2.75rem;
+  padding-left: var(--s-3);
   border: 1px solid var(--rule-strong);
   border-radius: var(--r-1);
-  background: var(--paper);
+  background-color: var(--paper);
   color: var(--ink);
-  font-family: var(--font-display);
-  font-size: 0.875rem;
-  box-shadow: var(--shadow-1);
+  font: 400 var(--text-base) / 1.4 var(--font-display);
   text-overflow: ellipsis;
+  transition: border-color var(--d-1) var(--ease);
 }
 
-.deployment-history__filters select:hover {
-  border-color: color-mix(in srgb, var(--accent) 34%, var(--rule-strong));
-}
+.deployment-history__filters input::placeholder { color: var(--ink-45); opacity: 1; }
 
-.deployment-history__filters select:focus-visible {
-  outline: none;
-  border-color: var(--accent);
-  box-shadow: 0 0 0 4px var(--accent-ring);
-}
+.deployment-history__filters select:hover,
+.deployment-history__filters input:hover { border-color: var(--ink-60); }
 
 .deployment-history__filter-actions,
 .deployment-history__pagination {
@@ -51,134 +47,117 @@
   gap: var(--s-2);
 }
 
-.deployment-history .deployment-history__button {
-  min-height: 2.75rem;
-  border-radius: var(--r-1);
-}
-
-.deployment-history .deployment-history__filter-actions .deployment-history__button {
-  min-height: 2.5rem;
-}
+.deployment-history__pagination { margin-top: var(--s-5); }
 
 .deployment-history__records {
-  margin: 0;
-  padding: var(--s-1);
-  border: 1px solid var(--rule);
-  border-radius: var(--r-2);
-  background: var(--paper);
-  box-shadow: var(--shadow-1);
-  list-style: none;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  column-gap: var(--s-8);
+  margin-top: var(--s-6);
 }
 
-.deployment-history__records li {
-  scroll-margin-top: 5rem;
+.deployment-history__records > li {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
 }
 
 .deployment-history__record {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, auto) auto;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
   align-items: center;
-  gap: var(--s-1) var(--s-5);
-  min-height: 3.75rem;
-  padding: var(--s-2) var(--s-3);
-  border-radius: var(--r-1);
-  color: var(--ink);
-}
-
-.deployment-history__record:hover,
-.deployment-history__records li:target .deployment-history__record {
-  background: var(--paper-2);
-}
-
-.deployment-history__record:focus-visible {
-  outline-offset: -2px;
+  padding: 0.6875rem 0;
+  border-radius: 2px;
 }
 
 .deployment-history__name {
   display: grid;
-  gap: 2px;
   min-width: 0;
   overflow-wrap: anywhere;
 }
 
 .deployment-history__name strong {
-  font-size: var(--text-sm);
-  font-weight: 600;
+  font-size: 1rem;
+  font-weight: var(--weight-strong);
 }
 
-.deployment-history__status {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--s-2);
-  min-width: 7rem;
+.deployment-history__time {
+  font-size: var(--text-base);
+  font-variant-numeric: tabular-nums;
 }
 
-.deployment-history__status svg {
-  flex: none;
-  color: var(--ink-60);
-}
-
-.deployment-history__empty,
-.deployment-history__failure {
-  padding: var(--s-5);
-  border: 1px solid var(--rule);
-  border-radius: var(--r-2);
-  background: var(--paper);
-  box-shadow: var(--shadow-1);
-}
+.deployment-history__record .status-dot { min-width: 7.5rem; }
 
 .deployment-history h2 {
   margin: 0;
   font-size: var(--text-md);
-  font-weight: 600;
+  font-weight: var(--weight-strong);
+  letter-spacing: var(--tracking-heading);
+}
+
+.deployment-history__empty {
+  max-width: 42rem;
+  margin-top: var(--s-6);
+  padding-top: var(--s-5);
+  border-top: 1px solid var(--rule);
+}
+
+.deployment-history__empty svg {
+  display: block;
+  margin-bottom: var(--s-3);
+  color: var(--copper);
 }
 
 .deployment-history__empty p,
-.deployment-history__failure p,
 .deployment-history__empty-log {
-  margin: var(--s-2) 0 0;
-  color: var(--ink-80);
-  font-size: var(--text-sm);
+  margin: var(--s-1) 0 0;
+  color: var(--ink-60);
+}
+
+.deployment-history__empty .deployment-history__button { margin-top: var(--s-4); }
+
+.deployment-history__failure {
+  margin-top: var(--s-6);
+  padding: var(--s-4) var(--s-5);
+  border-radius: var(--r-1);
+  background: var(--danger-soft);
+}
+
+.deployment-history__failure h2 { color: var(--danger); }
+
+.deployment-history__failure p {
+  max-width: 80ch;
+  margin: var(--s-1) 0 0;
+  color: var(--danger-ink);
   overflow-wrap: anywhere;
-}
-
-.deployment-history__empty .deployment-history__button {
-  margin-top: var(--s-3);
-}
-
-.deployment-history__back {
-  margin-bottom: calc(-1 * var(--s-3));
 }
 
 .deployment-history__facts {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
-  gap: var(--s-3) var(--s-5);
-  margin: 0;
-  padding: var(--s-3) 0;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
+  gap: var(--s-4) var(--s-8);
+  margin: var(--s-6) 0 0;
+  padding: var(--s-4) 0;
   border-block: 1px solid var(--rule);
 }
 
-.deployment-history__facts dt {
-  color: var(--ink-60);
-  font-family: var(--font-display);
-  font-size: var(--text-xs);
-}
+.deployment-history__facts dt { color: var(--ink-60); font-size: var(--text-sm); }
 
 .deployment-history__facts dd {
-  margin: var(--s-1) 0 0;
-  font-size: var(--text-sm);
+  margin: 0;
   overflow-wrap: anywhere;
 }
 
+.deployment-history__services,
+.deployment-history__log-section { margin-top: var(--s-8); }
+
 .deployment-history__log {
-  max-height: min(60vh, 32rem);
-  margin: var(--s-2) 0 0;
+  max-height: min(70vh, 40rem);
+  margin: var(--s-3) 0 0;
+  padding: var(--s-4) var(--s-5);
   overflow: auto;
-  padding: var(--s-4);
-  border: 1px solid var(--rule);
-  border-radius: var(--r-2);
+  border-radius: var(--r-1);
   background: var(--paper-2);
   color: var(--ink-80);
   font-family: var(--font-mono);
@@ -193,40 +172,20 @@
   white-space: pre-wrap;
 }
 
-/* The service rows sit as close to their heading as the log does. */
-.deployment-history__services .projects {
-  margin-top: var(--s-2);
+@media (max-width: 1100px) {
+  .deployment-history__filters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
-@media (max-width: 760px) {
-  .deployment-history__filters {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
+@media (max-width: 620px) {
+  .deployment-history__filters { grid-template-columns: minmax(0, 1fr); }
 
-@media (max-width: 520px) {
-  .deployment-history__filters {
-    grid-template-columns: minmax(0, 1fr);
-  }
+  .deployment-history__records { grid-template-columns: minmax(0, 1fr) auto; column-gap: var(--s-4); }
 
-  .deployment-history__record {
-    grid-template-columns: minmax(0, 1fr) auto;
-    column-gap: var(--s-2);
-  }
+  .deployment-history__time { grid-column: 1; }
 
-  .deployment-history__time {
-    grid-column: 1;
-  }
-
-  .deployment-history__status {
+  .deployment-history__record .status-dot {
+    grid-row: 1 / span 2;
     grid-column: 2;
-    grid-row: 1 / 3;
     min-width: 0;
   }
-}
-
-/* Hallmark polish: balance display heads. */
-h1,
-h2 {
-  text-wrap: balance;
 }

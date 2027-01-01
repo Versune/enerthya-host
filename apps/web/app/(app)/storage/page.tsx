@@ -24,11 +24,7 @@ export default async function StoragePage() {
 
   return (
     <>
-      <PageHeader
-        label="Storage"
-        title={providers.length === 1 ? "1 provider." : `${providers.length} providers.`}
-        icon={<HardDrive size={22} strokeWidth={1.75} aria-hidden />}
-      >
+      <PageHeader title={providers.length === 1 ? "1 provider." : `${providers.length} providers.`}>
         S3-compatible buckets that hold your verified backups. The oldest provider is the active
         destination; when none is configured the bucket in the install&apos;s environment is used
         instead. Keys are encrypted at rest and never shown again.

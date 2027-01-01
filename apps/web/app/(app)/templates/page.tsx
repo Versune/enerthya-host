@@ -2,8 +2,6 @@ import { roleAtLeast } from "@enerthya/core/roles";
 import { LayoutTemplate, Plus, ShieldCheck } from "lucide-react";
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
-import { MotionCard } from "@/components/motion/MotionCard";
-import { Reveal } from "@/components/motion/Reveal";
 import { PageHeader } from "@/components/shell/PageHeader";
 import { TemplateForm } from "@/components/templates/TemplateForm";
 import { FormDialog } from "@/components/ui/Dialog";
@@ -33,11 +31,7 @@ export default async function TemplatesPage() {
 
   return (
     <>
-      <PageHeader
-        label="Templates"
-        title={templates.length === 1 ? "1 template." : `${templates.length} templates.`}
-        icon={<LayoutTemplate size={22} strokeWidth={1.75} aria-hidden />}
-      >
+      <PageHeader title={templates.length === 1 ? "1 template." : `${templates.length} templates.`}>
         A curated image, its port and its health-check path. Creating one stores an application and
         queues its first deployment; nothing else is configured for you.
       </PageHeader>
@@ -52,54 +46,49 @@ export default async function TemplatesPage() {
           </p>
         </div>
       ) : null}
+      <ul className="templates">
+        {templates.map((template) => (
+          <li key={template.id}>
+            <div className="template">
+              <div>
+                <h2 className="template__title">{template.name}</h2>
+                <span className="deployment__meta">{template.summary}</span>
+              </div>
+              <span className="template-description">{template.description}</span>
+              {template.caveat ? <span className="template-caveat">{template.caveat}</span> : null}
+              <span className="template__image">
+                {template.image} · port {template.port} · {template.healthcheckPath}
+              </span>
+              <a
+                className="link template__docs"
+                href={template.docsUrl}
+                target="_blank"
+                rel="noreferrer noopener"
+              >
+                Documentation ↗
+              </a>
 
-      <Reveal>
-        <ul className="templates">
-          {templates.map((template) => (
-            <li key={template.id}>
-              <MotionCard className="template">
-                <div>
-                  <h2 className="template__title">{template.name}</h2>
-                  <span className="deployment__meta">{template.summary}</span>
+              {canWrite && environments.length > 0 ? (
+                <div className="add-project">
+                  <FormDialog
+                    wide
+                    trigger={
+                      <button className="btn btn--quiet" type="button">
+                        <Plus size={16} strokeWidth={1.75} aria-hidden />
+                        Create and deploy
+                      </button>
+                    }
+                    title="Create and deploy"
+                    description="Creates an application from this template, stores its variables encrypted and queues the first deployment."
+                  >
+                    <TemplateForm template={template} environments={environments} />
+                  </FormDialog>
                 </div>
-                <span className="template-description">{template.description}</span>
-                {template.caveat ? (
-                  <span className="template-caveat">{template.caveat}</span>
-                ) : null}
-                <span className="template__image">
-                  {template.image} · port {template.port} · {template.healthcheckPath}
-                </span>
-                <a
-                  className="link template__docs"
-                  href={template.docsUrl}
-                  target="_blank"
-                  rel="noreferrer noopener"
-                >
-                  Documentation ↗
-                </a>
-
-                {canWrite && environments.length > 0 ? (
-                  <div className="add-project">
-                    <FormDialog
-                      wide
-                      trigger={
-                        <button className="btn btn--quiet" type="button">
-                          <Plus size={16} strokeWidth={1.75} aria-hidden />
-                          Create and deploy
-                        </button>
-                      }
-                      title="Create and deploy"
-                      description="Creates an application from this template, stores its variables encrypted and queues the first deployment."
-                    >
-                      <TemplateForm template={template} environments={environments} />
-                    </FormDialog>
-                  </div>
-                ) : null}
-              </MotionCard>
-            </li>
-          ))}
-        </ul>
-      </Reveal>
+              ) : null}
+            </div>
+          </li>
+        ))}
+      </ul>
 
       {canWrite ? (
         <p className="ledger__foot">

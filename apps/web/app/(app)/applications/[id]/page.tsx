@@ -1,15 +1,7 @@
 import { GIT_PROVIDERS, gitProviderLabel } from "@enerthya/core/git-provider";
 import { describeLimits } from "@enerthya/core/resources";
 import { roleAtLeast } from "@enerthya/core/roles";
-import {
-  ArrowLeft,
-  Boxes,
-  CalendarClock,
-  Clock,
-  Globe,
-  HardDriveDownload,
-  KeyRound,
-} from "lucide-react";
+import { ArrowLeft, CalendarClock, Clock, Globe, HardDriveDownload, KeyRound } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
@@ -33,6 +25,7 @@ import { ScheduleForm } from "@/components/databases/ScheduleForm";
 import { DeploymentServiceList } from "@/components/deployments/DeploymentServiceList";
 import { PageHeader } from "@/components/shell/PageHeader";
 import { RefreshWhileWaiting } from "@/components/shell/RefreshWhileWaiting";
+import { jobState, StatusDot } from "@/components/shell/StatusDot";
 import { FormDialog } from "@/components/ui/Dialog";
 import { listApplicationBackups } from "@/lib/application-backups";
 import {
@@ -96,11 +89,7 @@ export default async function ApplicationPage({ params }: { params: Promise<{ id
 
   return (
     <>
-      <PageHeader
-        label="Application"
-        title={application.name}
-        icon={<Boxes size={22} strokeWidth={1.75} aria-hidden />}
-      >
+      <PageHeader title={application.name}>
         {application.projectName} · {application.environmentSlug} · {source}
         {application.kind === "compose"
           ? " · compose stack"
@@ -305,19 +294,20 @@ export default async function ApplicationPage({ params }: { params: Promise<{ id
                     {canWrite && backup.status === "succeeded" ? (
                       <ApplicationRestoreAction backupId={backup.id} />
                     ) : null}
-                    <span
-                      className={`env-chip backup-history__status${
-                        backup.status === "failed"
-                          ? " env-chip--failed"
-                          : backup.status === "succeeded" && backup.verifiedAt
-                            ? " env-chip--verified"
-                            : ""
-                      }`}
-                    >
-                      {backup.status === "succeeded" && backup.verifiedAt
-                        ? "verified"
-                        : backup.status}
-                    </span>
+                    <StatusDot
+                      status={
+                        backup.status === "succeeded"
+                          ? backup.verifiedAt
+                            ? "verified"
+                            : "unverified"
+                          : jobState(backup.status)
+                      }
+                      label={
+                        backup.status === "succeeded" && backup.verifiedAt
+                          ? "verified"
+                          : backup.status
+                      }
+                    />
                   </li>
                 ))}
               </ul>
@@ -460,17 +450,10 @@ export default async function ApplicationPage({ params }: { params: Promise<{ id
                     enabled={task.enabled}
                   />
                 ) : null}
-                <span
-                  className={`env-chip${
-                    task.lastStatus === "failed"
-                      ? " env-chip--failed"
-                      : task.lastStatus === "succeeded"
-                        ? " env-chip--verified"
-                        : ""
-                  }`}
-                >
-                  {task.lastStatus ?? "never ran"}
-                </span>
+                <StatusDot
+                  status={task.lastStatus ? jobState(task.lastStatus) : "never"}
+                  label={task.lastStatus ?? "never ran"}
+                />
               </li>
             ))}
           </ul>

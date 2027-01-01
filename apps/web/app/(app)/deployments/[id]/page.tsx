@@ -1,5 +1,4 @@
-import { Button } from "@enerthya/ui/button";
-import { ArrowLeft, Rocket } from "lucide-react";
+import { ArrowLeft } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
@@ -56,21 +55,16 @@ export default async function DeploymentDetailsPage({
         everyMs={2_000}
         forMinutes={60}
       />
-      <div className="deployment-history__back">
-        <Button asChild variant="ghost" className="deployment-history__button">
-          <Link href={`/deployments${query}`}>
-            <ArrowLeft aria-hidden="true" /> Deployment history
-          </Link>
-        </Button>
-      </div>
-
-      <PageHeader
-        label="Deployment details"
-        title={attempt.applicationName}
-        icon={<Rocket size={22} strokeWidth={1.75} aria-hidden />}
-      >
+      <PageHeader title={attempt.applicationName}>
         {attempt.projectName} · {attempt.environmentSlug}
       </PageHeader>
+
+      <p className="page__back">
+        <Link href={`/deployments${query}`}>
+          <ArrowLeft size={14} strokeWidth={1.75} aria-hidden />
+          Deployment history
+        </Link>
+      </p>
 
       <dl className="deployment-history__facts">
         <div>

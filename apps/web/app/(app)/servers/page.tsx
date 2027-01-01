@@ -1,6 +1,6 @@
 import { roleAtLeast } from "@enerthya/core/roles";
 import { formatDistanceToNow } from "date-fns";
-import { Plus, Server } from "lucide-react";
+import { Plus } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
@@ -9,6 +9,7 @@ import { ServerForm } from "@/components/servers/ServerForm";
 import { ServerStats } from "@/components/servers/ServerStats";
 import { PageHeader } from "@/components/shell/PageHeader";
 import { RefreshWhileWaiting } from "@/components/shell/RefreshWhileWaiting";
+import { StatusDot } from "@/components/shell/StatusDot";
 import { FormDialog } from "@/components/ui/Dialog";
 import { currentOrganization } from "@/lib/current-org";
 import { ensureLocalServer, listServers, type ServerRow } from "@/lib/servers";
@@ -65,11 +66,7 @@ export default async function ServersPage() {
 
   return (
     <>
-      <PageHeader
-        label="Servers"
-        title={servers.length === 1 ? "1 server." : `${servers.length} servers.`}
-        icon={<Server size={22} strokeWidth={1.75} aria-hidden />}
-      >
+      <PageHeader title={servers.length === 1 ? "1 server." : `${servers.length} servers.`}>
         A server is a machine this install can reach over SSH. The local host is always first; add
         remote machines with a key, then test the connection before anything is deployed there. A
         test checks that the container daemon answers, not only that SSH does.
@@ -114,8 +111,7 @@ export default async function ServersPage() {
               </span>
             </div>
             <div className="server__meta">
-              <span className={`status-dot status-dot--${server.status}`} aria-hidden="true" />
-              <span className="server__state">{STATUS_LABEL[server.status]}</span>
+              <StatusDot status={server.status} label={STATUS_LABEL[server.status]} />
               <span className="server__runtime">{runtimeLabel(server)}</span>
               <span
                 className="server__socket"

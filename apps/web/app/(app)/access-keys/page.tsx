@@ -7,6 +7,7 @@ import { AccessKeyForm } from "@/components/access-keys/AccessKeyForm";
 import { CopyButton } from "@/components/access-keys/CopyButton";
 import { RemoveAccessKey } from "@/components/access-keys/RemoveAccessKey";
 import { PageHeader } from "@/components/shell/PageHeader";
+import { StatusDot } from "@/components/shell/StatusDot";
 import { FormDialog } from "@/components/ui/Dialog";
 import { assistantAddress, isExposedAddress, listAccessKeys } from "@/lib/access-keys";
 import { currentOrganization } from "@/lib/current-org";
@@ -29,9 +30,7 @@ export default async function AccessKeysPage() {
   return (
     <>
       <PageHeader
-        label="Access keys"
         title={canWrite ? (keys.length === 1 ? "1 key." : `${keys.length} keys.`) : "Access keys."}
-        icon={<KeyRound size={22} strokeWidth={1.75} aria-hidden />}
       >
         A key lets an AI assistant read {context.organization.name} through MCP: applications,
         deployments, logs, domains and backups. If you allow it, that key can also deploy and roll
@@ -87,10 +86,10 @@ export default async function AccessKeysPage() {
                 </div>
                 <span className="project__actions">
                   <span className="env-chip">{key.canDeploy ? "can deploy" : "read-only"}</span>
-                  <span className="status-dot" data-state={expired ? "failed" : "active"}>
-                    <span className="status-dot__dot" aria-hidden />
-                    {expired ? `expired ${distance}` : `expires ${distance}`}
-                  </span>
+                  <StatusDot
+                    status={expired ? "expired" : "active"}
+                    label={expired ? `expired ${distance}` : `expires ${distance}`}
+                  />
                 </span>
                 <RemoveAccessKey id={key.id} name={key.name} />
               </li>

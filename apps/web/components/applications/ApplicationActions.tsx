@@ -3,7 +3,6 @@
 import { listNames } from "@enerthya/core/list-names";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { MagneticButton } from "@/components/motion-primitives/magnetic-button";
 import { RemovalPrompt } from "@/components/shell/RemovalPrompt";
 
 export function ApplicationActions({
@@ -91,23 +90,21 @@ export function ApplicationActions({
 
   return (
     <div className="project__actions">
-      <MagneticButton>
-        <button
-          className="btn btn--quiet"
-          type="button"
-          disabled={pending !== null}
-          onClick={() => {
-            setPending("deploy");
-            void post(
-              `/api/applications/${id}/deploy`,
-              "POST",
-              "Queued. The worker picks it up next.",
-            );
-          }}
-        >
-          {pending === "deploy" ? "Queueing…" : "Deploy"}
-        </button>
-      </MagneticButton>
+      <button
+        className="btn btn--quiet"
+        type="button"
+        disabled={pending !== null}
+        onClick={() => {
+          setPending("deploy");
+          void post(
+            `/api/applications/${id}/deploy`,
+            "POST",
+            "Queued. The worker picks it up next.",
+          );
+        }}
+      >
+        {pending === "deploy" ? "Queueing…" : "Deploy"}
+      </button>
       {canRollback ? (
         <button
           className="btn btn--quiet"

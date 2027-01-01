@@ -7,6 +7,7 @@ import { ApplicationDrillAction } from "@/components/applications/ApplicationDri
 import { ApplicationRestoreAction } from "@/components/applications/ApplicationRestoreAction";
 import { PageHeader } from "@/components/shell/PageHeader";
 import { RefreshWhileWaiting } from "@/components/shell/RefreshWhileWaiting";
+import { jobState, StatusDot } from "@/components/shell/StatusDot";
 import { getApplicationBackupHistory } from "@/lib/application-backups";
 import { currentOrganization } from "@/lib/current-org";
 import { backupInProgress } from "@/lib/in-progress";
@@ -58,11 +59,7 @@ export default async function ApplicationBackupsPage({
   return (
     <>
       <RefreshWhileWaiting waiting={history.backups.some(backupInProgress)} forMinutes={60} />
-      <PageHeader
-        label="Data backups"
-        title={history.application.name}
-        icon={<HardDriveDownload size={22} strokeWidth={1.75} aria-hidden />}
-      >
+      <PageHeader title={history.application.name}>
         Backups are verified when they finish. A drill restores a finished backup into throwaway
         volumes and compares every folder, without touching the application.
       </PageHeader>
@@ -140,17 +137,18 @@ export default async function ApplicationBackupsPage({
                   <ApplicationRestoreAction backupId={backup.id} />
                 </div>
               ) : null}
-              <span
-                className={`env-chip backup-history__status${
-                  backup.status === "failed"
-                    ? " env-chip--failed"
-                    : backup.status === "succeeded" && backup.verifiedAt
-                      ? " env-chip--verified"
-                      : ""
-                }`}
-              >
-                {backup.status === "succeeded" && backup.verifiedAt ? "verified" : backup.status}
-              </span>
+              <StatusDot
+                status={
+                  backup.status === "succeeded"
+                    ? backup.verifiedAt
+                      ? "verified"
+                      : "unverified"
+                    : jobState(backup.status)
+                }
+                label={
+                  backup.status === "succeeded" && backup.verifiedAt ? "verified" : backup.status
+                }
+              />
             </li>
           ))}
         </ul>

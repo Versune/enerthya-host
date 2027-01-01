@@ -209,7 +209,7 @@ export function MembersManager({
 
       {invitations.length > 0 ? (
         <>
-          <h2 className="label">Pending invitations</h2>
+          <h2 className="section-head__title page__section">Pending invitations</h2>
           <ul className="projects">
             {invitations.map((invitation) => (
               <li className="project" key={invitation.id}>
