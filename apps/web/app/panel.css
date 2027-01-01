@@ -409,6 +409,12 @@ textarea:disabled,
   min-height: 2.75rem;
 }
 
+/* Inside a sentence it still has to be 24px high to touch. */
+.status .link {
+  display: inline-block;
+  padding-block: 0.125rem;
+}
+
 /* ---- notices -------------------------------------------------------------- */
 
 .notice,
