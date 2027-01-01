@@ -143,9 +143,16 @@ test.describe
       await signIn(page);
       const navigation = page.getByRole("navigation", { name: "Dashboard" });
       const links = navigation.getByRole("link");
+      const menu = page.getByRole("button", { name: "Menu", exact: true });
 
       for (const width of [375, 390, 1440]) {
         await page.setViewportSize({ width, height: 844 });
+        // A narrow screen folds the navigation behind the menu button.
+        const folded = width < 860;
+        if (folded) {
+          await expect(navigation).toBeHidden();
+          await menu.click();
+        }
         await expect(navigation).toBeInViewport();
         const fit = await links.evaluateAll((items) => {
           const { clientWidth, scrollWidth } = document.documentElement;
@@ -158,9 +165,17 @@ test.describe
           );
         });
         expect(fit, `The dashboard and its navigation fit at ${width}px`).toBe(true);
+        if (folded) {
+          await page.keyboard.press("Escape");
+          await expect(navigation).toBeHidden();
+          await expect(menu).toBeFocused();
+        }
       }
 
       await page.setViewportSize({ width: 375, height: 844 });
+      await menu.focus();
+      await page.keyboard.press("Enter");
+      await expect(navigation).toBeVisible();
       const members = navigation.getByRole("link", { name: "Members" });
       await members.focus();
       await page.keyboard.press("Enter");

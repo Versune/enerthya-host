@@ -38,9 +38,9 @@ export function ThemeToggle() {
       }}
     >
       {mounted && theme === "light" ? (
-        <Moon aria-hidden="true" size={16} />
+        <Moon aria-hidden="true" size={18} />
       ) : (
-        <Sun aria-hidden="true" size={16} />
+        <Sun aria-hidden="true" size={18} />
       )}
     </button>
   );
