@@ -83,10 +83,10 @@ export function TerminalPanel({ applicationId }: { applicationId: string }) {
       if (disposed || !hostRef.current) return;
 
       const instance = new Terminal({
-        cursorBlink: true,
+        cursorBlink: false,
         fontSize: 13,
         fontFamily: "ui-monospace, SFMono-Regular, Menlo, monospace",
-        theme: { background: "#111111", foreground: "#eeeeee", cursor: "#eeeeee" },
+        theme: { background: "#1d070e", foreground: "#fdf0e9", cursor: "#f2a680" },
         convertEol: true,
       });
       const fit = new FitAddon();
