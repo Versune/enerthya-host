@@ -5,7 +5,6 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { ApplicationActions } from "@/components/applications/ApplicationActions";
 import { ApplicationForm } from "@/components/applications/ApplicationForm";
-import { Reveal } from "@/components/motion/Reveal";
 import { PageHeader } from "@/components/shell/PageHeader";
 import { FormDialog } from "@/components/ui/Dialog";
 import { listApplications } from "@/lib/applications";
@@ -47,11 +46,9 @@ export default async function ApplicationsPage() {
   return (
     <>
       <PageHeader
-        label="Applications"
         title={
           applications.length === 1 ? "1 application." : `${applications.length} applications.`
         }
-        icon={<Boxes size={22} strokeWidth={1.75} aria-hidden />}
       >
         An application is a repository or image attached to one environment. Deploying it pulls or
         builds the image, starts the container and waits for its health check before the previous
@@ -63,50 +60,55 @@ export default async function ApplicationsPage() {
           <Boxes size={28} strokeWidth={1.5} aria-hidden />
           <strong className="label">No applications yet</strong>
           <p>
-            {environments.length === 0
-              ? "Create a project first: every application belongs to an environment."
-              : "Create the first one with the form below, then press Deploy to build and run it."}
+            {environments.length === 0 ? (
+              <>
+                <Link className="link" href="/projects">
+                  Create a project
+                </Link>{" "}
+                first: every application belongs to an environment.
+              </>
+            ) : (
+              "Create the first one with the form below, then press Deploy to build and run it."
+            )}
           </p>
         </div>
       ) : (
-        <Reveal>
-          <ul className="projects">
-            {applications.map((application) => (
-              <li className="project" key={application.id}>
-                <div className="project__id">
-                  <Link className="project__name" href={`/applications/${application.id}`}>
-                    {application.name}
-                  </Link>
-                  <span className="project__slug">
-                    {application.sourceType === "git"
-                      ? `${application.gitUrl} · ${application.gitBranch}`
-                      : application.dockerImage}
-                  </span>
-                  <span className="project__description">
-                    {application.projectName} · {application.environmentSlug} ·{" "}
-                    {application.kind === "compose"
-                      ? "docker-compose.yml"
-                      : `${application.buildType} · :${application.port}`}
-                  </span>
-                </div>
-                <ul className="env-chips" aria-label="Kind">
-                  <li className="env-chip">{application.kind}</li>
-                </ul>
-                {canWrite ? (
-                  <ApplicationActions
-                    id={application.id}
-                    name={application.name}
-                    hostnames={hostnames
-                      .filter((domain) => domain.applicationId === application.id)
-                      .map((domain) => domain.hostname)}
-                    canRollback={rollbackable.has(application.id)}
-                    mayHoldData={application.kind === "compose" || Boolean(application.dataPaths)}
-                  />
-                ) : null}
-              </li>
-            ))}
-          </ul>
-        </Reveal>
+        <ul className="projects">
+          {applications.map((application) => (
+            <li className="project" key={application.id}>
+              <div className="project__id">
+                <Link className="project__name" href={`/applications/${application.id}`}>
+                  {application.name}
+                </Link>
+                <span className="project__slug">
+                  {application.sourceType === "git"
+                    ? `${application.gitUrl} · ${application.gitBranch}`
+                    : application.dockerImage}
+                </span>
+                <span className="project__description">
+                  {application.projectName} · {application.environmentSlug} ·{" "}
+                  {application.kind === "compose"
+                    ? "docker-compose.yml"
+                    : `${application.buildType} · :${application.port}`}
+                </span>
+              </div>
+              <ul className="env-chips" aria-label="Kind">
+                <li className="env-chip">{application.kind}</li>
+              </ul>
+              {canWrite ? (
+                <ApplicationActions
+                  id={application.id}
+                  name={application.name}
+                  hostnames={hostnames
+                    .filter((domain) => domain.applicationId === application.id)
+                    .map((domain) => domain.hostname)}
+                  canRollback={rollbackable.has(application.id)}
+                  mayHoldData={application.kind === "compose" || Boolean(application.dataPaths)}
+                />
+              ) : null}
+            </li>
+          ))}
+        </ul>
       )}
 
       {canWrite && environments.length > 0 ? (

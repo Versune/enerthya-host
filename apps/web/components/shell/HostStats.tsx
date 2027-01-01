@@ -1,6 +1,7 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
+import type { CSSProperties } from "react";
 import { MetricHistory } from "@/components/metrics/MetricHistory";
 
 type Sample = {
@@ -25,34 +26,44 @@ function days(seconds: number): string {
   return value === 1 ? "1 day" : `${value} days`;
 }
 
-function StatCard({
+/** One reading. The meter under it only repeats the figure, so it has no colour code. */
+function Meter({
   label,
   value,
+  unit,
   detail,
   percent,
 }: {
   label: string;
   value: string;
+  unit?: string;
   detail: string;
   percent?: number;
 }) {
+  const filled = percent === undefined ? undefined : Math.min(100, Math.max(0, percent));
   return (
-    <div className="stat-card">
-      <span className="label">{label}</span>
-      <strong className="stat-card__value">{value}</strong>
-      {typeof percent === "number" ? (
-        <div
-          className="stat-card__bar"
-          role="progressbar"
-          aria-label={`${label} usage`}
-          aria-valuemin={0}
-          aria-valuemax={100}
-          aria-valuenow={Math.round(percent)}
-        >
-          <span style={{ width: `${Math.min(100, Math.max(0, percent))}%` }} />
-        </div>
-      ) : null}
-      <span className="stat-card__detail">{detail}</span>
+    <div>
+      <dt>{label}</dt>
+      <dd>
+        <span className="meters__value">
+          {value}
+          {unit ? <small>{unit}</small> : null}
+        </span>
+        {filled === undefined ? (
+          <span className="meters__gap" />
+        ) : (
+          <span
+            className="meters__bar"
+            role="progressbar"
+            aria-label={`${label} usage`}
+            aria-valuemin={0}
+            aria-valuemax={100}
+            aria-valuenow={Math.round(filled)}
+            style={{ "--value": `${filled}%` } as CSSProperties}
+          />
+        )}
+        {detail}
+      </dd>
     </div>
   );
 }
@@ -60,12 +71,9 @@ function StatCard({
 /**
  * The machine the worker runs on, or the remote `server`, polled every ten
  * seconds while it is shown. Container numbers answer "is the app healthy";
- * these answer "is the host". The worker keeps seven days of both.
+ * these answer "is the host".
  */
-export function HostStats({ server }: { server?: string } = {}) {
-  const history = server
-    ? `/api/servers/${encodeURIComponent(server)}/metrics`
-    : "/api/host/metrics";
+export function HostMeters({ server, compact }: { server?: string; compact?: boolean } = {}) {
   const { data, error } = useQuery<Sample>({
     queryKey: ["host-stats", server ?? "local"],
     queryFn: async () => {
@@ -79,50 +87,58 @@ export function HostStats({ server }: { server?: string } = {}) {
     refetchInterval: 10_000,
   });
 
-  // What happened before the worker stopped is what somebody looks for now.
   if (error)
     return (
-      <div className="stats">
-        <p className="deployment__meta">
-          {error.message}
-          {/worker/i.test(error.message) ? " Start the worker service to read this machine." : null}
-        </p>
-        <MetricHistory source={history} />
-      </div>
+      <p className="machine__note">
+        {error.message}
+        {/worker/i.test(error.message) ? " Start the worker service to read this machine." : null}
+      </p>
     );
   if (!data)
     return (
-      <p className="deployment__meta">
+      <p className="machine__note" data-loading>
         {server ? "Reading this server…" : "Reading this machine…"}
       </p>
     );
   const memoryPercent = data.memoryTotal > 0 ? (data.memoryUsed / data.memoryTotal) * 100 : 0;
 
   return (
-    <div className="stats">
-      <div className="stats-grid">
-        <StatCard
-          label="CPU"
-          value={`${data.cpuPercent}%`}
-          detail={`load ${data.loadAverage.toFixed(2)} · ${data.cores} cores`}
-          percent={data.cpuPercent}
-        />
-        <StatCard
-          label="Memory"
-          value={gigabytes(data.memoryUsed)}
-          detail={`of ${gigabytes(data.memoryTotal)}`}
-          percent={memoryPercent}
-        />
-        <StatCard
-          label="Disk"
-          value={`${data.diskPercent}%`}
-          detail={`${gigabytes(data.diskUsed)} of ${gigabytes(data.diskTotal)}`}
-          percent={data.diskPercent}
-        />
-        <StatCard label="Uptime" value={days(data.uptimeSeconds)} detail={data.platform} />
-      </div>
+    <dl className={compact ? "meters meters--compact" : "meters"}>
+      <Meter
+        label="CPU"
+        value={`${data.cpuPercent}`}
+        unit="%"
+        detail={`load ${data.loadAverage.toFixed(2)}, ${data.cores} cores`}
+        percent={data.cpuPercent}
+      />
+      <Meter
+        label="Memory"
+        value={(data.memoryUsed / 1024 ** 3).toFixed(1)}
+        unit=" GB"
+        detail={`of ${gigabytes(data.memoryTotal)}`}
+        percent={memoryPercent}
+      />
+      <Meter
+        label="Disk"
+        value={`${data.diskPercent}`}
+        unit="%"
+        detail={`${gigabytes(data.diskUsed)} of ${gigabytes(data.diskTotal)}`}
+        percent={data.diskPercent}
+      />
+      <Meter label="Uptime" value={days(data.uptimeSeconds)} detail={data.platform} />
+    </dl>
+  );
+}
 
-      <MetricHistory source={history} />
+/**
+ * Both readings of a remote server. What happened before it stopped answering
+ * is what somebody looks for now, so the history stays under an error.
+ */
+export function HostStats({ server }: { server: string }) {
+  return (
+    <div className="stats">
+      <HostMeters server={server} compact />
+      <MetricHistory source={`/api/servers/${encodeURIComponent(server)}/metrics`} />
     </div>
   );
 }

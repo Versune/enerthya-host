@@ -47,10 +47,11 @@ export function MembersManager({
       const body = (await response.json().catch(() => ({}))) as { error?: string };
       if (!response.ok) {
         setError(body.error ?? `The panel answered ${response.status}.`);
-        return;
+        return false;
       }
       setNotice(ok);
       router.refresh();
+      return true;
     } finally {
       setPending(false);
     }
@@ -64,7 +65,7 @@ export function MembersManager({
           noValidate
           onSubmit={async (event) => {
             event.preventDefault();
-            await call(
+            const invited = await call(
               "/api/members",
               {
                 method: "POST",
@@ -73,7 +74,8 @@ export function MembersManager({
               },
               `Invitation recorded for ${email}.`,
             );
-            setEmail("");
+            // A refused address stays, to be corrected instead of typed again.
+            if (invited) setEmail("");
           }}
         >
           <div className="schedule-form__row">
@@ -209,7 +211,7 @@ export function MembersManager({
 
       {invitations.length > 0 ? (
         <>
-          <h2 className="label">Pending invitations</h2>
+          <h2 className="section-head__title page__section">Pending invitations</h2>
           <ul className="projects">
             {invitations.map((invitation) => (
               <li className="project" key={invitation.id}>

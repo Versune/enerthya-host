@@ -30,11 +30,7 @@ export default async function ProjectsPage() {
 
   return (
     <>
-      <PageHeader
-        label="Projects"
-        title={projects.length === 1 ? "1 project." : `${projects.length} projects.`}
-        icon={<FolderKanban size={22} strokeWidth={1.75} aria-hidden />}
-      >
+      <PageHeader title={projects.length === 1 ? "1 project." : `${projects.length} projects.`}>
         A project groups environments and the applications inside them. Every project starts with
         production and staging; an application will attach to one of them.
       </PageHeader>

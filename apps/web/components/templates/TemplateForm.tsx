@@ -4,7 +4,6 @@ import type { ServiceTemplate } from "@enerthya/core/templates";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useId, useState } from "react";
-import { MagneticButton } from "@/components/motion-primitives/magnetic-button";
 import { firstIssue } from "@/lib/validation/auth";
 import { templateApplicationSchema } from "@/lib/validation/template";
 
@@ -139,11 +138,9 @@ export function TemplateForm({
       })}
 
       <div className="form__actions">
-        <MagneticButton>
-          <button className="btn" type="submit" disabled={submitting || createdId !== null}>
-            {submitting ? "Creating…" : "Create and deploy"}
-          </button>
-        </MagneticButton>
+        <button className="btn" type="submit" disabled={submitting || createdId !== null}>
+          {submitting ? "Creating…" : "Create and deploy"}
+        </button>
       </div>
 
       {error ? (

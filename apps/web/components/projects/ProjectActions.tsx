@@ -2,7 +2,8 @@
 
 import { listNames } from "@enerthya/core/list-names";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { RemovalPrompt } from "@/components/shell/RemovalPrompt";
 
 export function ProjectActions({
@@ -21,6 +22,7 @@ export function ProjectActions({
   const [pending, setPending] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const removeButton = useRef<HTMLButtonElement>(null);
   const empty = applications.length === 0 && databases.length === 0;
 
   const remove = async () => {
@@ -50,8 +52,11 @@ export function ProjectActions({
         pending={pending}
         error={error}
         onCancel={() => {
-          setConfirming(false);
-          setError(null);
+          flushSync(() => {
+            setConfirming(false);
+            setError(null);
+          });
+          removeButton.current?.focus();
         }}
         onConfirm={() => void remove()}
       >
@@ -73,11 +78,16 @@ export function ProjectActions({
   return (
     <div className="project__actions">
       <button
+        ref={removeButton}
         className="btn btn--quiet"
         type="button"
-        disabled={pending}
-        // An empty project has nothing to lose.
-        onClick={() => (empty ? void remove() : setConfirming(true))}
+        aria-disabled={pending}
+        onClick={() => {
+          if (pending) return;
+          // An empty project has nothing to lose.
+          if (empty) void remove();
+          else setConfirming(true);
+        }}
       >
         {pending ? "Removing…" : "Remove"}
       </button>

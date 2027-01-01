@@ -13,7 +13,7 @@ import {
   projects,
   users,
 } from "@enerthya/db";
-import { expect, type Page, test } from "@playwright/test";
+import { expect, type Locator, type Page, test } from "@playwright/test";
 
 const STAMP = Date.now().toString(36);
 const NAME = "E2E Admin";
@@ -27,6 +27,33 @@ const ORGANIZATION = `E2E Team ${STAMP}`;
  * page. */
 async function waitForHydration(page: Page) {
   await expect(page.locator('form[data-hydrated="true"]')).toBeVisible({ timeout: 30_000 });
+}
+
+/** The page inside the shell streams in and hydrates after it. A press in between
+ * is lost, so opening a page here ends when its buttons answer: React leaves its
+ * props on a node once it does. */
+function openWhenListening(page: Page) {
+  const listening = () =>
+    page.waitForFunction(
+      () =>
+        [...document.querySelectorAll("#main button")].every((button) =>
+          Object.keys(button).some((key) => key.startsWith("__reactProps")),
+        ),
+      undefined,
+      { timeout: 20_000 },
+    );
+  const goto = page.goto.bind(page);
+  const reload = page.reload.bind(page);
+  page.goto = async (...args) => {
+    const response = await goto(...args);
+    await listening();
+    return response;
+  };
+  page.reload = async (...args) => {
+    const response = await reload(...args);
+    await listening();
+    return response;
+  };
 }
 
 /** Every test gets a fresh context, so each signed-in test signs in itself. */
@@ -56,6 +83,8 @@ function suiteDatabase() {
 
 test.describe
   .serial("accounts", () => {
+    test.beforeEach(({ page }) => openWhenListening(page));
+
     // A retry runs the whole group again, and its first step signs up the first
     // account. The failed attempt already created one, which closes
     // registration, so without this no retry could ever pass.
@@ -143,9 +172,16 @@ test.describe
       await signIn(page);
       const navigation = page.getByRole("navigation", { name: "Dashboard" });
       const links = navigation.getByRole("link");
+      const menu = page.getByRole("button", { name: "Menu", exact: true });
 
       for (const width of [375, 390, 1440]) {
         await page.setViewportSize({ width, height: 844 });
+        // A narrow screen folds the navigation behind the menu button.
+        const folded = width < 860;
+        if (folded) {
+          await expect(navigation).toBeHidden();
+          await menu.click();
+        }
         await expect(navigation).toBeInViewport();
         const fit = await links.evaluateAll((items) => {
           const { clientWidth, scrollWidth } = document.documentElement;
@@ -158,13 +194,25 @@ test.describe
           );
         });
         expect(fit, `The dashboard and its navigation fit at ${width}px`).toBe(true);
+        if (folded) {
+          await page.keyboard.press("Escape");
+          await expect(navigation).toBeHidden();
+          await expect(menu).toBeFocused();
+        }
       }
 
       await page.setViewportSize({ width: 375, height: 844 });
+      await menu.focus();
+      await page.keyboard.press("Enter");
+      await expect(navigation).toBeVisible();
       const members = navigation.getByRole("link", { name: "Members" });
       await members.focus();
       await page.keyboard.press("Enter");
       await expect(page).toHaveURL(/\/members$/);
+      // Arriving folds the menu again; opened once more, it marks the new place.
+      await expect(navigation).toBeHidden();
+      await menu.focus();
+      await page.keyboard.press("Enter");
       await expect(members).toHaveAttribute("aria-current", "page");
     });
 
@@ -295,6 +343,55 @@ test.describe
       }
       await row.getByRole("button", { name: "Remove" }).click();
       await expect(page.getByText("E2E Box")).toHaveCount(0);
+    });
+
+    test("a refused form names the field, marks it and takes the focus there", async ({ page }) => {
+      await signIn(page);
+      const open = async (path: string, trigger: string) => {
+        await page.goto(path);
+        await page.locator("#main").getByRole("button", { name: trigger }).click();
+        const dialog = page.getByRole("dialog");
+        await expect(dialog.locator('form[data-hydrated="true"]')).toBeVisible();
+        return dialog;
+      };
+      const refused = async (field: Locator, message: string) => {
+        await expect(field).toBeFocused();
+        await expect(field).toHaveAttribute("aria-invalid", "true");
+        await expect(field).toHaveAccessibleDescription(new RegExp(`^${message}`));
+      };
+
+      const server = await open("/servers", "Add a server");
+      await server.getByRole("button", { name: "Add server" }).click();
+      await refused(server.getByLabel("Name", { exact: true }), "Name: Use at least 2 characters.");
+      const key = server.getByLabel("Private key");
+      await expect(key).toHaveAttribute("aria-invalid", "true");
+      await expect(key).toHaveAccessibleDescription(
+        /^Private key: Paste the private key for this server\. Required: a remote server/,
+      );
+      // What was right carries no mark, and a corrected field loses its own.
+      await expect(server.getByLabel("SSH user")).not.toHaveAttribute("aria-invalid");
+      await server.getByLabel("Name", { exact: true }).fill("Edge");
+      await server.getByLabel("Name", { exact: true }).press("Enter");
+      const host = server.getByLabel("Host", { exact: true });
+      await refused(host, "Host: Enter a hostname or IP address.");
+      await expect(server.getByLabel("Name", { exact: true })).not.toHaveAttribute("aria-invalid");
+
+      const project = await open("/projects", "Create a project");
+      await project.getByRole("button", { name: "Create project" }).click();
+      await refused(project.getByLabel("Name"), "Name: Use at least 2 characters.");
+
+      const storage = await open("/storage", "Add a storage provider");
+      await storage.getByLabel("Name").fill("Backups");
+      await storage.getByRole("button", { name: "Add storage provider" }).click();
+      await refused(storage.getByLabel("Endpoint"), "Endpoint: Enter the endpoint URL.");
+
+      const channel = await open("/notifications", "Add a channel");
+      await channel.getByLabel("Name").fill("ops");
+      await channel.getByRole("button", { name: "Add channel" }).click();
+      await refused(
+        channel.getByLabel("Discord webhook URL"),
+        "Discord webhook URL: Enter the full webhook URL.",
+      );
     });
 
     test("a notification channel hears only what it was asked to", async ({ page }) => {
@@ -905,7 +1002,7 @@ test("an unknown address explains itself and leads back", async ({ page }) => {
   expect(response?.status()).toBe(404);
   await expect(page).toHaveTitle("Not found — Enerthya Host");
   await expect(page.getByRole("heading", { name: "There is no page here." })).toBeVisible();
-  await expect(page.getByRole("img", { name: "Error 404" })).toBeVisible();
+  await expect(page.getByRole("main").getByText("Error 404", { exact: true })).toBeVisible();
   await expect(page.getByRole("link", { name: "Open the overview" })).toHaveAttribute("href", "/");
 });
 

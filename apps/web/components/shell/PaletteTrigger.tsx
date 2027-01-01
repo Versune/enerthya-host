@@ -16,7 +16,7 @@ export function PaletteTrigger() {
       data-hydrated={hydrated ? "true" : undefined}
       onClick={() => window.dispatchEvent(new Event("enerthya:palette"))}
     >
-      <Search size={15} strokeWidth={1.75} aria-hidden />
+      <Search size={18} strokeWidth={1.75} aria-hidden />
       <span>Search</span>
       <kbd>Ctrl K</kbd>
     </button>

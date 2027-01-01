@@ -70,12 +70,12 @@ attempt, and the backup record to describe the dump and its verification.
 ## Brand Commitments
 
 - The name is Enerthya Host, developed under Versune. Copy is English.
-- The existing visual system is binding: a near-black canvas with lifting dark surfaces by default
-  (the light scheme is the same system on a soft lavender canvas with white cards), a hairline and
-  a low shadow, 10/14/18px radii, and one indigo accent for the action and the current location.
-  Archivo carries display and UI; IBM Plex Mono is reserved for machine data (logs, terminal,
-  addresses, fingerprints). The topbar is the only glass surface in the product.
-- Mint (`--ok`) is a semantic colour, not a brand wash: it may only mark a verified equality
+- The visual system in [DESIGN.md](DESIGN.md) is binding: black and white with untinted greys (dark by
+  default, light on white), one filled action, lists in a 1px frame with hairlines, 8/14px radii, and
+  shadows only under what floats. The Enerthya symbol in its gradient is the only strong colour and
+  appears once, on the access screens. A failure is amber, never red. Host Grotesk carries display and
+  UI; IBM Plex Mono is reserved for machine data (logs, terminal, addresses, fingerprints).
+- Green (`--ok`) is a semantic colour, not a brand wash: it may only mark a verified equality
   (`A = A`), a passing checksum or a confirmed verification row. It is never a button, heading or
   background.
 - Honesty is part of the brand: no invented metrics, no fabricated output, no disabled control

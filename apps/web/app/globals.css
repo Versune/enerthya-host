@@ -1,8 +1,7 @@
-/* Hallmark · built: the project · redesign: polish · 2026-11-30 · waived 56 (sidebar and topbar are separate grid columns), 63 (the dot encodes state and the label names it) */
 /* ==========================================================================
-   Enerthya Host — design tokens
-   One place for colour, type, space, motion. Nothing below this file should
-   hard-code a colour or a px type size.
+   Enerthya Host: design tokens
+   One place for colour, type, space and motion. Nothing below this file should
+   hard-code a colour or a px type size. DESIGN.md explains the system.
    ========================================================================== */
 
 /* Tailwind arrives for the panel shell: shadcn/ui's primitives are markup plus
@@ -24,9 +23,9 @@
 @custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
 
 @font-face {
-  font-family: "Archivo";
-  src: url("/fonts/archivo-latin-var.woff2") format("woff2");
-  font-weight: 100 900;
+  font-family: "Host Grotesk";
+  src: url("/fonts/host-grotesk-latin-var.woff2") format("woff2");
+  font-weight: 300 800;
   font-style: normal;
   font-display: swap;
 }
@@ -47,92 +46,160 @@
   font-display: swap;
 }
 
+/* Arial drawn at the width and height of Host Grotesk, for the moment before the
+   file arrives: lines break in the same place, so the page does not move when it
+   does. Host Grotesk keeps one width at every weight and Arial does not. */
+@font-face {
+  font-family: "Host Grotesk Fallback";
+  src: local("Arial"), local("ArialMT"), local("Liberation Sans");
+  font-weight: 300 500;
+  size-adjust: 103.5%;
+  ascent-override: 98.5%;
+  descent-override: 31%;
+  line-gap-override: 0%;
+}
+
+@font-face {
+  font-family: "Host Grotesk Fallback";
+  src: local("Arial Bold"), local("Arial-BoldMT"), local("Liberation Sans Bold");
+  font-weight: 501 800;
+  size-adjust: 95.6%;
+  ascent-override: 106.5%;
+  descent-override: 33.5%;
+  line-gap-override: 0%;
+}
+
+/* Figures and hyphens are far wider in Host Grotesk than in Arial, and a name, an
+   address or a date here is made of them. Each pair repeats the weights above:
+   faces only complete each other inside one range. */
+@font-face {
+  font-family: "Host Grotesk Fallback";
+  src: local("Arial"), local("ArialMT"), local("Liberation Sans");
+  font-weight: 300 500;
+  unicode-range: U+30-39;
+  size-adjust: 116.9%;
+  ascent-override: 87.2%;
+  descent-override: 27.4%;
+  line-gap-override: 0%;
+}
+
+@font-face {
+  font-family: "Host Grotesk Fallback";
+  src: local("Arial"), local("ArialMT"), local("Liberation Sans");
+  font-weight: 300 500;
+  unicode-range: U+2D;
+  size-adjust: 147.1%;
+  ascent-override: 69.3%;
+  descent-override: 21.8%;
+  line-gap-override: 0%;
+}
+
+@font-face {
+  font-family: "Host Grotesk Fallback";
+  src: local("Arial Bold"), local("Arial-BoldMT"), local("Liberation Sans Bold");
+  font-weight: 501 800;
+  unicode-range: U+30-39;
+  size-adjust: 116.9%;
+  ascent-override: 87.2%;
+  descent-override: 27.4%;
+  line-gap-override: 0%;
+}
+
+@font-face {
+  font-family: "Host Grotesk Fallback";
+  src: local("Arial Bold"), local("Arial-BoldMT"), local("Liberation Sans Bold");
+  font-weight: 501 800;
+  unicode-range: U+2D;
+  size-adjust: 147.1%;
+  ascent-override: 69.3%;
+  descent-override: 21.8%;
+  line-gap-override: 0%;
+}
+
+/* These faces have the 0.6em step of IBM Plex Mono already. */
+@font-face {
+  font-family: "IBM Plex Mono Fallback";
+  src: local("Courier New"), local("CourierNewPSMT"), local("Liberation Mono"), local("Menlo");
+  ascent-override: 102.5%;
+  descent-override: 27.5%;
+  line-gap-override: 0%;
+}
+
 :root {
   color-scheme: light;
   /* ---- colour -----------------------------------------------------------
-     Clean, and light by default: a soft lavender-tinted canvas, white
-     surfaces, one indigo accent that carries every interactive state.
-     Mint (--ok) is the semantic "it actually worked" colour; danger is
-     reserved for destructive controls and failed states.
-     Contrast measured against #ffffff / #16171f and recorded in DESIGN.md.
+     White, black and the greys between them. Nothing here is a brand colour:
+     the symbol brings the only one, on the access screens. Green and amber are
+     states, never decoration, and a failure is amber, never red. The dark
+     scheme below is the default. Contrast is recorded in DESIGN.md.
      ---------------------------------------------------------------------- */
-  --canvas: #f4f5fa;
-  --canvas-2: #eef0f8;
+  --canvas: #ffffff;
+  --rail-bg: #fafafa;
+  /* Raised: dialogs, menus, fields. */
   --paper: #ffffff;
-  --scrim: rgb(22 23 35 / 42%);
-  --terminal-bg: #12131a;
-  --paper-2: #f7f8fc;
-  --paper-3: #eef0f8;
-  --ink: #16171f;
-  --ink-80: #3a3d4b;
-  --ink-60: #6b6f7f;
-  --ink-45: #83879a;
-  --rule: #e8eaf3;
-  --rule-strong: #cfd4e3;
+  /* Sunk: logs, code, generated values. */
+  --paper-2: #fafafa;
+  /* The current item. */
+  --paper-3: #ececec;
+  --hover: #f5f5f5;
+  --scrim: rgb(10 10 10 / 40%);
+  --terminal-bg: #0a0a0a;
 
-  /* The one accent: indigo. --accent is the fill, --accent-ink the readable
-     text step, --accent-soft the tinted surface behind an active nav item. */
-  --accent: #6c5ce7;
-  --accent-strong: #5a49d6;
-  --accent-ink: #4c3fc0;
-  --accent-soft: #efedfe;
-  --accent-soft-strong: #e4e0fd;
-  --accent-ring: rgb(108 92 231 / 20%);
-  /* Text on the accent fill. */
+  --ink: #0a0a0a;
+  --ink-80: #525252;
+  --ink-60: #525252;
+  --ink-45: #6b6b6b;
+  /* A rule separates; an edge outlines a button, whose word already says it is
+     one; a strong rule outlines a field and clears 3:1. */
+  --rule: #e8e8e8;
+  --edge: #d4d4d4;
+  --rule-strong: #8c8c8c;
+
+  /* --accent is the fill, --accent-ink the same colour as text, --accent-soft
+     the surface behind the current item. */
+  --accent: #0a0a0a;
+  --accent-strong: #383838;
+  --accent-ink: #0a0a0a;
+  --accent-soft: var(--paper-3);
   --on-accent: #ffffff;
 
-  --ok: #12a179;
-  --ok-soft: #e6f7f1;
-  --warn: #b9822a;
-  --warn-soft: #fdf4e3;
-  --danger: #d1463d;
-  --danger-soft: #fdeceb;
+  /* What is measured: the filled part of a meter, and the area under a line. */
+  --meter: var(--ink);
+  --meter-track: #ebebeb;
+  --chart-area: #f4f4f4;
 
-  --mint-100: var(--ok-soft);
-  --mint-300: #8fe3c6;
-  --mint-500: #34d399;
-  --mint-700: #0b7c5c;
-  --mint-900: #04452f;
+  --ok: #0b7a4b;
+  --danger: #8a5300;
+  --danger-soft: #fff7e0;
+  --danger-ink: #5c4310;
 
-  --inverse-bg: #16171f;
-  --inverse-text: #f6f7fb;
-  --inverse-muted: #a6a9b8;
-  --inverse-rule: #2a2d3a;
+  --focus: var(--ink);
 
-  --focus: var(--accent);
-  --focus-inverse: #ffffff;
-
-  /* ---- elevation --------------------------------------------------------
-     Soft, never black: a 1px hairline plus a wide, low-opacity shadow is what
-     makes a card read as clean rather than boxed.
-     ---------------------------------------------------------------------- */
-  --shadow-1: 0 1px 2px rgb(22 23 35 / 4%);
-  --shadow-2: 0 2px 6px rgb(22 23 35 / 4%), 0 1px 2px rgb(22 23 35 / 4%);
-  --shadow-3: 0 18px 40px -22px rgb(22 23 35 / 28%), 0 2px 8px rgb(22 23 35 / 4%);
-  --shadow-accent: 0 10px 24px -12px rgb(108 92 231 / 55%);
+  /* One shadow, for what floats over the page: a menu or a dialog. */
+  --shadow-3: 0 1px 2px rgb(0 0 0 / 4%), 0 24px 48px -16px rgb(0 0 0 / 18%);
 
   /* ---- type -------------------------------------------------------------
-     Archivo for display and UI; IBM Plex Mono for labels, commands, data.
+     Host Grotesk for everything people read; IBM Plex Mono for what a machine
+     wrote or will read: logs, commands, hashes, addresses.
      ---------------------------------------------------------------------- */
-  --font-display: "Archivo", "Helvetica Neue", Helvetica, Arial, sans-serif;
-  --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --font-display: "Host Grotesk", "Host Grotesk Fallback", "Helvetica Neue", Helvetica, Arial, sans-serif;
+  --font-mono: "IBM Plex Mono", "IBM Plex Mono Fallback", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 
-  --text-xs: 0.75rem;        /* 12 — mono labels only */
-  --text-sm: 0.875rem;       /* 14 — table text, captions */
-  --text-base: 1.0625rem;    /* 17 — body */
-  --text-md: 1.1875rem;      /* 19 — lead paragraph */
-  --text-lg: clamp(1.375rem, 1.15rem + 0.9vw, 1.75rem);
-  --text-xl: clamp(1.75rem, 1.35rem + 1.8vw, 2.5rem);
-  --text-2xl: clamp(2.125rem, 1.55rem + 2.6vw, 3.375rem);
-  --text-3xl: clamp(2.5rem, 1.7rem + 3.8vw, 4.75rem);
+  --text-xs: 0.8125rem;      /* 13: axes, hashes, log lines */
+  --text-sm: 0.875rem;       /* 14: secondary text */
+  --text-base: 0.9375rem;    /* 15: the panel's body */
+  --text-md: 1.125rem;       /* 18: section titles */
+  --text-lg: 1.75rem;        /* 28: a measured value */
+  --text-xl: clamp(1.75rem, 1.6rem + 0.6vw, 2.125rem);  /* page title */
+  --text-2xl: clamp(2.25rem, 1.7rem + 2.2vw, 3.5rem);   /* access title */
 
-  --leading-display: 1.03;
-  --leading-heading: 1.1;
-  --leading-body: 1.62;
+  --leading-heading: 1.15;
+  --leading-body: 1.55;
+  --weight-title: 500;
+  --weight-strong: 560;
 
-  --tracking-display: -0.035em;
-  --tracking-heading: -0.022em;
-  --tracking-label: 0.12em;
+  --tracking-display: -0.045em;
+  --tracking-heading: -0.02em;
 
   /* ---- space -----------------------------------------------------------
      4px base. Section rhythm is fluid, interior rhythm is fixed.
@@ -147,30 +214,19 @@
   --s-10: 2.5rem;
   --s-12: 3rem;
   --s-16: 4rem;
-  --s-20: 5rem;
-  --s-24: 6rem;
-  --s-32: 8rem;
 
-  --shell: 78rem;                                  /* 1248 */
-  --rail-bg: var(--paper);
-  --gutter: clamp(1.25rem, 3.2vw, 2.75rem);
-  --section-y: clamp(3.5rem, 7vw, 6.5rem);
-  --header-h: 4.25rem;
-  --rail: 16.5rem;
+  --row-pad: clamp(1rem, 1.6vw, 1.25rem);          /* inside a frame */
+  --gutter: clamp(1.25rem, 2.8vw, 2.5rem);
+  --rail: 15.75rem;                                /* 252 */
 
-  --r-1: 10px;
-  --r-2: 14px;
-  --r-3: 18px;
-  --r-pill: 999px;
+  --r-1: 8px;                                      /* controls, rows */
+  --r-2: 14px;                                     /* surfaces */
 
   /* ---- motion ----------------------------------------------------------- */
-  --d-1: 140ms;
-  --d-2: 220ms;
-  --d-3: 360ms;
-  --ease: cubic-bezier(0.2, 0.65, 0.25, 1);
+  --d-1: 120ms;
+  --ease: cubic-bezier(0.22, 1, 0.36, 1);
 
   /* ---- layers ----------------------------------------------------------- */
-  --z-header: 40;
   --z-dialog: 90;
   --z-skip: 100;
 
@@ -187,83 +243,55 @@
   --popover-foreground: var(--ink);
   --primary: var(--accent);
   --primary-foreground: var(--on-accent);
-  --secondary: var(--paper-3);
+  --secondary: var(--hover);
   --secondary-foreground: var(--ink);
-  --muted: var(--paper-2);
+  --muted: var(--hover);
   --muted-foreground: var(--ink-60);
   --accent-foreground: var(--ink);
-  /* Destructive is real red, but soft: a danger tint behind the label, never a
-     heavy fill. */
+  /* Destructive takes the failure colour: amber, never red. */
   --destructive: var(--danger);
   --border: var(--rule);
   --input: var(--rule-strong);
-  --ring: var(--accent);
+  --ring: var(--focus);
   --radius: var(--r-1);
-
-  /* --ok fills a dot; as text it is 3.3:1 on paper. This step clears 4.5:1 on
-     paper and on --ok-soft. */
-  --verified-text: var(--mint-700);
 }
 
 /* ---- dark scheme ---------------------------------------------------------
-   Light is the default; this block is the stored choice. The world does not
-   change, only which end of the paper-and-ink pair is the surface. Paper becomes the near-black canvas, ink the
-   near-white text, and every hairline drops to a rule that is still visible
-   without becoming a line. Mint-700 is too dark to read here, so verified
-   text uses a lighter step that clears 4.5:1 on the dark canvas.
+   The panel's working scene and its default: the same system on black. The
+   greys carry no tint, and the main action turns white.
    ------------------------------------------------------------------------ */
 [data-theme="dark"] {
   color-scheme: dark;
-  --canvas: #0c0b10;
-  --canvas-2: #121118;
-  --paper: #16151c;
-  --rail-bg: #161222;
-  --paper-2: #1d1b26;
-  --paper-3: #262333;
-  --ink: #f3f1f8;
-  --ink-80: #d2cce0;
-  --ink-60: #b7b0c6;
-  --ink-45: #948da6;
-  --rule: #2c2838;
-  --rule-strong: #3d3850;
+  --canvas: #0a0a0a;
+  --rail-bg: #0f0f0f;
+  --paper: #141414;
+  --paper-2: #111111;
+  --paper-3: #262626;
+  --hover: #1a1a1a;
+  --scrim: rgb(0 0 0 / 72%);
 
-  --accent: #8b7cf6;
-  --accent-strong: #a394ff;
-  --accent-ink: #c4b8ff;
-  --accent-soft: #2a2344;
-  --accent-soft-strong: #342b56;
-  --accent-ring: rgb(139 124 246 / 32%);
-  --on-accent: #100e16;
+  --ink: #fafafa;
+  --ink-80: #a8a8a8;
+  --ink-60: #a8a8a8;
+  --ink-45: #8f8f8f;
+  --rule: #262626;
+  --edge: #3d3d3d;
+  --rule-strong: #707070;
 
-  --ok: #37cfa2;
-  --ok-soft: #123029;
-  --warn: #e0b062;
-  --warn-soft: #302713;
-  --danger: #ef7b73;
-  --danger-soft: #33201f;
+  --accent: #fafafa;
+  --accent-strong: #d4d4d4;
+  --accent-ink: #fafafa;
+  --on-accent: #0a0a0a;
 
-  --mint-100: #0b2a20;
-  --mint-300: #9bebcd;
-  --mint-500: #34d399;
-  --mint-700: #07986a;
-  --mint-900: #d7f7ea;
-  --verified-text: #7fe7c0;
+  --meter-track: #2b2b2b;
+  --chart-area: #171717;
 
-  --inverse-bg: #eef0f7;
-  --inverse-text: #16171f;
-  --inverse-muted: #5f6360;
-  --inverse-rule: #dcdfd9;
+  --ok: #4fc78e;
+  --danger: #f2b544;
+  --danger-soft: #241a07;
+  --danger-ink: #d9c9a3;
 
-  --focus: var(--accent);
-  --focus-inverse: #0e0f15;
-
-  --shadow-1: 0 1px 2px rgb(0 0 0 / 32%);
-  --shadow-2: 0 2px 8px rgb(0 0 0 / 34%);
-  --shadow-3: 0 20px 44px -24px rgb(0 0 0 / 70%), 0 2px 8px rgb(0 0 0 / 30%);
-  --shadow-accent: 0 10px 24px -14px rgb(108 92 231 / 70%);
-
-  --terminal-bg: #0b0c11;
-  --scrim: rgb(0 0 0 / 62%);
+  --shadow-3: 0 24px 48px -16px rgb(0 0 0 / 80%);
 }
 
 @theme inline {
@@ -289,11 +317,11 @@
   --color-background: var(--background);
   --radius-sm: calc(var(--radius) - 2px);
   --radius-md: var(--r-1);
-  --radius-lg: var(--r-2);
+  --radius-lg: var(--r-1);
   --radius-xl: var(--r-2);
-  --radius-2xl: var(--r-3);
-  --radius-3xl: var(--r-3);
-  --radius-4xl: var(--r-3);
+  --radius-2xl: var(--r-2);
+  --radius-3xl: var(--r-2);
+  --radius-4xl: var(--r-2);
 }
 
 /* Only a border colour is set globally, so a primitive that forgets one still
@@ -311,7 +339,7 @@
   }
 }
 
-/* Hallmark polish: keep the document from scrolling sideways. */
+/* Keep the document from scrolling sideways. */
 html,
 body {
   overflow-x: clip;

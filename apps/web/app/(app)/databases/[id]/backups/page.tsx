@@ -6,6 +6,7 @@ import { z } from "zod";
 import { RestoreAction } from "@/components/databases/RestoreAction";
 import { PageHeader } from "@/components/shell/PageHeader";
 import { RefreshWhileWaiting } from "@/components/shell/RefreshWhileWaiting";
+import { jobState, StatusDot } from "@/components/shell/StatusDot";
 import { currentOrganization } from "@/lib/current-org";
 import { getDatabaseBackupHistory } from "@/lib/databases";
 import { backupInProgress } from "@/lib/in-progress";
@@ -57,11 +58,7 @@ export default async function BackupHistoryPage({
   return (
     <>
       <RefreshWhileWaiting waiting={history.backups.some(backupInProgress)} forMinutes={60} />
-      <PageHeader
-        label="Backup history"
-        title={history.database.name}
-        icon={<HardDriveDownload size={22} strokeWidth={1.75} aria-hidden />}
-      >
+      <PageHeader title={history.database.name}>
         Each verified backup was restored in an isolated instance of the same engine.
       </PageHeader>
 
@@ -113,17 +110,18 @@ export default async function BackupHistoryPage({
               {backup.restoreState === "succeeded" ? (
                 <RestoreAction backupId={backup.id} mode="drop" />
               ) : null}
-              <span
-                className={`env-chip backup-history__status${
-                  backup.status === "failed"
-                    ? " env-chip--failed"
-                    : backup.status === "succeeded" && backup.verifiedAt
-                      ? " env-chip--verified"
-                      : ""
-                }`}
-              >
-                {backup.status === "succeeded" && backup.verifiedAt ? "verified" : backup.status}
-              </span>
+              <StatusDot
+                status={
+                  backup.status === "succeeded"
+                    ? backup.verifiedAt
+                      ? "verified"
+                      : "unverified"
+                    : jobState(backup.status)
+                }
+                label={
+                  backup.status === "succeeded" && backup.verifiedAt ? "verified" : backup.status
+                }
+              />
             </li>
           ))}
         </ul>

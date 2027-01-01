@@ -5,15 +5,20 @@ import {
   type NotificationEvent,
   notificationEventLabel,
 } from "@enerthya/core/notification-events";
-import { useId } from "react";
+import { type ReactNode, useId } from "react";
 
 /** What a channel hears about; the same list when it is added and later. */
 export function EventChoice({
   chosen,
   onChange,
+  marks,
+  message,
 }: {
   chosen: NotificationEvent[];
   onChange: (events: NotificationEvent[]) => void;
+  /** Set when a form refused the choice: what marks each box, and why. */
+  marks?: { "aria-invalid"?: true; "aria-describedby"?: string };
+  message?: ReactNode;
 }) {
   const id = useId();
   return (
@@ -24,6 +29,7 @@ export function EventChoice({
           <input
             id={`${id}-${event}`}
             type="checkbox"
+            {...marks}
             checked={chosen.includes(event)}
             onChange={(change) =>
               onChange(
@@ -38,6 +44,7 @@ export function EventChoice({
           </label>
         </div>
       ))}
+      {message}
       <p className="field__hint">
         An application is reported after three minutes down, and memory after ten minutes above 90%.
         What lasts is reported once a day until it works again.

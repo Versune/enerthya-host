@@ -143,12 +143,7 @@ export function ExampleDeployment({
       {canStart || attempt ? (
         <div className="example-deployment__actions">
           {canStart ? (
-            <Button
-              className="overview__button"
-              type="button"
-              disabled={deploy.isPending}
-              onClick={() => deploy.mutate()}
-            >
+            <Button type="button" disabled={deploy.isPending} onClick={() => deploy.mutate()}>
               {deploy.isPending
                 ? "Checking worker…"
                 : retryQueue
@@ -159,12 +154,12 @@ export function ExampleDeployment({
             </Button>
           ) : null}
           {status === "running" ? (
-            <Button asChild className="overview__button">
+            <Button asChild>
               <a href={`/api/deployments/example/preview${search}`}>Open example app</a>
             </Button>
           ) : null}
           {attempt ? (
-            <Button asChild className="overview__button" variant="outline">
+            <Button asChild variant="outline">
               <Link href={`/deployments/${attempt.id}`}>View deployment log</Link>
             </Button>
           ) : null}

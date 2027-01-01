@@ -22,7 +22,7 @@ export const metadata: Metadata = {
 
 export const viewport: Viewport = {
   colorScheme: "dark light",
-  themeColor: "#0c0b10",
+  themeColor: "#0a0a0a",
 };
 
 /**
@@ -35,6 +35,14 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang="en" data-theme="dark" data-scroll-behavior="smooth" suppressHydrationWarning>
       <head>
+        {/* Before the styles ask for it, so the first text is already in it. */}
+        <link
+          rel="preload"
+          href="/fonts/host-grotesk-latin-var.woff2"
+          as="font"
+          type="font/woff2"
+          crossOrigin="anonymous"
+        />
         {/* beforeInteractive runs the theme before paint and keeps React from
             warning about a raw script tag inside a component tree. */}
         <Script id="theme" strategy="beforeInteractive">

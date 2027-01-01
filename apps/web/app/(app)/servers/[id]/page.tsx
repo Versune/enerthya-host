@@ -1,14 +1,15 @@
-import { ArrowLeft, Server } from "lucide-react";
+import { ArrowLeft } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { PageHeader } from "@/components/shell/PageHeader";
 import { RefreshWhileWaiting } from "@/components/shell/RefreshWhileWaiting";
-import { StatusDot, statusLabel } from "@/components/shell/StatusDot";
+import { StatusDot } from "@/components/shell/StatusDot";
 import { listApplications } from "@/lib/applications";
 import { currentOrganization } from "@/lib/current-org";
 import { formatDeploymentTimestamp, listDeployments } from "@/lib/deployments";
 import { listServers } from "@/lib/servers";
+import "../../deployments/deployments.css";
 
 export const dynamic = "force-dynamic";
 
@@ -44,14 +45,7 @@ export default async function ServerPage({ params }: { params: Promise<{ id: str
       <RefreshWhileWaiting
         waiting={runs.some((run) => run.status === "queued" || run.status === "running")}
       />
-      <PageHeader
-        label="Server"
-        title={server.name}
-        icon={<Server size={22} strokeWidth={1.75} aria-hidden />}
-      >
-        <Link href="/servers" className="server__back">
-          <ArrowLeft size={14} strokeWidth={1.75} aria-hidden /> All servers
-        </Link>{" "}
+      <PageHeader title={server.name}>
         {server.username}@{server.host}:{server.port} · {SERVER_STATUS[server.status]} ·
         {server.runtime ? ` ${server.runtime}` : " no runtime"}
         {server.lastProbeAt
@@ -60,8 +54,15 @@ export default async function ServerPage({ params }: { params: Promise<{ id: str
         .
       </PageHeader>
 
-      <section className="server-detail">
-        <h2>Applications on this server ({apps.length})</h2>
+      <p className="page__back">
+        <Link href="/servers">
+          <ArrowLeft size={14} strokeWidth={1.75} aria-hidden />
+          All servers
+        </Link>
+      </p>
+
+      <section className="page__section">
+        <h2 className="section-head__title">Applications on this server ({apps.length})</h2>
         {apps.length === 0 ? (
           <p className="server__note">No application is assigned to this server.</p>
         ) : (
@@ -83,23 +84,29 @@ export default async function ServerPage({ params }: { params: Promise<{ id: str
         )}
       </section>
 
-      <section className="server-detail">
-        <h2>Deployments on this server ({runs.length})</h2>
+      <section className="page__section">
+        <h2 className="section-head__title">Deployments on this server ({runs.length})</h2>
         {runs.length === 0 ? (
           <p className="server__note">Nothing has been deployed to this server yet.</p>
         ) : (
-          <ul className="deployment-history">
+          <ul className="rows deployment-history__records">
             {runs.map((run) => (
-              <li className="deployment-history__row" key={run.id}>
-                <StatusDot status={run.status} />
-                <div className="deployment-history__main">
-                  <Link href={`/deployments/${run.id}`}>
-                    {run.applicationName} · {run.projectName} · {run.environmentSlug}
-                  </Link>
-                  <span className="deployment-history__meta">
-                    {statusLabel(run.status)} · {formatDeploymentTimestamp(run.createdAt)}
+              <li key={run.id}>
+                <Link className="deployment-history__record" href={`/deployments/${run.id}`}>
+                  <span className="deployment-history__name">
+                    <strong>{run.applicationName}</strong>
+                    <span className="deployment__meta">
+                      {run.projectName} · {run.environmentSlug}
+                    </span>
                   </span>
-                </div>
+                  <time
+                    className="deployment__meta deployment-history__time"
+                    dateTime={run.createdAt.toISOString()}
+                  >
+                    {formatDeploymentTimestamp(run.createdAt)}
+                  </time>
+                  <StatusDot status={run.status} />
+                </Link>
               </li>
             ))}
           </ul>

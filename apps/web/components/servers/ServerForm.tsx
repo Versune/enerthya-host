@@ -3,18 +3,20 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useState } from "react";
 import { useFormDialogClose } from "@/components/ui/Dialog";
-import { firstIssue } from "@/lib/validation/auth";
-import { serverSchema } from "@/lib/validation/server";
+import { useFieldErrors } from "@/components/ui/field-errors";
+import { type ServerInput, serverSchema } from "@/lib/validation/server";
 
 export function ServerForm() {
   const router = useRouter();
   const closeDialog = useFormDialogClose();
+  const fields = useFieldErrors<keyof ServerInput>();
   const ids = {
     name: useId(),
     host: useId(),
     port: useId(),
     username: useId(),
     key: useId(),
+    keyHint: useId(),
   };
 
   const [name, setName] = useState("");
@@ -30,10 +32,11 @@ export function ServerForm() {
   const onSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     setError(null);
+    fields.clear();
 
     const parsed = serverSchema.safeParse({ name, host, port, username, privateKey });
     if (!parsed.success) {
-      setError(firstIssue(parsed.error));
+      fields.refuse(parsed.error);
       return;
     }
 
@@ -65,6 +68,7 @@ export function ServerForm() {
   return (
     <form
       className="form server-form"
+      ref={fields.form}
       noValidate
       data-hydrated={hydrated ? "true" : undefined}
       onSubmit={onSubmit}
@@ -76,10 +80,12 @@ export function ServerForm() {
         <input
           className="field__input"
           id={ids.name}
+          {...fields.marks("name")}
           value={name}
           onChange={(event) => setName(event.target.value)}
           autoComplete="off"
         />
+        {fields.message("name", "Name")}
       </div>
 
       <div className="server-form__row">
@@ -90,12 +96,14 @@ export function ServerForm() {
           <input
             className="field__input"
             id={ids.host}
+            {...fields.marks("host")}
             value={host}
             onChange={(event) => setHost(event.target.value)}
             autoCapitalize="none"
             spellCheck={false}
             placeholder="203.0.113.10"
           />
+          {fields.message("host", "Host")}
         </div>
 
         <div className="field">
@@ -105,12 +113,14 @@ export function ServerForm() {
           <input
             className="field__input"
             id={ids.port}
+            {...fields.marks("port")}
             type="number"
             min={1}
             max={65535}
             value={port}
             onChange={(event) => setPort(event.target.value)}
           />
+          {fields.message("port", "Port")}
         </div>
 
         <div className="field">
@@ -120,11 +130,13 @@ export function ServerForm() {
           <input
             className="field__input"
             id={ids.username}
+            {...fields.marks("username")}
             value={username}
             onChange={(event) => setUsername(event.target.value)}
             autoComplete="username"
             spellCheck={false}
           />
+          {fields.message("username", "SSH user")}
         </div>
       </div>
 
@@ -135,13 +147,15 @@ export function ServerForm() {
         <textarea
           className="field__input field__input--area"
           id={ids.key}
+          {...fields.marks("privateKey", ids.keyHint)}
           rows={5}
           value={privateKey}
           onChange={(event) => setPrivateKey(event.target.value)}
           placeholder="-----BEGIN OPENSSH PRIVATE KEY-----"
           spellCheck={false}
         />
-        <p className="field__hint">
+        {fields.message("privateKey", "Private key")}
+        <p className="field__hint" id={ids.keyHint}>
           Required: a remote server is reached with this key. Stored encrypted with AES-256-GCM and
           never returned by the API.
         </p>

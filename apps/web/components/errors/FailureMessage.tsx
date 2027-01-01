@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { DotCode } from "./DotCode";
 
 type Services = "checking" | "ready" | "unavailable";
 
@@ -90,7 +89,7 @@ export function FailureMessage({ error, retry }: { error: unknown; retry: () => 
   return (
     <section className="error-message" role="alert">
       <title>Not available — Enerthya Host</title>
-      <DotCode code={services === "unavailable" ? "503" : "500"} />
+      <p className="error-message__code">Error {services === "unavailable" ? "503" : "500"}</p>
       <h1 className="error-message__title">{title}</h1>
       <p className="error-message__detail">{detail}</p>
       <div className="error-message__actions">

@@ -2,8 +2,8 @@
 
 import { listNames } from "@enerthya/core/list-names";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
-import { MagneticButton } from "@/components/motion-primitives/magnetic-button";
+import { useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { RemovalPrompt } from "@/components/shell/RemovalPrompt";
 
 export function ApplicationActions({
@@ -28,6 +28,7 @@ export function ApplicationActions({
   const [error, setError] = useState<string | null>(null);
   const [confirming, setConfirming] = useState(false);
   const [deleteData, setDeleteData] = useState(false);
+  const removeButton = useRef<HTMLButtonElement>(null);
 
   const post = async (path: string, method: "POST" | "DELETE", ok: string) => {
     setError(null);
@@ -59,9 +60,12 @@ export function ApplicationActions({
         pending={pending !== null}
         error={error}
         onCancel={() => {
-          setConfirming(false);
-          setDeleteData(false);
-          setError(null);
+          flushSync(() => {
+            setConfirming(false);
+            setDeleteData(false);
+            setError(null);
+          });
+          removeButton.current?.focus();
         }}
         onConfirm={remove}
       >
@@ -91,30 +95,30 @@ export function ApplicationActions({
 
   return (
     <div className="project__actions">
-      <MagneticButton>
-        <button
-          className="btn btn--quiet"
-          type="button"
-          disabled={pending !== null}
-          onClick={() => {
-            setPending("deploy");
-            void post(
-              `/api/applications/${id}/deploy`,
-              "POST",
-              "Queued. The worker picks it up next.",
-            );
-          }}
-        >
-          {pending === "deploy" ? "Queueing…" : "Deploy"}
-        </button>
-      </MagneticButton>
+      <button
+        className="btn btn--quiet"
+        type="button"
+        aria-disabled={pending !== null}
+        onClick={() => {
+          if (pending) return;
+          setPending("deploy");
+          void post(
+            `/api/applications/${id}/deploy`,
+            "POST",
+            "Queued. The worker picks it up next.",
+          );
+        }}
+      >
+        {pending === "deploy" ? "Queueing…" : "Deploy"}
+      </button>
       {canRollback ? (
         <button
           className="btn btn--quiet"
           type="button"
-          disabled={pending !== null}
+          aria-disabled={pending !== null}
           title="Re-run the image of the last deployment that reached running"
           onClick={() => {
+            if (pending) return;
             setPending("rollback");
             void post(
               `/api/applications/${id}/rollback`,
@@ -127,10 +131,12 @@ export function ApplicationActions({
         </button>
       ) : null}
       <button
+        ref={removeButton}
         className="btn btn--quiet"
         type="button"
-        disabled={pending !== null}
+        aria-disabled={pending !== null}
         onClick={() => {
+          if (pending) return;
           setMessage(null);
           setError(null);
           setConfirming(true);
@@ -138,7 +144,10 @@ export function ApplicationActions({
       >
         Remove
       </button>
-      {message ? <span className="server__note">{message}</span> : null}
+      {/* Always here, so a screen reader hears the text arrive. */}
+      <span className="server__note" role="status">
+        {message}
+      </span>
       {error ? (
         <span className="server__error" role="alert">
           {error}

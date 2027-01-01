@@ -3,13 +3,14 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useState } from "react";
 import { useFormDialogClose } from "@/components/ui/Dialog";
-import { firstIssue } from "@/lib/validation/auth";
-import { projectSchema } from "@/lib/validation/project";
+import { useFieldErrors } from "@/components/ui/field-errors";
+import { type ProjectInput, projectSchema } from "@/lib/validation/project";
 
 export function ProjectForm() {
   const router = useRouter();
   const closeDialog = useFormDialogClose();
-  const ids = { name: useId(), description: useId() };
+  const fields = useFieldErrors<keyof ProjectInput>();
+  const ids = { name: useId(), description: useId(), hint: useId() };
 
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
@@ -21,10 +22,11 @@ export function ProjectForm() {
   const onSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     setError(null);
+    fields.clear();
 
     const parsed = projectSchema.safeParse({ name, description });
     if (!parsed.success) {
-      setError(firstIssue(parsed.error));
+      fields.refuse(parsed.error);
       return;
     }
 
@@ -53,6 +55,7 @@ export function ProjectForm() {
   return (
     <form
       className="form project-form"
+      ref={fields.form}
       noValidate
       data-hydrated={hydrated ? "true" : undefined}
       onSubmit={onSubmit}
@@ -64,10 +67,12 @@ export function ProjectForm() {
         <input
           className="field__input"
           id={ids.name}
+          {...fields.marks("name")}
           value={name}
           onChange={(event) => setName(event.target.value)}
           autoComplete="off"
         />
+        {fields.message("name", "Name")}
       </div>
 
       <div className="field">
@@ -77,11 +82,13 @@ export function ProjectForm() {
         <input
           className="field__input"
           id={ids.description}
+          {...fields.marks("description", ids.hint)}
           value={description}
           onChange={(event) => setDescription(event.target.value)}
           autoComplete="off"
         />
-        <p className="field__hint">
+        {fields.message("description", "Description")}
+        <p className="field__hint" id={ids.hint}>
           Optional. Production and staging are created with the project.
         </p>
       </div>

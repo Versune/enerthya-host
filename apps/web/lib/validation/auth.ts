@@ -53,3 +53,17 @@ export type SignInInput = z.infer<typeof signInSchema>;
 export function firstIssue(error: z.ZodError): string {
   return error.issues[0]?.message ?? "Check the values and try again.";
 }
+
+/**
+ * The first message of each field, for a form that marks the fields themselves.
+ * The rules and the words are the ones `firstIssue` sends from the API.
+ */
+export function fieldIssues<Field extends string>(
+  error: z.ZodError,
+): Partial<Record<Field, string>> {
+  const found: Partial<Record<Field, string>> = {};
+  for (const issue of error.issues) {
+    found[issue.path[0] as Field] ??= issue.message;
+  }
+  return found;
+}

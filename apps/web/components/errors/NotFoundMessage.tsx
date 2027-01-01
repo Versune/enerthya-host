@@ -1,5 +1,4 @@
 import Link from "next/link";
-import { DotCode } from "./DotCode";
 
 const PLACES = [
   { href: "/applications", label: "Applications" },
@@ -11,7 +10,7 @@ const PLACES = [
 export function NotFoundMessage({ title, detail }: { title: string; detail: string }) {
   return (
     <section className="error-message">
-      <DotCode code="404" />
+      <p className="error-message__code">Error 404</p>
       <h1 className="error-message__title">{title}</h1>
       <p className="error-message__detail">{detail}</p>
       <div className="error-message__actions">

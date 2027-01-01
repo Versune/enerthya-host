@@ -1,211 +1,208 @@
-/* Hallmark · built: the project · redesign: clean · 2026-12-11 */
-.overview {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: var(--s-5);
-  min-width: 0;
-}
+/* Overview: the machine first, then what was deployed on it and how it has
+   been doing. */
+
+/* The blocks below stack by the room they have, not by the window: with text at
+   200% a wide window has the room of a narrow one. */
+.overview { container: overview / inline-size; }
 
 .overview__header {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: var(--s-3);
-  min-height: 2.75rem;
+  gap: var(--s-4);
+  margin-bottom: var(--s-6);
 }
 
 .overview__header h1 {
   margin: 0;
-  font-size: 1.25rem;
-  font-weight: 600;
-  letter-spacing: -0.02em;
-  line-height: 1.2;
+  font-size: var(--text-xl);
+  font-weight: var(--weight-title);
+  line-height: var(--leading-heading);
+  letter-spacing: var(--tracking-display);
 }
 
 .overview__actions {
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
   gap: var(--s-2);
 }
 
-.overview__rule {
-  display: none;
-}
+/* ---- the machine ------------------------------------------------------------
+   One frame, one cell a reading. Each cell draws its top and left line and the
+   frame clips the outer ones, so it holds at four, two or one cell a line. */
 
-.overview__grid {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: var(--s-4);
-}
-
-.overview__panel {
-  min-width: 0;
-  padding: var(--s-4) var(--s-4) var(--s-2);
+.machine .meters,
+.machine__note {
+  margin: var(--s-3) 0 0;
   border: 1px solid var(--rule);
-  border-radius: 12px;
-  background: var(--paper);
+  border-radius: var(--r-2);
 }
 
-.overview__section-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--s-1) var(--s-3);
-  min-height: 2.5rem;
-  margin-bottom: var(--s-3);
+.machine .meters {
+  gap: 0;
+  overflow: clip;
 }
 
-.overview__section-head h2 {
-  margin: 0;
-  font-size: 0.9375rem;
-  font-weight: 600;
-  letter-spacing: -0.01em;
+.machine .meters > div {
+  margin: -1px 0 0 -1px;
+  padding: 1.125rem var(--row-pad) 1.125rem;
+  border: solid var(--rule);
+  border-width: 1px 0 0 1px;
 }
 
-.overview__empty {
-  padding: var(--s-5);
-  border: 1px dashed var(--rule-strong);
-  border-radius: var(--r-1);
-  background: var(--paper-2);
-  text-align: center;
-}
-
-.overview__empty strong {
-  display: block;
-  font-size: var(--text-sm);
-  font-weight: 600;
-}
-
-.overview__empty p {
-  margin: var(--s-1) auto 0;
-  max-width: 46ch;
+/* The height the readings will take, so the page does not move when they land. */
+.machine__note {
+  min-height: var(--readings);
+  padding: 1.125rem var(--row-pad);
   color: var(--ink-60);
-  font-size: var(--text-sm);
+}
+
+.machine { --readings: 9.25rem; }
+
+/* ---- two columns ------------------------------------------------------------ */
+
+.overview__columns {
+  display: grid;
+  grid-template-columns: minmax(0, 13fr) minmax(0, 10fr);
+  gap: var(--s-8);
+  margin-top: var(--s-8);
 }
 
 .overview__records {
-  margin: 0;
-  padding: 0;
-  list-style: none;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  column-gap: var(--s-6);
+}
+
+.overview__records > li {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
 }
 
 .overview__record {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
   align-items: center;
-  gap: var(--s-2) var(--s-4);
-  padding: var(--s-3) var(--s-2);
-  border-radius: var(--r-1);
-  color: var(--ink);
-  text-decoration: none;
-  transition: background-color var(--d-1) var(--ease);
-}
-
-.overview__records li + li {
-  border-top: 1px solid var(--rule);
-}
-
-.overview__record:hover {
-  background: var(--paper-2);
-}
-
-.overview__record:focus-visible {
-  outline-offset: -2px;
+  padding: 0.92rem var(--row-pad);
+  border-radius: var(--r-2);
 }
 
 .overview__record-info {
   display: grid;
-  gap: 2px;
   min-width: 0;
   overflow-wrap: anywhere;
 }
 
 .overview__record-info strong {
-  font-size: var(--text-sm);
-  font-weight: 600;
+  font-size: 1rem;
+  font-weight: var(--weight-strong);
 }
 
-.overview__record-state {
-  display: flex;
-  align-items: center;
-  gap: var(--s-2);
+.overview__record time {
+  color: var(--ink-60);
+  font-size: var(--text-base);
+  font-variant-numeric: tabular-nums;
 }
 
-.overview__record-state > svg {
-  flex: none;
-  color: var(--ink-45);
-}
-
-.overview__host .stats-grid {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--s-2);
-  margin-top: 0;
-}
-
-.overview__host .stat-card {
-  padding: var(--s-3);
-  background: var(--paper-2);
-  box-shadow: none;
-  border-radius: var(--r-1);
-}
-
-.overview__host .stat-card__value {
-  font-size: var(--text-md);
-  overflow-wrap: anywhere;
-}
-
-.overview__host > .deployment__meta {
-  margin: var(--s-3) 0 0;
-}
+.overview__record .status-dot { min-width: 6.75rem; }
 
 .overview > .example-deployment {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: var(--s-4);
+  gap: var(--s-4) var(--s-8);
   max-width: none;
+  margin: 0 0 var(--s-8);
+}
+
+/* The two charts share one frame, and so does what stands in for them. */
+.overview .stats__chart {
   margin: 0;
-  padding: var(--s-4);
+  padding: var(--s-4) var(--row-pad) var(--s-2);
   border: 1px solid var(--rule);
-  border-radius: 12px;
-  background: var(--paper);
 }
 
-.overview .example-deployment p {
-  margin-top: var(--s-1);
+.overview .history__head { margin-bottom: var(--s-3); }
+
+.overview .stats__chart:nth-last-of-type(2) {
+  border-bottom: 0;
+  border-radius: var(--r-2) var(--r-2) 0 0;
 }
 
-.overview > .overview__panel .ledger {
-  margin-top: 0;
+.overview .stats__chart:last-of-type { border-radius: 0 0 var(--r-2) var(--r-2); }
+
+.overview .history__blank {
+  min-height: calc(2 * (140px + var(--s-4) + var(--s-2) + 1.5rem + var(--s-1)) + 3px);
+  padding: var(--s-4) var(--row-pad);
+  border: 1px solid var(--rule);
+  border-radius: var(--r-2);
 }
 
-@media (min-width: 1100px) {
-  .overview__grid {
-    grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
-    gap: var(--s-4);
+.overview__organizations { margin-top: var(--s-10); }
+
+.overview__organizations .ledger {
+  margin-top: var(--s-3);
+  padding: var(--s-2) var(--row-pad);
+  border: 1px solid var(--rule);
+  border-radius: var(--r-2);
+}
+
+.overview__organizations .ledger__row:first-child { border-top: 0; }
+
+@container overview (max-width: 56.5rem) {
+  .overview__columns { grid-template-columns: minmax(0, 1fr); gap: var(--s-8); }
+}
+
+@media (max-width: 860px) {
+  .overview__actions { width: 100%; }
+
+  .overview__actions > * { flex: 1 1 auto; }
+
+  /* The main action leads, on a line of its own. */
+  .overview__actions > [data-variant="default"] { flex-basis: 100%; order: -1; }
+
+  .machine { --readings: 18.375rem; }
+}
+
+/* Two readings a line, as on a phone. */
+@container overview (max-width: 34rem) {
+  .overview .meters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+
+  .machine { --readings: 18.375rem; }
+
+  .overview__records { grid-template-columns: minmax(0, 1fr) auto; column-gap: var(--s-4); }
+
+  .overview__record time { grid-column: 1; }
+
+  .overview__record .status-dot {
+    grid-row: 1 / span 2;
+    grid-column: 2;
+    min-width: 0;
   }
 }
 
-@media (max-width: 520px) {
-  .overview__header h1 {
-    font-size: 1.125rem;
+/* Large text on a phone: one reading a line, the state under the name it
+   belongs to, and buttons that wrap instead of leaving the screen. */
+@container overview (max-width: 15rem) {
+  .overview .meters { grid-template-columns: minmax(0, 1fr); }
+
+  .overview .meters__value { white-space: normal; }
+
+  .overview__actions > * {
+    flex-shrink: 1;
+    min-width: 0;
+    height: auto;
+    white-space: normal;
   }
 
-  .overview__actions {
-    gap: var(--s-1);
-  }
+  .overview__records { grid-template-columns: minmax(0, 1fr); }
 
-  .overview__record-state > svg {
-    display: none;
+  .overview__record .status-dot {
+    grid-row: auto;
+    grid-column: 1;
   }
-}
-
-/* Hallmark polish: balance display heads. */
-h1,
-h2 {
-  text-wrap: balance;
 }

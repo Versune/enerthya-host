@@ -1,6 +1,6 @@
 import { deploymentStatus } from "@enerthya/db";
 import { Button } from "@enerthya/ui/button";
-import { ArrowRight, Rocket } from "lucide-react";
+import { Rocket } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
@@ -63,11 +63,9 @@ export default async function DeploymentsPage({
         forMinutes={60}
       />
       <PageHeader
-        label="Deployment history"
         title={
           deployments.length === 0 && !hasFilters ? "Nothing has been deployed." : "Deployments"
         }
-        icon={<Rocket size={22} strokeWidth={1.75} aria-hidden />}
       >
         Open an attempt to check its status, source, and log.
       </PageHeader>
@@ -169,7 +167,7 @@ export default async function DeploymentsPage({
           ) : null}
         </div>
       ) : (
-        <ul className="deployment-history__records" aria-label="Deployment attempts">
+        <ul className="rows deployment-history__records" aria-label="Deployment attempts">
           {deployments.map((deployment) => {
             const date = deployment.startedAt ?? deployment.createdAt;
             return (
@@ -191,10 +189,7 @@ export default async function DeploymentsPage({
                   >
                     {formatDeploymentTimestamp(date)}
                   </time>
-                  <span className="deployment-history__status">
-                    <StatusDot status={deployment.status} />
-                    <ArrowRight size={16} aria-hidden="true" />
-                  </span>
+                  <StatusDot status={deployment.status} />
                 </Link>
               </li>
             );

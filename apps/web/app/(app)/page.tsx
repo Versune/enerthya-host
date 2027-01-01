@@ -1,12 +1,12 @@
 import { roleAtLeast } from "@enerthya/core/roles";
 import { getDb, getMemberRole } from "@enerthya/db";
 import { Button } from "@enerthya/ui/button";
-import { Separator } from "@enerthya/ui/separator";
-import { ArrowRight, Boxes, FolderPlus, Server } from "lucide-react";
+import { Boxes, FolderPlus, Server } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ExampleDeployment } from "@/components/deployments/ExampleDeployment";
-import { HostStats } from "@/components/shell/HostStats";
+import { MetricHistory } from "@/components/metrics/MetricHistory";
+import { HostMeters } from "@/components/shell/HostStats";
 import { RefreshWhileWaiting } from "@/components/shell/RefreshWhileWaiting";
 import { StatusDot } from "@/components/shell/StatusDot";
 import { getAuth } from "@/lib/auth";
@@ -17,9 +17,9 @@ import { requireSession } from "@/lib/require-session";
 import "./overview.css";
 
 const workspaceActions = [
-  { href: "/applications", label: "New application", Icon: Boxes },
   { href: "/projects", label: "New project", Icon: FolderPlus },
   { href: "/servers", label: "Add a server", Icon: Server },
+  { href: "/applications", label: "New application", Icon: Boxes },
 ] as const;
 
 export const dynamic = "force-dynamic";
@@ -58,7 +58,6 @@ export default async function OverviewPage() {
             <Button
               key={href}
               asChild
-              className="overview__button"
               variant={href === "/applications" && !showExample ? "default" : "outline"}
             >
               <Link href={href}>
@@ -69,7 +68,6 @@ export default async function OverviewPage() {
           ))}
         </nav>
       </header>
-      <Separator className="overview__rule" />
 
       {showExample ? (
         <ExampleDeployment
@@ -80,23 +78,33 @@ export default async function OverviewPage() {
         />
       ) : null}
 
-      <div className="overview__grid">
-        <section className="overview__panel" aria-labelledby="recent-deployments">
-          <div className="overview__section-head">
-            <h2 id="recent-deployments">Recent deployments</h2>
-            <Button asChild className="overview__button" variant="ghost">
-              <Link href="/deployments">
-                All deployments <ArrowRight aria-hidden="true" />
-              </Link>
-            </Button>
+      <section className="machine" aria-labelledby="host-resources">
+        <div className="section-head">
+          <h2 className="section-head__title" id="host-resources">
+            Host resources
+          </h2>
+          <span className="section-head__meta">Every 10s</span>
+        </div>
+        <HostMeters />
+      </section>
+
+      <div className="overview__columns">
+        <section aria-labelledby="recent-deployments">
+          <div className="section-head">
+            <h2 className="section-head__title" id="recent-deployments">
+              Recent deployments
+            </h2>
+            <Link className="more" href="/deployments">
+              All deployments
+            </Link>
           </div>
           {deployments.length === 0 ? (
-            <div className="overview__empty">
+            <div className="empty">
               <strong>No deployments yet</strong>
               <p>Deploy an application to see its status here; open it for the log.</p>
             </div>
           ) : (
-            <ul className="overview__records" aria-label="Recent deployment attempts">
+            <ul className="rows overview__records" aria-label="Recent deployment attempts">
               {deployments.map((deployment) => {
                 const date = deployment.startedAt ?? deployment.createdAt;
                 return (
@@ -107,14 +115,9 @@ export default async function OverviewPage() {
                         <span className="deployment__meta">
                           {deployment.projectName} · {deployment.environmentSlug}
                         </span>
-                        <time className="deployment__meta" dateTime={date.toISOString()}>
-                          {formatDeploymentTimestamp(date)}
-                        </time>
                       </span>
-                      <span className="overview__record-state">
-                        <StatusDot status={deployment.status} />
-                        <ArrowRight size={14} aria-hidden="true" />
-                      </span>
+                      <time dateTime={date.toISOString()}>{formatDeploymentTimestamp(date)}</time>
+                      <StatusDot status={deployment.status} />
                     </Link>
                   </li>
                 );
@@ -123,20 +126,23 @@ export default async function OverviewPage() {
           )}
         </section>
 
-        <section className="overview__panel overview__host" aria-labelledby="host-resources">
-          <div className="overview__section-head">
-            <h2 id="host-resources">Host resources</h2>
-            <span className="deployment__meta">Every 10s</span>
-          </div>
-          <HostStats />
+        <section aria-labelledby="host-history">
+          <MetricHistory
+            source="/api/host/metrics"
+            heading={
+              <h2 className="section-head__title" id="host-history">
+                History
+              </h2>
+            }
+          />
         </section>
       </div>
 
       {organizations.length > 1 ? (
-        <section className="overview__panel" aria-labelledby="overview-organizations">
-          <div className="overview__section-head">
-            <h2 id="overview-organizations">Organizations</h2>
-          </div>
+        <section className="overview__organizations" aria-labelledby="overview-organizations">
+          <h2 className="section-head__title" id="overview-organizations">
+            Organizations
+          </h2>
           <dl className="ledger">
             {organizations.map((org) => (
               <div className="ledger__row" key={org.id}>
