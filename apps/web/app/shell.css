@@ -1440,7 +1440,9 @@ input[type="checkbox"]:disabled { cursor: not-allowed; opacity: 0.6; }
   }
 
   /* Also in a row with no action, when another row has one. */
-  .projects:has(> .project > .status-dot:not(:last-child)) > .project > .status-dot:last-child {
+  .projects:has(> .project > .status-dot:is(:not(:last-child), :nth-child(n + 3)))
+    > .project
+    > .status-dot:last-child {
     grid-column: 2;
     justify-self: start;
   }
