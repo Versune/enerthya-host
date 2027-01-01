@@ -223,30 +223,45 @@ export async function publishRoutes(
 }
 
 /**
- * Routes the operator keeps on this server whatever the panel knows, read from
+ * Routes the operator keeps outside the panel's database, read from
  * `PROXY_STATIC_ROUTES` as a JSON list of `{"hostname", "port"}`. For a site
- * that runs outside the panel: every publish replaces the whole config, so a
- * route kept only by hand in Caddy disappears at the next one.
+ * served on this machine that the panel does not manage: a publish replaces the
+ * whole config, so without this its route would be dropped every time.
+ *
+ * Never throws: a typo here must not keep the panel's own domains from being
+ * published. What cannot be routed is left out and described in `problems`.
  */
-export function parseStaticRoutes(raw: string | undefined): ProxyRoute[] {
-  if (raw === undefined || raw.trim() === "") return [];
+export function parseStaticRoutes(raw: string | undefined): {
+  routes: ProxyRoute[];
+  problems: string[];
+} {
+  const routes: ProxyRoute[] = [];
+  const problems: string[] = [];
+  if (!raw?.trim()) return { routes, problems };
   let value: unknown;
   try {
     value = JSON.parse(raw);
   } catch {
-    throw new Error("PROXY_STATIC_ROUTES is not valid JSON.");
+    return { routes, problems: ["PROXY_STATIC_ROUTES is not valid JSON."] };
   }
-  if (!Array.isArray(value)) throw new Error("PROXY_STATIC_ROUTES must be a JSON list.");
-  const routes = value.map((entry): ProxyRoute => {
+  if (!Array.isArray(value)) {
+    return { routes, problems: ["PROXY_STATIC_ROUTES must be a JSON list."] };
+  }
+  for (const entry of value) {
     const { hostname, port } = (entry ?? {}) as Partial<ProxyRoute>;
     if (typeof hostname !== "string" || typeof port !== "number") {
-      throw new Error('Each PROXY_STATIC_ROUTES entry needs a "hostname" and a "port".');
+      problems.push('Each PROXY_STATIC_ROUTES entry needs a "hostname" and a "port".');
+    } else if (!isValidHostname(hostname)) {
+      problems.push(`PROXY_STATIC_ROUTES cannot route "${hostname}": not a hostname.`);
+    } else if (!isValidPort(port)) {
+      problems.push(`PROXY_STATIC_ROUTES cannot route ${hostname}: ${port} is not a port.`);
+    } else if (routes.some((route) => route.hostname === hostname)) {
+      problems.push(`PROXY_STATIC_ROUTES lists ${hostname} more than once; the first one is used.`);
+    } else {
+      routes.push({ hostname, port });
     }
-    return { hostname, port };
-  });
-  // Refuses what Caddy would reject, exactly as for a domain from the panel.
-  caddyConfig(routes);
-  return routes;
+  }
+  return { routes, problems };
 }
 
 /** `fetch` drops a `host` header without a word, and the tunnel needs one. */
