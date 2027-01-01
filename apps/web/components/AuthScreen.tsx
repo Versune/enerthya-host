@@ -1,3 +1,4 @@
+import { Fragment } from "react";
 import { Brand } from "@/components/Brand";
 import { ThemeToggle } from "@/components/ThemeToggle";
 
@@ -33,38 +34,38 @@ export function AuthScreen({
 
       <main className="auth" id="main">
         <section className="auth__form">
-          <h1 className="title auth__title">{title}</h1>
-          <p className="lede auth__lede">{lede}</p>
+          <h1 className="title">{title}</h1>
+          <p className="lede">{lede}</p>
           {children}
         </section>
 
-        <aside className="auth__board" aria-labelledby="board-title">
-          <div className="auth__board-head">
-            <span className="auth__board-title" id="board-title">
-              {ledgerTitle}
-            </span>
+        <aside className="auth__aside" aria-labelledby="facts-title">
+          <div className="auth__photo">
+            <picture>
+              <source srcSet="/images/blades.avif" type="image/avif" />
+              <img src="/images/blades.webp" alt="" width={1420} height={1210} />
+            </picture>
           </div>
 
-          <div className="auth__masonry">
-            {facts.map((fact, index) => (
-              <article
-                className={`auth__card${index === 1 ? " auth__card--inverse" : ""}`}
-                key={fact.term}
-              >
-                <h2>{fact.term}</h2>
-                <p>{fact.detail}</p>
-              </article>
+          <h2 className="auth__facts-title" id="facts-title">
+            {ledgerTitle}
+          </h2>
+          <dl className="auth__facts">
+            {facts.map((fact) => (
+              <Fragment key={fact.term}>
+                <dt>{fact.term}</dt>
+                <dd>{fact.detail}</dd>
+              </Fragment>
             ))}
-            <article className="auth__card">
-              <h2>Every deploy walks</h2>
+            <dt>Every deploy walks</dt>
+            <dd>
               <ol className="auth__pipeline">
                 {PIPELINE.map((step) => (
                   <li key={step}>{step}</li>
                 ))}
               </ol>
-            </article>
-          </div>
-
+            </dd>
+          </dl>
           <p className="auth__foot">{ledgerFoot}</p>
         </aside>
       </main>
