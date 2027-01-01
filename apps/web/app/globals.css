@@ -69,6 +69,53 @@
   line-gap-override: 0%;
 }
 
+/* Figures and hyphens are far wider in Host Grotesk than in Arial, and a name, an
+   address or a date here is made of them. Each pair repeats the weights above:
+   faces only complete each other inside one range. */
+@font-face {
+  font-family: "Host Grotesk Fallback";
+  src: local("Arial"), local("ArialMT"), local("Liberation Sans");
+  font-weight: 300 500;
+  unicode-range: U+30-39;
+  size-adjust: 116.9%;
+  ascent-override: 87.2%;
+  descent-override: 27.4%;
+  line-gap-override: 0%;
+}
+
+@font-face {
+  font-family: "Host Grotesk Fallback";
+  src: local("Arial"), local("ArialMT"), local("Liberation Sans");
+  font-weight: 300 500;
+  unicode-range: U+2D;
+  size-adjust: 147.1%;
+  ascent-override: 69.3%;
+  descent-override: 21.8%;
+  line-gap-override: 0%;
+}
+
+@font-face {
+  font-family: "Host Grotesk Fallback";
+  src: local("Arial Bold"), local("Arial-BoldMT"), local("Liberation Sans Bold");
+  font-weight: 501 800;
+  unicode-range: U+30-39;
+  size-adjust: 116.9%;
+  ascent-override: 87.2%;
+  descent-override: 27.4%;
+  line-gap-override: 0%;
+}
+
+@font-face {
+  font-family: "Host Grotesk Fallback";
+  src: local("Arial Bold"), local("Arial-BoldMT"), local("Liberation Sans Bold");
+  font-weight: 501 800;
+  unicode-range: U+2D;
+  size-adjust: 147.1%;
+  ascent-override: 69.3%;
+  descent-override: 21.8%;
+  line-gap-override: 0%;
+}
+
 /* These faces have the 0.6em step of IBM Plex Mono already. */
 @font-face {
   font-family: "IBM Plex Mono Fallback";
