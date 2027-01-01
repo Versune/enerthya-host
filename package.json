@@ -28,8 +28,8 @@
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.11",
-    "@next/bundle-analyzer": "^16.5.2",
-    "playwright": "^1.66.0",
+    "@next/bundle-analyzer": "^16.5.3",
+    "playwright": "^1.66.1",
     "typescript": "5.9.3"
   }
 }
