@@ -863,7 +863,8 @@ input[type="checkbox"]:disabled { cursor: not-allowed; opacity: 0.6; }
 
 .meters {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  /* A figure never leaves its column: a longer one takes room from the others. */
+  grid-template-columns: repeat(4, minmax(min-content, 1fr));
   gap: var(--s-6) 1.75rem;
   margin: 0;
 }

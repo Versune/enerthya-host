@@ -2,6 +2,10 @@
    been doing. The photo is the one picture inside the dashboard, and no text
    sits on it. */
 
+/* The blocks below stack by the room they have, not by the window: with text at
+   200% a wide window has the room of a narrow one. */
+.overview { container: overview / inline-size; }
+
 .overview__header {
   display: flex;
   flex-wrap: wrap;
@@ -133,7 +137,7 @@
 
 .overview__organizations .ledger { margin-top: var(--s-2); }
 
-@media (max-width: 1240px) {
+@container overview (max-width: 56.5rem) {
   .overview__columns { grid-template-columns: minmax(0, 1fr); gap: var(--s-8); }
 
   .machine { grid-template-columns: minmax(0, 1fr); }
@@ -156,7 +160,12 @@
   .machine__data:has([data-loading]) { min-height: 22rem; }
 }
 
-@media (max-width: 620px) {
+/* Two readings a line, as on a phone. */
+@container overview (max-width: 34rem) {
+  .overview .meters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+
+  .machine__data:has([data-loading]) { min-height: 22rem; }
+
   .overview__records { grid-template-columns: minmax(0, 1fr) auto; column-gap: var(--s-4); }
 
   .overview__record time { grid-column: 1; }
@@ -166,4 +175,11 @@
     grid-column: 2;
     min-width: 0;
   }
+}
+
+/* Large text on a phone: one reading a line. */
+@container overview (max-width: 15rem) {
+  .overview .meters { grid-template-columns: minmax(0, 1fr); }
+
+  .overview .meters__value { white-space: normal; }
 }
