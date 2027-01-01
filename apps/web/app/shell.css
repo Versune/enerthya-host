@@ -648,6 +648,9 @@ a.project__name:hover {
 
 .deployment__meta .status-dot svg { display: block; }
 
+/* Waiting for a message it takes no room, not even the gap beside it. */
+.server__note:empty { margin-left: calc(-1 * var(--s-2)); }
+
 /* A failure inside a row or beside a button. The words carry the meaning. */
 .server__error,
 .deployment__error {

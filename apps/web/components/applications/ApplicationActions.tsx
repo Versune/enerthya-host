@@ -135,7 +135,10 @@ export function ApplicationActions({
       >
         Remove
       </button>
-      {message ? <span className="server__note">{message}</span> : null}
+      {/* Always here, so a screen reader hears the text arrive. */}
+      <span className="server__note" role="status">
+        {message}
+      </span>
       {error ? (
         <span className="server__error" role="alert">
           {error}
