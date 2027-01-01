@@ -1477,7 +1477,14 @@ input[type="checkbox"]:disabled { cursor: not-allowed; opacity: 0.6; }
     padding: 0.625rem var(--gutter);
   }
 
-  .sidebar__bar { padding-inline: 0; }
+  /* With large text the menu button takes a line of its own. */
+  .sidebar__bar {
+    flex-wrap: wrap;
+    gap: var(--s-2);
+    padding-inline: 0;
+  }
+
+  .sidebar__bar .brand { flex-wrap: wrap; }
 
   .sidebar__toggle {
     display: inline-flex;

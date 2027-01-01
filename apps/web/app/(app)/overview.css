@@ -177,9 +177,24 @@
   }
 }
 
-/* Large text on a phone: one reading a line. */
+/* Large text on a phone: one reading a line, the state under the name it
+   belongs to, and buttons that wrap instead of leaving the screen. */
 @container overview (max-width: 15rem) {
   .overview .meters { grid-template-columns: minmax(0, 1fr); }
 
   .overview .meters__value { white-space: normal; }
+
+  .overview__actions > * {
+    flex-shrink: 1;
+    min-width: 0;
+    height: auto;
+    white-space: normal;
+  }
+
+  .overview__records { grid-template-columns: minmax(0, 1fr); }
+
+  .overview__record .status-dot {
+    grid-row: auto;
+    grid-column: 1;
+  }
 }
