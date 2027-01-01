@@ -74,9 +74,18 @@ export default async function DatabasesPage() {
           <Database size={28} strokeWidth={1.5} aria-hidden />
           <strong className="label">No databases yet</strong>
           <p>
-            {canWrite
-              ? "Create one below. Provisioning takes a few seconds and runs in the worker."
-              : "An admin can create databases here."}
+            {!canWrite ? (
+              "An admin can create databases here."
+            ) : environments.length === 0 ? (
+              <>
+                <Link className="link" href="/projects">
+                  Create a project
+                </Link>{" "}
+                first: every database belongs to an environment.
+              </>
+            ) : (
+              "Create one below. Provisioning takes a few seconds and runs in the worker."
+            )}
           </p>
         </div>
       ) : (

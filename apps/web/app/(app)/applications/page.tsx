@@ -60,9 +60,16 @@ export default async function ApplicationsPage() {
           <Boxes size={28} strokeWidth={1.5} aria-hidden />
           <strong className="label">No applications yet</strong>
           <p>
-            {environments.length === 0
-              ? "Create a project first: every application belongs to an environment."
-              : "Create the first one with the form below, then press Deploy to build and run it."}
+            {environments.length === 0 ? (
+              <>
+                <Link className="link" href="/projects">
+                  Create a project
+                </Link>{" "}
+                first: every application belongs to an environment.
+              </>
+            ) : (
+              "Create the first one with the form below, then press Deploy to build and run it."
+            )}
           </p>
         </div>
       ) : (
