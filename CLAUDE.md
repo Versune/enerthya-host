@@ -98,10 +98,10 @@ install.sh             standalone installer; expects the monorepo layout and pnp
 ## Design direction
 
 Dark is the default, with a light scheme on the same tokens; shadcn/ui is the component base, and
-custom CSS stays minimal. `DESIGN.md` is the source for tokens, components and rules: wine canvas, copper
-for the action, no decorative gradient, and a shadow only under what floats. Photographs stay on the
-overview band and the access screens, never behind text. Nothing loops. Status colours mean a state
-and only a state, and a failure is yellow or olive, never red.
+custom CSS stays minimal. `DESIGN.md` is the source for tokens, components and rules: black and white,
+greys without a tint, no decorative gradient, and a shadow only under what floats. The only strong
+colour is the Enerthya symbol on the access screens; there are no photographs. Nothing loops. Status
+colours mean a state and only a state, and a failure is amber, never red.
 
 Copy is English, technical, and states what is true. A missing capability says so instead of
 showing a disabled control.

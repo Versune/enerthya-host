@@ -1,63 +1,65 @@
 ---
 name: Enerthya Host Panel
-description: The machine in wine and copper. Quiet rows, hairlines, one filled action, and failures in yellow.
+description: White, black and one symbol. Thin frames, hairlines, one filled action, and failures in amber.
 colors:
-  canvas: "#2b0a15"
-  rail-bg: "#1d070e"
-  paper: "#3d0f1e"
-  paper-2: "#1d070e"
-  paper-3: "#5c1429"
-  hover: "#3d0f1e"
-  ink: "#fdf0e9"
-  ink-60: "#e3bfb4"
-  ink-45: "#c99c94"
-  rule: "#5a2735"
-  rule-strong: "#9c6470"
-  accent: "#f2a680"
-  accent-strong: "#ffc3a3"
-  on-accent: "#2b0a15"
-  copper: "#f2a680"
-  meter-track: "#7a3a49"
-  ok: "#93dfbb"
-  danger: "#ffd75e"
-  danger-soft: "#3a2c0c"
-  danger-ink: "#ecdcb0"
-  light-canvas: "#faf3f4"
-  light-rail-bg: "#f2e5e8"
+  canvas: "#0a0a0a"
+  rail-bg: "#0f0f0f"
+  paper: "#141414"
+  paper-2: "#111111"
+  paper-3: "#262626"
+  hover: "#1a1a1a"
+  ink: "#fafafa"
+  ink-60: "#a8a8a8"
+  ink-45: "#8f8f8f"
+  rule: "#262626"
+  edge: "#3d3d3d"
+  rule-strong: "#707070"
+  accent: "#fafafa"
+  accent-strong: "#d4d4d4"
+  on-accent: "#0a0a0a"
+  meter-track: "#2b2b2b"
+  chart-area: "#171717"
+  ok: "#4fc78e"
+  danger: "#f2b544"
+  danger-soft: "#241a07"
+  danger-ink: "#d9c9a3"
+  light-canvas: "#ffffff"
+  light-rail-bg: "#fafafa"
   light-paper: "#ffffff"
-  light-paper-2: "#f2e5e8"
-  light-paper-3: "#e9d2d8"
-  light-hover: "#f1e3e6"
-  light-ink: "#2b0a15"
-  light-ink-60: "#5b3540"
-  light-ink-45: "#74505a"
-  light-rule: "#e5d3d7"
-  light-rule-strong: "#926a75"
-  light-accent: "#7a1d38"
-  light-accent-strong: "#5c1429"
-  light-on-accent: "#fff6f1"
-  light-copper: "#ad4f1f"
-  light-meter-track: "#dcc0c6"
-  light-ok: "#1a6b4c"
-  light-danger: "#5e4700"
-  light-danger-soft: "#fbebae"
-  light-danger-ink: "#4a3a08"
-  terminal-bg: "#1d070e"
+  light-paper-2: "#fafafa"
+  light-paper-3: "#ececec"
+  light-hover: "#f5f5f5"
+  light-ink: "#0a0a0a"
+  light-ink-60: "#525252"
+  light-ink-45: "#6b6b6b"
+  light-rule: "#e8e8e8"
+  light-edge: "#d4d4d4"
+  light-rule-strong: "#8c8c8c"
+  light-accent: "#0a0a0a"
+  light-accent-strong: "#383838"
+  light-on-accent: "#ffffff"
+  light-meter-track: "#ebebeb"
+  light-chart-area: "#f4f4f4"
+  light-ok: "#0b7a4b"
+  light-danger: "#8a5300"
+  light-danger-soft: "#fff7e0"
+  light-danger-ink: "#5c4310"
+  terminal-bg: "#0a0a0a"
 typography:
   access-title:
     fontFamily: "Host Grotesk, Helvetica Neue, Helvetica, Arial, sans-serif"
-    fontSize: "clamp(2.25rem, 1.7rem + 2vw, 3.25rem)"
-    fontWeight: 400
-    letterSpacing: "-0.04em"
+    fontSize: "clamp(2.25rem, 1.7rem + 2.2vw, 3.5rem)"
+    fontWeight: 500
+    letterSpacing: "-0.045em"
   page-title:
     fontFamily: "Host Grotesk, Helvetica Neue, Helvetica, Arial, sans-serif"
-    fontSize: "clamp(2rem, 1.7rem + 1.2vw, 2.5rem)"
-    fontWeight: 400
-    letterSpacing: "-0.04em"
+    fontSize: "clamp(1.75rem, 1.6rem + 0.6vw, 2.125rem)"
+    fontWeight: 500
+    letterSpacing: "-0.045em"
   reading:
     fontFamily: "Host Grotesk, Helvetica Neue, Helvetica, Arial, sans-serif"
-    fontSize: "2.125rem"
-    fontWeight: 400
+    fontSize: "1.75rem"
+    fontWeight: 500
   section-title:
     fontFamily: "Host Grotesk, Helvetica Neue, Helvetica, Arial, sans-serif"
     fontSize: "1.125rem"
@@ -97,16 +99,17 @@ and the code disagree, fix one of them in the same change.
 
 ## Overview
 
-The panel is the front door of the machine it runs on. It opens with that machine: its photograph,
-then its CPU, memory and disk. Everything after it is a row you can read and act on.
+The panel is the front door of the machine it runs on. It opens with that machine: its CPU, memory
+and disk. Everything after it is a row you can read and act on.
 
-Wine is the room, copper is the thing you touch, and yellow is the thing that went wrong. Dark is
-the default; light is the same system on a pale rose canvas, chosen per browser and applied before
-the first paint.
+The interface is white, black and grey, and the only strong colour is the Enerthya symbol, once, on
+the access screens. Green and amber are kept for states. Dark is the default; light is the same
+system on white, chosen per browser and applied before the first paint.
 
-- **Reading comes before effect.** Images sit beside the text, never behind it.
-- **Rows, not cards.** A list is separated by hairlines. A surface is for something that must stand
-  apart, such as the machine band, a dialog or a log.
+- **Reading comes before effect.** No photograph, video or texture. Type, space and thin lines do
+  the work.
+- **One frame, lines inside.** A list, a set of readings or a form sits in one 1px frame and is
+  divided by hairlines. A frame never holds another frame.
 - **One filled button for the main action.** The rest are outlined.
 - **State is a word and an icon.** Colour repeats it; it never carries it alone.
 - **The engine's words stay.** A refusal keeps its wording, and nothing is claimed beyond what the
@@ -119,56 +122,62 @@ never checks the scheme.
 
 | Token | Dark | Light | Used for |
 | --- | --- | --- | --- |
-| `--canvas` | `#2b0a15` | `#faf3f4` | The page, and a field inside a dialog |
-| `--rail-bg` | `#1d070e` | `#f2e5e8` | Sidebar and the mobile bar |
-| `--paper` | `#3d0f1e` | `#ffffff` | Machine band, fields, dialogs, menus |
-| `--paper-2` | `#1d070e` | `#f2e5e8` | Logs, commands, a note inside a dialog |
-| `--paper-3` | `#5c1429` | `#e9d2d8` | "You are here": current nav item, selected result |
-| `--hover` | `#3d0f1e` | `#f1e3e6` | A row under the pointer, a neutral note |
-| `--ink` | `#fdf0e9` | `#2b0a15` | Titles, names, values |
-| `--ink-80`, `--ink-60` | `#e3bfb4` | `#5b3540` | Body copy and metadata |
-| `--ink-45` | `#c99c94` | `#74505a` | Placeholders and quiet glyphs |
-| `--rule` | `#5a2735` | `#e5d3d7` | Hairlines; never the edge of a control |
-| `--rule-strong` | `#9c6470` | `#926a75` | The edge of a field or an outlined button |
-| `--accent` | `#f2a680` | `#7a1d38` | The filled action |
-| `--accent-strong` | `#ffc3a3` | `#5c1429` | The filled action under the pointer |
-| `--on-accent` | `#2b0a15` | `#fff6f1` | Text on the filled action |
-| `--copper` | `#f2a680` | `#ad4f1f` | Meters, chart lines, the icon of an empty list |
-| `--ok` | `#93dfbb` | `#1a6b4c` | A state that was checked |
-| `--danger` | `#ffd75e` | `#5e4700` | A failure, a refusal, a destructive action |
-| `--danger-soft` | `#3a2c0c` | `#fbebae` | The block behind a failure |
-| `--danger-ink` | `#ecdcb0` | `#4a3a08` | Body copy inside that block |
+| `--canvas` | `#0a0a0a` | `#ffffff` | The page, and a field inside a dialog |
+| `--rail-bg` | `#0f0f0f` | `#fafafa` | Sidebar and the mobile bar |
+| `--paper` | `#141414` | `#ffffff` | Fields, dialogs, menus |
+| `--paper-2` | `#111111` | `#fafafa` | Logs, commands, a note inside a dialog |
+| `--paper-3` | `#262626` | `#ececec` | "You are here": current nav item, selected result, chosen range |
+| `--hover` | `#1a1a1a` | `#f5f5f5` | A row under the pointer, a neutral note |
+| `--ink` | `#fafafa` | `#0a0a0a` | Titles, names, values |
+| `--ink-80`, `--ink-60` | `#a8a8a8` | `#525252` | Body copy and metadata |
+| `--ink-45` | `#8f8f8f` | `#6b6b6b` | Placeholders and quiet glyphs |
+| `--rule` | `#262626` | `#e8e8e8` | Frames and hairlines; never the edge of a field |
+| `--edge` | `#3d3d3d` | `#d4d4d4` | The edge of an outlined button, whose label already says what it is |
+| `--rule-strong` | `#707070` | `#8c8c8c` | The edge of a field or a checkbox, and a link's underline |
+| `--accent` | `#fafafa` | `#0a0a0a` | The filled action |
+| `--accent-strong` | `#d4d4d4` | `#383838` | The filled action under the pointer |
+| `--on-accent` | `#0a0a0a` | `#ffffff` | Text on the filled action |
+| `--meter` | `--ink` | `--ink` | Meters and chart lines |
+| `--meter-track` | `#2b2b2b` | `#ebebeb` | The empty part of a meter |
+| `--chart-area` | `#171717` | `#f4f4f4` | The area under a chart line |
+| `--ok` | `#4fc78e` | `#0b7a4b` | A state that was checked |
+| `--danger` | `#f2b544` | `#8a5300` | A failure, a refusal, a destructive action |
+| `--danger-soft` | `#241a07` | `#fff7e0` | The block behind a refusal |
+| `--danger-ink` | `#d9c9a3` | `#5c4310` | Body copy inside that block |
 | `--focus` | `--ink` | `--ink` | The focus ring |
 
 ### Contrast
 
-Ratios of the token pairs, by the WCAG formula. Text needs 4.5:1; the edge of a control needs 3:1.
+Ratios of the token pairs, by the WCAG formula. Text needs 4.5:1; the edge of a field needs 3:1.
 
 | Pair | Dark | Light |
 | --- | --- | --- |
-| `--ink` on `--canvas` | 16.3 | 16.6 |
-| `--ink-60` on `--canvas` | 10.7 | 9.5 |
-| `--ink-45` on `--canvas` | 7.5 | 6.3 |
-| `--ink-45` on `--rail-bg` | 8.0 | 5.6 |
-| `--on-accent` on `--accent` | 9.1 | 9.6 |
-| `--ok` on `--canvas` | 11.7 | 5.9 |
-| `--danger` on `--danger-soft` | 9.8 | 7.4 |
-| `--danger-ink` on `--danger-soft` | 10.0 | 9.3 |
-| `--rule-strong` on `--canvas` | 3.9 | 4.2 |
-| `--rule-strong` on `--paper` | 3.5 | 4.6 |
+| `--ink` on `--canvas` | 19.0 | 19.8 |
+| `--ink-60` on `--canvas` | 8.3 | 7.8 |
+| `--ink-45` on `--canvas` | 6.1 | 5.3 |
+| `--ink-45` on `--hover` | 5.4 | 4.9 |
+| `--on-accent` on `--accent` | 19.0 | 19.8 |
+| `--ok` on `--hover` | 8.2 | 4.9 |
+| `--danger` on `--danger-soft` | 9.4 | 5.9 |
+| `--danger-ink` on `--danger-soft` | 10.5 | 8.7 |
+| `--rule-strong` on `--canvas` | 4.0 | 3.4 |
+| `--rule-strong` on `--paper` | 3.7 | 3.4 |
 
-`--rule-strong` on `--paper-3` is 2.8 in dark: do not put a field or an outlined button on
-`--paper-3`.
+`--rule-strong` on `--paper-3` is 2.9 in light: do not put a field on `--paper-3`. `--edge` is
+below 3:1 on purpose, so it may only outline something its own words already identify.
 
 ### Rules
 
-**Failure is never red.** The room is wine, so a red error would look like decoration. Failures are
-yellow in dark and olive in light, on their own block, with a warning triangle and the word.
+**Failure is never red.** It is amber, with a warning triangle and the word. In a list only the state
+takes the colour; a refusal takes the amber block too.
 
 **Green is a receipt.** `--ok` marks something the panel checked: a running container, a verified
 backup, a passing health check. It is not a button, a heading or a background.
 
-**The filled action follows the scheme.** Copper on wine in dark, wine on rose in light.
+**The filled action follows the scheme.** White on black in dark, black on white in light.
+
+**The symbol keeps its colours to itself.** Its gradient is never sampled for a button, a chart or a
+background.
 
 ## Typography
 
@@ -180,15 +189,15 @@ Both families are self-hosted, with their OFL licences beside the files.
 
 | Token | Size | Used for |
 | --- | --- | --- |
-| `--text-2xl` | 36–52px | Title of an access screen |
-| `--text-xl` | 32–40px | Title of a page |
-| `--text-lg` | 34px | A measured value |
+| `--text-2xl` | 36–56px | Title of an access screen |
+| `--text-xl` | 28–34px | Title of a page |
+| `--text-lg` | 28px | A measured value |
 | `--text-md` | 18px | Title of a section |
 | `--text-base` | 15px | Body, row names, buttons, fields |
 | `--text-sm` | 14px | Metadata, hints, table cells |
 | `--text-xs` | 13px | Axes, hashes, log lines |
 
-Titles are weight 400 and tight (`--tracking-display`, -0.04em). Emphasis is `--weight-strong` (560),
+Titles are weight 500 and tight (`--tracking-display`, -0.045em). Emphasis is `--weight-strong` (560),
 not size. Sentence case everywhere: no uppercase labels, no small label above a title. Numbers that
 change or line up use tabular figures. Fields grow to 16px at 760px and below, so a phone does not
 zoom into them.
@@ -199,19 +208,21 @@ zoom into them.
   then the account and the theme switch.
 - The page is left-aligned with a fluid gutter of 20–40px and a 96rem maximum. There is no top bar:
   the organization and the page name are a breadcrumb over the title.
-- The overview opens with the machine band: a photograph beside the readings. The band holds its
-  height while the readings load, so the page below it stays in place.
+- The access screen has two columns: the form, and beside it the symbol over the facts about this
+  install. The bar, the form and the foot share one left edge.
+- The overview opens with the readings of the machine, in one frame with a cell for each. The frame
+  holds its height while they load, so the page below it stays in place.
 - Two columns only when the second one helps to read the first, as with deployments and history.
 
 | Width | What changes |
 | --- | --- |
-| 1000px | The access screen stacks: the sculpture becomes a strip above the form |
+| 1000px | The access screen stacks: the symbol opens it, small, over the title |
 | 860px | The sidebar folds behind a **Menu** button; focus returns to it on Escape |
 | 620px | Rows stack their metadata |
 
 The overview answers to the room it has (`@container overview`), not to the window, so text at 200%
-in a wide window gets the layout of a narrow one. Below 56.5rem of its own width it is one column with
-the photograph over the readings; below 34rem the readings go two a line; below 15rem, one.
+in a wide window gets the layout of a narrow one. Below 56.5rem of its own width it is one column;
+below 34rem the readings go two a line; below 15rem, one.
 
 Nothing moves when it arrives: readings and charts keep their room while they load, when they are
 empty and when they fail. Text measures are in em, not ch, and each font has a fallback drawn at its
@@ -222,29 +233,27 @@ break; they do not push their neighbours.
 
 ## Elevation and shape
 
-Depth comes from the wine getting lighter or darker, not from shadows. The only shadow is
+Separation comes from a 1px line, not from shadows or fills. The only shadow is
 `--shadow-3`, for what floats: menus, the palette, dialogs. No glass, no glow, no decorative gradient.
 
-Two radii: `--r-1` (8px) for controls and rows, `--r-2` (14px) for surfaces. Hairlines are 1px. The
+Two radii: `--r-1` (8px) for controls, `--r-2` (14px) for frames and dialogs. Hairlines are 1px. The
 focus ring is 2px of `--focus`, 3px away from the control, or inset where the container would clip it.
 
 ## Images
 
-Two photographs, both without text on them, both decorative and hidden from assistive technology.
+One image: `symbol-color.webp`, the symbol in its gradient, only on the access screens. It is
+decorative there, because the brand is already written in the bar.
 
-- `machine.webp` only in the overview's machine band.
-- `blades` (`.avif`, `.webp`) only on the access screens.
-
-Lists, details, forms, errors and logs have no image. The symbol is a mask filled with the current
-token, so it follows the theme; it keeps a system colour in forced-colors mode.
+Everywhere else the symbol is `symbol.svg`, a mask filled with `--ink`: black on white, white on
+black, and a system colour in forced-colors mode. Lists, details, errors and logs have no image.
 
 ## Components
 
 shadcn/ui (`packages/ui`) is the base. Its buttons and the hand-written `.btn` share one shape.
 
 ### Buttons
-At least 44px high, 15px at 560. Filled is the main action. Outlined (`--rule-strong`) is everything
-else. A destructive action is outlined and turns yellow under the pointer; its label does the telling
+At least 44px high, 15px at 560. Filled is the main action. Outlined (`--edge`) is everything
+else. A destructive action is outlined and turns amber under the pointer; its label does the telling
 (`Remove`, `Delete`). While working, the label changes (`Deploying…`) and the button ignores the press: where the page stays,
 with `aria-disabled` instead of `disabled`, so the focus is not lost. The result is written in a
 `role="status"` that was already there.
@@ -261,28 +270,30 @@ The current item has the `--paper-3` fill, `--ink` text and `aria-current`. Othe
 phone the same list opens under the bar; Escape closes it.
 
 ### Rows
-Name in `--ink`, metadata in `--ink-60`, state, then actions. The row takes `--hover` when it leads
-somewhere. A failed row takes the `--danger-soft` block, so it is found without reading every state.
+Name in `--ink`, metadata in `--ink-60`, state, then actions. The list has one
+frame and the rows a line between them. The row takes `--hover` when it leads somewhere. States share
+a column, so the amber of a failed row is found by running down it. Inside a dialog the list loses its
+frame, because the dialog is one.
 
 ### State
 `StatusDot` is an icon and a word, in four tones: checked, failed, working and idle. The icon does not
 spin. A backup that finished but was never restored is not green.
 
 ### Readings and charts
-A value at 34px, its unit, and a striped copper bar on `--meter-track`. A reading that does not exist
-says so in words; it is never zero. Charts draw one copper line on hairlines, with the peak written
-beside the title.
+A value at 28px, its unit, and a solid 4px bar on `--meter-track`. A reading that does not exist
+says so in words; it is never zero. Charts draw one `--meter` line over
+`--chart-area`, with the peak written beside the title.
 
 ### Notes and refusals
 A note is a neutral block, one step away from the surface it is on. A refusal is a `--danger-soft`
 block with `role="alert"`, the engine's own wording, and the remedy when the panel knows one.
 
 ### Empty lists
-What belongs here, and the action that fills it when there is one. Left-aligned under a hairline, with
-no frame around it.
+What belongs here, and the action that fills it when there is one. Left-aligned, in the
+frame the list would have.
 
 ### Error pages
-"Error 404" in text, what happened, what to do, one button. Inside the dashboard the navigation
+"Error 404" in grey and the title in black, as one heading; then what happened, what to do, one button. Inside the dashboard the navigation
 stays. The page that a visitor of a hosted application gets is separate: it comes from
 `packages/core`, names neither the panel nor the cause, and loads nothing.
 
@@ -300,7 +311,8 @@ transitions and the smooth scrolling.
 - **Do** reuse a row, a note or a section before inventing a surface.
 - **Do** write the state in words, in the language the engine used.
 - **Do** check both schemes at 375px and 1440px, with the keyboard, before calling a screen done.
-- **Don't** put a card inside a card, or text over a photograph.
+- **Don't** put a card inside a card, a frame inside a frame, or a decorative image.
+- **Don't** add a colour that is not a state.
 - **Don't** use red for a failure, or a second filled button for the same decision.
 - **Don't** invent a radius, a shadow or a size outside the tokens.
 - **Don't** show a disabled control for a feature that does not exist.
